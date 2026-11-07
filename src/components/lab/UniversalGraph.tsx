@@ -184,7 +184,8 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         real += windowed[index] * Math.cos(angle);
         imaginary -= windowed[index] * Math.sin(angle);
       }
-      const scale = bin === 0 || bin === Math.floor(count / 2) ? 1 : 2;
+      const isNyquistBin = count % 2 === 0 && bin === count / 2;
+      const scale = bin === 0 || isNyquistBin ? 1 : 2;
       const magnitude = windowSum > 0 ? scale * Math.hypot(real, imaginary) / windowSum : 0;
       return { id: `spectrum-${bin}`, x: bin * sampleRate / count, __spectrum: magnitude };
     }).filter(row => Number(row.x) > 0);
