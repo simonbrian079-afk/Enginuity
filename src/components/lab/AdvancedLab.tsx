@@ -1,0 +1,201 @@
+import React, { useMemo, useState } from 'react';
+import { Activity, AudioWaveform, CircuitBoard, Gauge, RadioTower, SlidersHorizontal, Waves } from 'lucide-react';
+import { useTheme } from '../../lib/theme';
+import { UniversalGraph } from './UniversalGraph';
+import type { TableGraphConfig } from '../../types/lab';
+
+type Module = 'rlc' | 'diode' | 'rectifier' | 'filters' | 'instruments';
+type Row = { id: string; x: number; [key: string]: string | number };
+
+const makeConfig = (title: string, xLabel: string, xUnit: string, yLabel: string, yUnit: string, rows: Row[], label: string): TableGraphConfig => ({
+  title, xLabel, xUnit, xScale: 'linear', yLeftLabel: yLabel, yLeftUnit: yUnit,
+  series: [{ id: 'value', label, unit: yUnit, color: '#55C7D8', yAxis: 'left', style: 'solid' }],
+  rows,
+});
+
+export const AdvancedLab: React.FC = () => {
+  const { theme } = useTheme();
+  const dark = theme === 'dark';
+  const [module, setModule] = useState<Module>('rlc');
+  const [vs, setVs] = useState(12);
+  const [resistance, setResistance] = useState(100);
+  const [inductance, setInductance] = useState(0.01);
+  const [capacitance, setCapacitance] = useState(100e-6);
+  const [frequency, setFrequency] = useState(1000);
+  const [rectifier, setRectifier] = useState<'half' | 'full'>('full');
+  const [filter, setFilter] = useState<'low' | 'high'>('low');
+  const [measured, setMeasured] = useState('11.4');
+  const [theoretical, setTheoretical] = useState(12);
+
+  const result = useMemo(() => {
+    if (module === 'rlc') {
+      const duration = Math.max(0.02, Math.min(0.2, 12 * resistance * capacitance));
+      const count = 500;
+      const dt = duration / count;
+      let current = 0;
+      let capacitorVoltage = 0;
+      const derivative = (i: number, vc: number) => ({ di: (vs - resistance * i - vc) / inductance, dvc: i / capacitance });
+      const rows: Row[] = [];
+      for (let index = 0; index <= count; index++) {
+        const time = index * dt;
+        rows.push({ id: `rlc-${index}`, x: time * 1000, current: current * 1000, capacitor: capacitorVoltage });
+        if (index === count) break;
+        const k1 = derivative(current, capacitorVoltage);
+        const k2 = derivative(current + k1.di * dt / 2, capacitorVoltage + k1.dvc * dt / 2);
+        const k3 = derivative(current + k2.di * dt / 2, capacitorVoltage + k2.dvc * dt / 2);
+        const k4 = derivative(current + k3.di * dt, capacitorVoltage + k3.dvc * dt);
+        current += dt * (k1.di + 2 * k2.di + 2 * k3.di + k4.di) / 6;
+        capacitorVoltage += dt * (k1.dvc + 2 * k2.dvc + 2 * k3.dvc + k4.dvc) / 6;
+      }
+      return {
+        config: {
+          title: 'Series RLC · step response', xLabel: 'Time', xUnit: 'ms', xScale: 'linear' as const,
+          yLeftLabel: 'Response', yLeftUnit: 'V / mA',
+          series: [
+            { id: 'capacitor', label: 'Capacitor voltage', unit: 'V', color: '#55C7D8', yAxis: 'left' as const, style: 'solid' as const },
+            { id: 'current', label: 'Circuit current', unit: 'mA', color: '#E7B85C', yAxis: 'right' as const, style: 'solid' as const },
+          ], rows,
+        },
+        metrics: [
+          ['Natural frequency', `${(1 / (2 * Math.PI * Math.sqrt(inductance * capacitance))).toFixed(2)} Hz`],
+          ['Damping ratio', `${(resistance / 2 * Math.sqrt(capacitance / inductance)).toFixed(3)}`],
+          ['Characteristic impedance', `${Math.sqrt(inductance / capacitance).toFixed(2)} Ω`],
+          ['Final capacitor voltage', `${vs.toFixed(3)} V`],
+        ],
+        theory: 'The series RLC circuit is integrated from L·di/dt + R·i + Vc = Vs and C·dVc/dt = i using a fourth-order Runge–Kutta method.',
+      };
+    }
+    if (module === 'diode') {
+      const rows = Array.from({ length: 211 }, (_, index) => {
+        const voltage = -0.2 + index * 0.005;
+        const thermalVoltage = 0.02585;
+        const current = 1e-12 * (Math.exp(Math.min(40, voltage / (1.8 * thermalVoltage))) - 1);
+        return { id: `diode-${index}`, x: voltage, value: current * 1000 };
+      });
+      return {
+        config: makeConfig('Silicon diode · I–V characteristic', 'Diode voltage', 'V', 'Diode current', 'mA', rows, 'Diode current'),
+        metrics: [['Forward drop reference', '≈ 0.7 V'], ['Model', 'Shockley equation'], ['Saturation current', '1 pA'], ['Ideality factor', '1.8']],
+        theory: 'The idealized Shockley model estimates junction current from diode voltage. Real devices differ due to series resistance, temperature and device-specific parameters.',
+      };
+    }
+    if (module === 'rectifier') {
+      const peak = vs * Math.SQRT2;
+      const rows = Array.from({ length: 501 }, (_, index) => {
+        const time = index / 500 / frequency * (rectifier === 'full' ? 2 : 1);
+        const raw = peak * Math.sin(2 * Math.PI * frequency * time);
+        const output = Math.max(0, (rectifier === 'full' ? Math.abs(raw) : raw) - 1.4);
+        return { id: `rect-${index}`, x: time * 1000, value: output };
+      });
+      const average = rows.reduce((sum, row) => sum + Number(row.value), 0) / rows.length;
+      return {
+        config: makeConfig(`${rectifier === 'full' ? 'Full-wave' : 'Half-wave'} rectifier · output waveform`, 'Time', 'ms', 'Output voltage', 'V', rows, 'Rectified output'),
+        metrics: [['Input RMS', `${vs.toFixed(2)} V`], ['Input peak', `${peak.toFixed(2)} V`], ['Diode drop model', '1.4 V path'], ['Window mean', `${average.toFixed(2)} V`]],
+        theory: 'The waveform models a bridge or single-diode rectifier with a constant forward-drop approximation. A reservoir capacitor and load can be added for ripple analysis.',
+      };
+    }
+    if (module === 'filters') {
+      const cutoff = 1 / (2 * Math.PI * resistance * capacitance);
+      const rows = Array.from({ length: 240 }, (_, index) => {
+        const f = 10 ** (1 + index / 239 * 5);
+        const ratio = f / cutoff;
+        const gain = filter === 'low' ? 1 / Math.sqrt(1 + ratio ** 2) : ratio / Math.sqrt(1 + ratio ** 2);
+        return { id: `filter-${index}`, x: f, value: 20 * Math.log10(Math.max(gain, 1e-8)) };
+      });
+      return {
+        config: { ...makeConfig(`RC ${filter === 'low' ? 'low-pass' : 'high-pass'} · Bode magnitude`, 'Frequency', 'Hz', 'Magnitude', 'dB', rows, 'Gain'), xScale: 'logarithmic' as const },
+        metrics: [['Cutoff frequency', `${cutoff.toFixed(2)} Hz`], ['Resistance', `${resistance} Ω`], ['Capacitance', `${(capacitance * 1e6).toFixed(2)} µF`], ['Cutoff gain', '−3.01 dB']],
+        theory: 'The first-order RC filter magnitude is evaluated over a logarithmic frequency sweep. The cutoff frequency is fc = 1/(2πRC).',
+      };
+    }
+    const rows = Array.from({ length: 401 }, (_, index) => {
+      const time = index / 400 / frequency * 4;
+      const value = vs * Math.sin(2 * Math.PI * frequency * time);
+      return { id: `scope-${index}`, x: time * 1000, value };
+    });
+    const rms = vs / Math.sqrt(2);
+    return {
+      config: makeConfig('Oscilloscope · live reference signal', 'Time', 'ms', 'Voltage', 'V', rows, 'Channel A'),
+      metrics: [['Waveform', 'Sine'], ['Frequency', `${frequency} Hz`], ['Peak', `${vs.toFixed(2)} V`], ['RMS', `${rms.toFixed(2)} V`], ['Peak-to-peak', `${(2 * vs).toFixed(2)} V`]],
+      theory: 'The scope displays a generated reference signal. RMS, peak and peak-to-peak readings are calculated from the configured sine wave; this is a software instrument model, not a physical hardware connection.',
+    };
+  }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter]);
+
+  const modules: { id: Module; label: string; icon: React.ReactNode }[] = [
+    { id: 'rlc', label: 'RLC transient', icon: <CircuitBoard size={15} /> },
+    { id: 'diode', label: 'Diode I–V', icon: <Activity size={15} /> },
+    { id: 'rectifier', label: 'Rectifiers', icon: <RadioTower size={15} /> },
+    { id: 'filters', label: 'Filters', icon: <Waves size={15} /> },
+    { id: 'instruments', label: 'Instruments', icon: <Gauge size={15} /> },
+  ];
+  const panel = dark ? 'bg-[#111a23]' : 'bg-white';
+  const line = dark ? 'border-white/10' : 'border-slate-200';
+  const label = dark ? 'text-slate-400' : 'text-slate-600';
+  const input = `w-full accent-cyan-400 ${dark ? 'bg-transparent' : 'bg-slate-100'}`;
+
+  const control = (name: string, value: number, setter: (value: number) => void, min: number, max: number, step: number, unit: string) => (
+    <label className="block space-y-2">
+      <span className={`flex justify-between text-xs ${label}`}><span>{name}</span><strong className={dark ? 'text-slate-100' : 'text-slate-900'}>{Number(value.toPrecision(4))} {unit}</strong></span>
+      <input className={input} type="range" min={min} max={max} step={step} value={value} onChange={event => setter(Number(event.target.value))} />
+    </label>
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className={`flex flex-wrap gap-1 border-b ${line} pb-3`}>
+        {modules.map(item => <button key={item.id} type="button" onClick={() => setModule(item.id)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${module === item.id ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{item.icon}{item.label}</button>)}
+      </div>
+
+      {module !== 'instruments' ? (
+        <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)] gap-5">
+          <section className={`rounded-2xl p-5 space-y-5 ${panel}`}>
+            <div className="flex items-center gap-2 text-sm font-semibold"><SlidersHorizontal size={16} className="text-cyan-400" /> Bench controls</div>
+            {control('Source voltage', vs, setVs, 1, 48, 0.5, 'V')}
+            {(module === 'rlc' || module === 'filters') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
+            {(module === 'rlc' || module === 'filters') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
+            {module === 'rlc' && control('Inductance', inductance * 1000, value => setInductance(value / 1000), 1, 500, 1, 'mH')}
+            {(module === 'filters' || module === 'instruments') && control('Frequency', frequency, setFrequency, 10, 20000, 10, 'Hz')}
+            {module === 'rectifier' && <div className="space-y-2"><span className={`text-xs ${label}`}>Rectifier topology</span><div className="flex gap-2">{(['half', 'full'] as const).map(value => <button key={value} onClick={() => setRectifier(value)} className={`flex-1 rounded-lg py-2 text-xs ${rectifier === value ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'half' ? 'Half-wave' : 'Full-wave'}</button>)}</div></div>}
+            {module === 'filters' && <div className="space-y-2"><span className={`text-xs ${label}`}>Filter response</span><div className="flex gap-2">{(['low', 'high'] as const).map(value => <button key={value} onClick={() => setFilter(value)} className={`flex-1 rounded-lg py-2 text-xs ${filter === value ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'low' ? 'Low-pass' : 'High-pass'}</button>)}</div></div>}
+            <p className="text-[11px] leading-relaxed text-slate-500">Adjust the controls to recalculate the model and refresh the plotted response.</p>
+          </section>
+          <div className="space-y-4 min-w-0">
+            <UniversalGraph config={result.config} />
+            <section className={`rounded-2xl p-5 ${panel}`}>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {result.metrics.map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}
+              </div>
+              <p className={`mt-4 pt-4 border-t ${line} text-xs leading-relaxed ${label}`}>{result.theory}</p>
+            </section>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)] gap-5">
+          <section className={`rounded-2xl p-5 space-y-5 ${panel}`}>
+            <div className="flex items-center gap-2 text-sm font-semibold"><AudioWaveform size={16} className="text-cyan-400" /> Instrument setup</div>
+            {control('Signal peak', vs, setVs, 1, 48, 0.5, 'V')}
+            {control('Signal frequency', frequency, setFrequency, 10, 20000, 10, 'Hz')}
+            <p className="text-[11px] text-slate-500">Software reference source · sine waveform</p>
+          </section>
+          <div className="space-y-4">
+            <UniversalGraph config={result.config} />
+            <section className={`rounded-2xl p-5 ${panel}`}>
+              <div className="flex items-center gap-2 mb-4 text-sm font-semibold"><Gauge size={16} className="text-cyan-400" /> Virtual oscilloscope / voltmeter</div>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">{result.metrics.map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}</div>
+              <p className={`mt-4 text-xs leading-relaxed ${label}`}>{result.theory}</p>
+            </section>
+          </div>
+        </div>
+      )}
+
+      <section className={`rounded-2xl p-5 ${panel}`}>
+        <div className="flex items-center gap-2 text-sm font-semibold mb-3"><Activity size={16} className="text-amber-400" /> Theory versus measured value</div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+          <label className="space-y-1 text-xs text-slate-500">Theoretical value<input type="number" value={theoretical} onChange={event => setTheoretical(Number(event.target.value))} className={`block w-full rounded-lg px-3 py-2 mt-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-50 text-slate-900'}`} /></label>
+          <label className="space-y-1 text-xs text-slate-500">Measured value<input type="number" value={measured} onChange={event => setMeasured(event.target.value)} className={`block w-full rounded-lg px-3 py-2 mt-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-50 text-slate-900'}`} /></label>
+          <div><p className="text-xs text-slate-500">Percentage deviation</p><p className="text-lg font-semibold text-cyan-400">{theoretical !== 0 && measured.trim() && Number.isFinite(Number(measured)) ? `${(Math.abs((Number(measured) - theoretical) / theoretical) * 100).toFixed(3)}%` : '—'}</p></div>
+        </div>
+        <p className="mt-3 text-[11px] text-slate-500">Enter a measured bench value to compare it with a theoretical reference. No simulated value is presented as a physical measurement.</p>
+      </section>
+    </div>
+  );
+};
