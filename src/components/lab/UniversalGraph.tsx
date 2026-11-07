@@ -102,7 +102,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   };
   const xAxis = kind === 'histogram'
     ? <XAxis dataKey="bin" tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} />
-    : <XAxis dataKey="x" type={kind === 'bar' ? 'category' : 'number'} scale={config.xScale === 'logarithmic' && kind !== 'bar' ? 'log' : 'auto'} domain={config.xScale === 'logarithmic' && kind !== 'bar' ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
+    : <XAxis dataKey="x" type={kind === 'bar' || kind === 'stacked-bar' ? 'category' : 'number'} scale={config.xScale === 'logarithmic' && kind !== 'bar' ? 'log' : 'auto'} domain={config.xScale === 'logarithmic' && kind !== 'bar' ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
   const hasRightAxis = kind !== 'histogram' && plottedSeries.some(series => series.yAxis === 'right');
   const yAxis = <>
     <YAxis yAxisId="left" orientation="left" tick={{ fill: axis, fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: kind === 'histogram' ? 'Frequency' : `${config.yLeftLabel} ${config.yLeftUnit ? `(${config.yLeftUnit})` : ''}`, angle: -90, position: 'insideLeft', fill: axis, fontSize: 11 }} />
@@ -140,14 +140,12 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Graph type" value={kind} onChange={event => setKind(event.target.value as GraphKind)} className={selectClass}>
-            <option value="line">Line</option><option value="curve">Smooth curve</option><option value="step">Step</option><option value="area">Area</option><option value="bar">Bar / column</option><option value="scatter">Scatter</option><option value="bar">Grouped bar</option><option value="stacked-bar">Stacked bar</option><option value="histogram">Histogram</option><option value="pie">Pie / proportion</option><option value="radar">Radar</option>
+            <option value="line">Line</option><option value="curve">Smooth curve</option><option value="step">Step</option><option value="area">Area</option><option value="bar">Grouped bar</option><option value="scatter">Scatter</option><option value="stacked-bar">Stacked bar</option><option value="histogram">Histogram</option><option value="pie">Pie / proportion</option><option value="radar">Radar</option>
           </select>
-          {(kind === 'histogram' || kind === 'pie') && <>
-            <select aria-label="Histogram data series" value={histogramSeries} onChange={event => setHistogramSeries(event.target.value)} className={selectClass}>
-              {config.series.map(series => <option key={series.id} value={series.id}>{series.label}</option>)}
-            </select>
-            <label className={`flex items-center gap-2 text-xs ${dark ? 'text-slate-400' : 'text-slate-600'}`}>Bins <input aria-label="Histogram bins" type="number" min={2} max={40} value={bins} onChange={event => setBins(Math.max(2, Math.min(40, Number(event.target.value) || 2)))} className={`w-14 rounded-md px-2 py-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-100 text-slate-900'}`} /></label>
-          </>}
+          {(kind === 'histogram' || kind === 'pie') && <select aria-label="Value series" value={histogramSeries} onChange={event => setHistogramSeries(event.target.value)} className={selectClass}>
+            {config.series.map(series => <option key={series.id} value={series.id}>{series.label}</option>)}
+          </select>}
+          {kind === 'histogram' && <label className={`flex items-center gap-2 text-xs ${dark ? 'text-slate-400' : 'text-slate-600'}`}>Bins <input aria-label="Histogram bins" type="number" min={2} max={40} value={bins} onChange={event => setBins(Math.max(2, Math.min(40, Number(event.target.value) || 2)))} className={`w-14 rounded-md px-2 py-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-100 text-slate-900'}`} /></label>
           {['line', 'curve', 'step', 'scatter'].includes(kind) && <>
             <label className="flex items-center gap-2 text-xs text-slate-500"><input type="checkbox" checked={showEquation} onChange={event => setShowEquation(event.target.checked)} className="accent-amber-400" /> Plot f(x)</label>
             {showEquation && <input aria-label="Function equation" value={equation} onChange={event => setEquation(event.target.value)} placeholder="e.g. sin(x), x^2, exp(-x)" className={selectClass + ' w-36'} />}
