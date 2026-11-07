@@ -173,7 +173,7 @@ export const AdvancedLab: React.FC = () => {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="eng-lab-advanced space-y-6">
       <div className={`flex flex-wrap gap-1 border-b ${line} pb-3`}>
         {modules.map(item => <button key={item.id} type="button" onClick={() => setModule(item.id)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${module === item.id ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{item.icon}{item.label}</button>)}
       </div>
