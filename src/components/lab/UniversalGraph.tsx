@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useId } from 'react';
 import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, Line, LineChart,
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart,
+  Pie, PieChart, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart,
   ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { Activity, Download } from 'lucide-react';
@@ -8,7 +9,7 @@ import type { TableGraphConfig } from '../../types/lab';
 import { evaluateMathExpression, exportSVGToPNG } from '../../lib/graphUtils';
 import { useTheme } from '../../lib/theme';
 
-type GraphKind = 'line' | 'curve' | 'step' | 'area' | 'bar' | 'scatter' | 'histogram';
+type GraphKind = 'line' | 'curve' | 'step' | 'area' | 'bar' | 'stacked-bar' | 'scatter' | 'histogram' | 'pie' | 'radar';
 
 interface Props { config: TableGraphConfig; }
 
@@ -92,6 +93,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     }
   };
 
+  const pieData = cleanRows.map(row => ({ name: String(row.x), value: numberOrNull(row[histogramSeries]) ?? 0 })).filter(item => item.value > 0);
   const chartData = kind === 'histogram' ? histogram : plottedRows;
   const chartMargin = { top: 12, right: 24, bottom: 12, left: 8 };
   const shared = {
@@ -117,8 +119,8 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     if (kind === 'histogram') {
       return <Bar dataKey="frequency" name="Frequency" fill="#55C7D8" radius={[5, 5, 0, 0]} />;
     }
-    if (kind === 'bar') {
-      return plottedSeries.map((series, index) => <Bar key={series.id} dataKey={series.id} yAxisId={series.yAxis} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} radius={[4, 4, 0, 0]} />);
+    if (kind === 'bar' || kind === 'stacked-bar') {
+      return plottedSeries.map((series, index) => <Bar key={series.id} dataKey={series.id} yAxisId={series.yAxis} stackId={kind === 'stacked-bar' ? 'stack' : undefined} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} radius={[4, 4, 0, 0]} />);
     }
     if (kind === 'area') {
       return plottedSeries.map((series, index) => <Area key={series.id} type="monotone" dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} fill={series.color || PALETTE[index % PALETTE.length]} fillOpacity={0.16} connectNulls={false} />);
@@ -138,9 +140,9 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Graph type" value={kind} onChange={event => setKind(event.target.value as GraphKind)} className={selectClass}>
-            <option value="line">Line</option><option value="curve">Smooth curve</option><option value="step">Step</option><option value="area">Area</option><option value="bar">Bar / column</option><option value="scatter">Scatter</option><option value="histogram">Histogram</option>
+            <option value="line">Line</option><option value="curve">Smooth curve</option><option value="step">Step</option><option value="area">Area</option><option value="bar">Bar / column</option><option value="scatter">Scatter</option><option value="bar">Grouped bar</option><option value="stacked-bar">Stacked bar</option><option value="histogram">Histogram</option><option value="pie">Pie / proportion</option><option value="radar">Radar</option>
           </select>
-          {kind === 'histogram' && <>
+          {(kind === 'histogram' || kind === 'pie') && <>
             <select aria-label="Histogram data series" value={histogramSeries} onChange={event => setHistogramSeries(event.target.value)} className={selectClass}>
               {config.series.map(series => <option key={series.id} value={series.id}>{series.label}</option>)}
             </select>
@@ -159,9 +161,13 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
           <div className="h-full grid place-items-center text-sm text-slate-500">Add valid numeric measurements to display this graph.</div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            {kind === 'histogram' ? (
+            {kind === 'pie' ? (
+              <PieChart><Tooltip contentStyle={{ background: surface, border: `1px solid ${grid}`, borderRadius: 10, color: text, fontSize: 12 }} /><Legend wrapperStyle={{ color: axis, fontSize: 12 }} /><Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius="78%" label>{pieData.map((entry, index) => <Cell key={entry.name} fill={PALETTE[index % PALETTE.length]} />)}</Pie></PieChart>
+            ) : kind === 'radar' ? (
+              <RadarChart data={cleanRows}><PolarGrid stroke={grid} /><PolarAngleAxis dataKey="x" tick={{ fill: axis, fontSize: 10 }} /><PolarRadiusAxis tick={{ fill: axis, fontSize: 9 }} /><Tooltip contentStyle={{ background: surface, border: `1px solid ${grid}`, borderRadius: 10, color: text, fontSize: 12 }} /><Legend wrapperStyle={{ color: axis, fontSize: 12 }} />{config.series.map((series, index) => <Radar key={series.id} name={series.label} dataKey={series.id} stroke={series.color || PALETTE[index % PALETTE.length]} fill={series.color || PALETTE[index % PALETTE.length]} fillOpacity={0.12} />)}</RadarChart>
+            ) : kind === 'histogram' ? (
               <BarChart {...shared}>{commonChildren}{renderSeries()}</BarChart>
-            ) : kind === 'bar' ? (
+            ) : kind === 'bar' || kind === 'stacked-bar' ? (
               <BarChart {...shared}>{commonChildren}{renderSeries()}</BarChart>
             ) : kind === 'area' ? (
               <AreaChart {...shared}>{commonChildren}{renderSeries()}</AreaChart>
@@ -174,7 +180,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         )}
       </div>
       <div className={`px-5 py-3 border-t text-[11px] ${dark ? 'border-white/[0.06] text-slate-500' : 'border-slate-100 text-slate-500'}`}>
-        {kind === 'histogram' ? 'Distribution of the selected Y-series values.' : 'Select another plot type at any time; the source dataset remains unchanged.'}
+        {kind === 'histogram' ? 'Distribution of the selected Y-series values.' : kind === 'pie' ? 'Proportions of positive values in the selected series.' : 'Select another plot type at any time; the source dataset remains unchanged.'}
       </div>
     </section>
   );
