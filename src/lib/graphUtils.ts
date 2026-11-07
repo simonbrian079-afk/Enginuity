@@ -386,6 +386,8 @@ function escapeCSVValue(value: unknown): string {
 }
 
 export function exportToCSV(config: TableGraphConfig): void {
+  if (!config.rows.length) return;
+
   const headers = [
     `${config.xLabel || 'X'}${config.xUnit ? ` (${config.xUnit})` : ''}`,
     ...config.series.map((series) => `${series.label}${series.unit ? ` (${series.unit})` : ''}`),
