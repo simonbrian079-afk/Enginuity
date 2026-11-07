@@ -99,7 +99,7 @@ function exportToCsv(config: TableGraphConfig, filename: string) {
 
   const escapeCsvValue = (value: unknown): string => {
     let text = String(value ?? '');
-    if (typeof value === 'string' && /^[\\s]*[=+@]/.test(text)) text = "'" + text;
+    if (typeof value === 'string' && /^[\s]*[=+@]/.test(text)) text = "'" + text;
     return `"${text.replace(/"/g, '""')}"`;
   };
 
@@ -113,9 +113,9 @@ function exportToCsv(config: TableGraphConfig, filename: string) {
       row.x,
       ...config.series.map((series) => row[series.id] ?? ''),
     ].map(escapeCsvValue).join(',')),
-  ].join('\\r\\n');
+  ].join('\r\n');
 
-  const blob = new Blob(['\\uFEFF', csvContent], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob(['\uFEFF', csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   const safeFilename = filename.replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'engineering_data';
