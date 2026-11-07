@@ -13,6 +13,9 @@ interface Stats {
   min: number;
   max: number;
   mean: number;
+  median: number;
+  variance: number;
+  rms: number;
   std: number;
   slope: number;
   intercept: number;
@@ -34,10 +37,15 @@ function calculate(rows: DataRow[], key: string, xScale: TableGraphConfig['xScal
   if (!points.length) return null;
 
   const n = points.length;
-  const mean = points.reduce((sum, point) => sum + point.y, 0) / n;
-  const variance = points.reduce((sum, point) => sum + (point.y - mean) ** 2, 0) / n;
-  const min = Math.min(...points.map((point) => point.y));
-  const max = Math.max(...points.map((point) => point.y));
+  const values = points.map((point) => point.y);
+  const mean = values.reduce((sum, value) => sum + value, 0) / n;
+  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(n / 2);
+  const median = n % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
+  const rms = Math.sqrt(values.reduce((sum, value) => sum + value ** 2, 0) / n);
+  const min = sorted[0];
+  const max = sorted[n - 1];
   const xMean = points.reduce((sum, point) => sum + point.x, 0) / n;
   const covariance = points.reduce((sum, point) => sum + (point.x - xMean) * (point.y - mean), 0);
   const xVariance = points.reduce((sum, point) => sum + (point.x - xMean) ** 2, 0);
@@ -51,6 +59,9 @@ function calculate(rows: DataRow[], key: string, xScale: TableGraphConfig['xScal
     min,
     max,
     mean,
+    median,
+    variance,
+    rms,
     std: Math.sqrt(variance),
     slope,
     intercept,
@@ -243,6 +254,9 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
               ['Minimum', format(stats.min)],
               ['Maximum', format(stats.max)],
               ['Mean', format(stats.mean)],
+              ['Median', format(stats.median)],
+              ['RMS', format(stats.rms)],
+              ['Variance', format(stats.variance)],
               ['Std. deviation', format(stats.std)],
               ['Slope', stats.regressionValid ? format(stats.slope) : '—'],
               ['Intercept', stats.regressionValid ? format(stats.intercept) : '—'],
