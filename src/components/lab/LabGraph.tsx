@@ -545,7 +545,7 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
 
           {/* Inspection cursor */}
           {hoveredRow && (
-            <g>
+            <g className="graph-hover-cursor">
               <line
                 x1={getX(Number(hoveredRow.x))}
                 y1={padding.top}
