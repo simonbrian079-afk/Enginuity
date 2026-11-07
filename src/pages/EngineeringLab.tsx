@@ -18,6 +18,7 @@ import { ParameterControls } from '../components/lab/ParameterControls';
 import { MeasurementPanel } from '../components/lab/MeasurementPanel';
 import { LabGraph } from '../components/lab/LabGraph';
 import { UniversalGraph } from '../components/lab/UniversalGraph';
+import { AdvancedLab } from '../components/lab/AdvancedLab';
 import { DataAnalysisPanel } from '../components/lab/DataAnalysisPanel';
 import { runSimulation } from '../services/lab/allSimulations';
 import { exportToCSV } from '../lib/graphUtils';
@@ -867,7 +868,7 @@ export default function EngineeringLab() {
   const isDark = theme === 'dark';
 
   const [activeTab, setActiveTab] =
-    useState<'rc' | 'rl' | 'plotter'>('rc');
+    useState<'rc' | 'rl' | 'plotter' | 'advanced'>('rc');
 
   const [params, setParams] = useState<RCParams>({
     vs: 10,
@@ -903,6 +904,11 @@ export default function EngineeringLab() {
       id: 'plotter' as const,
       label: 'Data Studio',
       icon: <LineChart size={14} />,
+    },
+    {
+      id: 'advanced' as const,
+      label: 'Advanced Experiments',
+      icon: <FlaskConical size={14} />,
     },
   ];
 
@@ -946,7 +952,7 @@ export default function EngineeringLab() {
 
         {/* Global Export for RC Simulator */}
 
-        {activeTab !== 'plotter' && (
+        {(activeTab === 'rc' || activeTab === 'rl') && (
           <button
             type="button"
             onClick={() =>
@@ -1020,6 +1026,8 @@ export default function EngineeringLab() {
         {activeTab === 'plotter' && (
           <CustomPlotterTab isDark={isDark} />
         )}
+
+        {activeTab === 'advanced' && <AdvancedLab />}
       </div>
     </div>
   );
