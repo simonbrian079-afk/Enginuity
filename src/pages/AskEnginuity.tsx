@@ -1,13 +1,119 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ImagePlus, Zap } from 'lucide-react';
-import { runTextPipeline, runImagePipeline, type PipelineResult } from '../lib/pipeline';
+import { ImagePlus, FileText, Plus, Clipboard } from 'lucide-react';
+import PulseLoader from '../components/.PulseLoader';
+import { runTextPipeline, runAttachmentPipeline, type PipelineResult } from '../lib/pipeline';
+import { readAttachment, ACCEPT_IMAGES, ACCEPT_FILES, type Attachment } from '../lib/Attachments';
 import { saveHistory } from '../lib/supabase';
-import ImageAnalyzer from '../components/ImageAnalyzer';
 import { useTheme } from '../lib/theme';
+import { useAuth } from '../lib/auth';
+
+// A greeting is the phrase, then ", Name", then its ending: "Where should we start, Simon?"
+// Every phrase has to read naturally with a name after it.
+type Greeting = { text: string; end?: '?' | '!' };
+
+// Time of day. These stay, and are used about four times in ten.
+const TIME_GREETINGS: Record<'morning' | 'afternoon' | 'evening' | 'night', Greeting[]> = {
+  morning: [
+    { text: 'Good morning' },
+    { text: 'Morning' },
+    { text: 'Rise and shine' },
+    { text: 'Fresh mind, fresh problems' },
+    { text: 'Early start' },
+  ],
+  afternoon: [
+    { text: 'Good afternoon' },
+    { text: 'Afternoon' },
+    { text: 'Back at it' },
+    { text: 'Afternoon session' },
+  ],
+  evening: [
+    { text: 'Good evening' },
+    { text: 'Evening' },
+    { text: 'Evening shift' },
+    { text: "Let's finish strong" },
+  ],
+  night: [
+    { text: 'Working late', end: '?' },
+    { text: 'Burning the midnight oil', end: '?' },
+    { text: 'Night owl', end: '?' },
+    { text: 'Still up', end: '?' },
+    { text: 'One more problem', end: '?' },
+  ],
+};
+
+// Everything else: a welcome, a "ready" line, a bit of wit, or a question that invites the first problem
+const GENERAL_GREETINGS: Greeting[] = [
+  // Welcoming
+  { text: 'Welcome back' },
+  { text: 'Good to have you back' },
+  { text: 'Good to see you' },
+  { text: 'Great to see you' },
+  { text: "Glad you're here" },
+  { text: "You're here", end: '!' },
+  { text: 'Right on time' },
+  // Ready to work
+  { text: 'Ready when you are' },
+  { text: "Let's get to work" },
+  { text: "Let's get started" },
+  { text: "Let's solve something" },
+  { text: "Let's go", end: '!' },
+  { text: 'Back at it' },
+  // A bit of wit
+  { text: "Let's get the current flowing" },
+  { text: "Let's make it make sense" },
+  { text: 'Less guessing, more reasoning' },
+  { text: 'Stuck is where learning starts' },
+  { text: 'Every circuit has an answer' },
+  { text: 'Hard problems welcome' },
+  { text: 'Bring me something hard' },
+  { text: 'Paste it in' },
+  { text: 'Pick a problem' },
+  // Questions
+  { text: 'Where should we start', end: '?' },
+  { text: 'What are we solving today', end: '?' },
+  { text: 'What are we working on', end: '?' },
+  { text: "What's on the bench today", end: '?' },
+  { text: 'Which problem first', end: '?' },
+  { text: 'What shall we figure out', end: '?' },
+  { text: 'What are we tackling today', end: '?' },
+  { text: 'Got a tough one', end: '?' },
+  { text: 'Ready to crack one', end: '?' },
+];
+
+const LAST_GREETING_KEY = 'enginuity-last-greeting';
+
+function pickGreetingPhrase(): Greeting {
+  const hour = new Date().getHours();
+  let bucket: keyof typeof TIME_GREETINGS;
+  if (hour >= 5 && hour < 12) bucket = 'morning';
+  else if (hour >= 12 && hour < 17) bucket = 'afternoon';
+  else if (hour >= 17 && hour < 21) bucket = 'evening';
+  else bucket = 'night';
+
+  const pool = Math.random() < 0.4 ? TIME_GREETINGS[bucket] : GENERAL_GREETINGS;
+
+  // Never show the same greeting twice in a row
+  let last = '';
+  try {
+    last = localStorage.getItem(LAST_GREETING_KEY) ?? '';
+  } catch {
+    /* storage blocked: carry on */
+  }
+  const options = pool.filter((g) => g.text !== last);
+  const choice = options[Math.floor(Math.random() * options.length)] ?? pool[0];
+  try {
+    localStorage.setItem(LAST_GREETING_KEY, choice.text);
+  } catch {
+    /* storage blocked: carry on */
+  }
+  return choice;
+}
+
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const PLACEHOLDERS = [
-  'Describe your circuit, upload an image, enter a formula, or ask an engineering question…',
+  'Ask any engineering question, or attach an image, a screenshot, a PDF or a Word file…',
   'Try: V=12V, R=4Ω — find current using Ohm\'s Law…',
   'Try: RC circuit R=1kΩ C=100µF V=5V…',
   'Try: Parallel resistors R1=100Ω R2=200Ω V=10V…',
@@ -32,14 +138,32 @@ interface Props {
 export default function AskEnginuity({ onSolve }: Props) {
   const [query, setQuery] = useState('');
   const [processing, setProcessing] = useState(false);
+  const [progress, setProgress] = useState('');
   const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [image, setImage] = useState<File | null>(null);
+  const [attachment, setAttachment] = useState<Attachment | null>(null);
+  const [reading, setReading] = useState(false);
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+  const { user } = useAuth();
+  const displayName = useMemo(() => {
+    const metaName = (user?.user_metadata as { full_name?: string } | undefined)?.full_name;
+    if (metaName?.trim()) {
+      return capitalise(metaName.trim().split(' ')[0]);
+    }
+    // Fallback for accounts created before name collection existed:
+    // strip trailing digits/separators from the email handle and capitalize.
+    const handle = user?.email?.split('@')[0] ?? 'there';
+    const cleaned = handle.replace(/[\d_.-]+$/g, '');
+    return cleaned ? capitalise(cleaned) : capitalise(handle);
+  }, [user]);
+  const greetingPhrase = useMemo(() => pickGreetingPhrase(), []);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -48,17 +172,71 @@ export default function AskEnginuity({ onSolve }: Props) {
     return () => clearInterval(id);
   }, []);
 
+  // Free the thumbnail's memory when the attachment changes or goes away
+  useEffect(() => {
+    return () => {
+      if (attachment?.preview) URL.revokeObjectURL(attachment.preview);
+    };
+  }, [attachment]);
+
+  // Reads any attached file (image, screenshot, PDF, Word, text) into something the solver can use
+  const handleFile = useCallback(async (file: File) => {
+    setReading(true);
+    try {
+      setAttachment(await readAttachment(file));
+    } catch (err) {
+      console.error('Attachment failed:', err);
+      alert(err instanceof Error ? err.message : 'Could not read that file.');
+    } finally {
+      setReading(false);
+    }
+  }, []);
+
   const handleSolve = useCallback(async () => {
-    if (!query.trim() || processing) return;
+    if (processing || reading) return;
+
+    // An attached file or picture: find every question in it and solve each one
+    if (attachment) {
+      setProcessing(true);
+      setProgress('Reading…');
+      try {
+        // For a paper with several questions, the solutions page opens as soon as the questions
+        // are read, and each answer fills in as it finishes. The finished paper then replaces it.
+        const { query: shown, result } = await runAttachmentPipeline(
+          attachment,
+          query.trim(),
+          setProgress,
+          (partialQuery, partial) => onSolve(partialQuery, partial)
+        );
+        saveHistory({ query: shown, result: result.solution });
+        onSolve(shown, result);
+        setAttachment(null);
+      } catch (err) {
+        console.error('Attachment solve failed:', err);
+        alert(err instanceof Error ? err.message : 'Could not solve that file. Try again.');
+      } finally {
+        setProcessing(false);
+        setProgress('');
+      }
+      return;
+    }
+
+    if (!query.trim()) return;
     setProcessing(true);
     try {
-      const result = await runTextPipeline(query);
+      // When the AI answers, the solution opens as soon as the first paragraph is written and
+      // fills in as the rest arrives. The finished answer then replaces it. Questions the local
+      // solver answers (or that have several parts) never send partial results, so for them
+      // nothing changes: the solution opens once, when it is ready.
+      const result = await runTextPipeline(query, {
+        onPartial: (partial) => onSolve(query, partial),
+      });
       saveHistory({ query, result: result.solution });
       onSolve(query, result);
     } finally {
       setProcessing(false);
     }
-  }, [query, processing, onSolve]);
+  }, [query, attachment, processing, reading, onSolve]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') handleSolve();
@@ -68,61 +246,60 @@ export default function AskEnginuity({ onSolve }: Props) {
     e.preventDefault();
     setDragging(false);
     const file = e.dataTransfer.files[0];
-    if (file?.type.startsWith('image/')) setImage(file);
-  }, []);
+    if (file) handleFile(file);
+  }, [handleFile]);
 
   const handlePaste = useCallback((e: React.ClipboardEvent) => {
     const item = Array.from(e.clipboardData.items).find(i => i.type.startsWith('image/'));
     if (item) {
       const file = item.getAsFile();
-      if (file) setImage(file);
+      if (file) handleFile(file);
     }
+  }, [handleFile]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleImageResult = useCallback(async () => {
-    setProcessing(true);
-    try {
-      const result = await runImagePipeline();
-      const q = '[Circuit image analysis]';
-      saveHistory({ query: q, result: result.solution });
-      onSolve(q, result);
-    } finally {
-      setProcessing(false);
-    }
-  }, [onSolve]);
-
-  const valid = query.trim().length > 0 && !processing;
+  const valid = (query.trim().length > 0 || attachment !== null) && !processing && !reading;
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="flex flex-col items-center min-h-full pt-8 pb-16 px-4"
-      style={{ maxWidth: '660px', margin: '0 auto', width: '100%' }}
-    >
-      {/* Header with premium shimmer animation */}
+    <div className="relative min-h-screen">
+      {/* Small corner wordmark — scoped gold sheen, independent of the old teal shimmer-text class */}
       <motion.div
-        initial={{ opacity: 0, y: -12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1, duration: 0.5 }}
-        className="text-center mb-8"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.15, duration: 0.5 }}
+        className="absolute top-6 right-8 corner-wordmark"
       >
-        <h1
-          className={`text-3xl font-semibold tracking-tight font-mono mb-1 shimmer-text ${
-            isDark ? 'text-primary-400' : 'text-primary-700'
-          }`}
-        >
-          ENGINUITY
-        </h1>
-        <p className={`text-lg font-semibold shimmer-text shimmer-text-delayed ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-          Just Ask Enginuity
-        </p>
-        <p className={`text-sm italic mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-          Because Tears Won&apos;t Conduct Electricity
-        </p>
+        ENGINUITY
       </motion.div>
 
-      {/* Command Box */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="flex flex-col items-center justify-center min-h-screen pb-16 px-4"
+        style={{ maxWidth: '660px', margin: '0 auto', width: '100%' }}
+      >
+        {/* Greeting — the dominant hero moment, name glowing in gold */}
+        <motion.div
+          initial={{ opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1, duration: 0.5 }}
+          className="text-center mb-10"
+        >
+          <h1 className={`greeting-text text-5xl font-semibold tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+            {greetingPhrase.text}, <span className="greeting-name">{displayName}</span>{greetingPhrase.end ?? ''}
+          </h1>
+        </motion.div>
+
+        {/* Command Box */}
       <motion.div
         initial={{ opacity: 0, y: 30, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -148,11 +325,47 @@ export default function AskEnginuity({ onSolve }: Props) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 className="absolute inset-0 rounded-2xl flex items-center justify-center z-10"
-                style={{ background: 'rgba(0,197,194,0.08)', backdropFilter: 'blur(2px)' }}
+                style={{ background: 'rgba(240,196,110,0.08)', backdropFilter: 'blur(2px)' }}
               >
                 <p className={`font-mono text-sm ${isDark ? 'text-primary-300' : 'text-primary-700'}`}>
-                  Drop circuit image here…
+                  Drop an image or a file here…
                 </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {(attachment || reading) && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                className={`flex items-center gap-3 mb-3 px-3 py-2 rounded-lg text-sm ${
+                  isDark ? 'bg-primary-900/20 text-primary-300' : 'bg-primary-50 text-primary-700'
+                }`}
+              >
+                {attachment?.preview ? (
+                  <img src={attachment.preview} alt="" className="w-9 h-9 rounded object-cover shrink-0" />
+                ) : (
+                  <FileText size={16} className="shrink-0" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate">{reading ? 'Reading file…' : attachment?.name}</div>
+                  {attachment?.warning && (
+                    <div className={`text-xs truncate ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+                      {attachment.warning}
+                    </div>
+                  )}
+                </div>
+                {attachment && !processing && (
+                  <button
+                    onClick={() => setAttachment(null)}
+                    className={`text-xs shrink-0 ${isDark ? 'text-slate-500 hover:text-slate-300' : 'text-slate-400 hover:text-slate-600'}`}
+                    title="Remove attachment"
+                  >
+                    ✕
+                  </button>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -165,7 +378,7 @@ export default function AskEnginuity({ onSolve }: Props) {
             onBlur={() => setFocused(false)}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
-            placeholder={PLACEHOLDERS[placeholderIdx]}
+            placeholder={attachment ? 'Add instructions (optional) — e.g. "Just answer Q2"…' : PLACEHOLDERS[placeholderIdx]}
             disabled={processing}
             className={`w-full bg-transparent font-mono text-sm leading-relaxed min-h-[90px] placeholder:transition-opacity ${
               isDark
@@ -179,25 +392,78 @@ export default function AskEnginuity({ onSolve }: Props) {
         <div className={`flex items-center justify-between px-4 pb-4 pt-1 border-t ${
           isDark ? 'border-white/5' : 'border-slate-100'
         }`}>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2" ref={menuRef} style={{ position: 'relative' }}>
             <input
-              ref={fileRef}
+              ref={imageInputRef}
               type="file"
-              accept="image/*"
+              accept={ACCEPT_IMAGES}
               className="hidden"
-              onChange={e => { const f = e.target.files?.[0]; if (f) setImage(f); }}
+              onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; setMenuOpen(false); }}
             />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={ACCEPT_FILES}
+              className="hidden"
+              onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; setMenuOpen(false); }}
+            />
+
             <button
-              onClick={() => fileRef.current?.click()}
-              className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-all duration-200 font-medium ${
+              onClick={() => setMenuOpen(o => !o)}
+              disabled={reading || processing}
+              className={`flex items-center justify-center w-7 h-7 rounded-lg transition-all duration-200 ${
                 isDark
-                  ? 'text-slate-500 hover:text-primary-400 hover:bg-primary-900/20'
+                  ? 'text-slate-400 hover:text-primary-400 hover:bg-primary-900/20'
                   : 'text-slate-500 hover:text-primary-700 hover:bg-primary-50'
-              }`}
+              } ${menuOpen ? (isDark ? 'bg-primary-900/20 text-primary-400' : 'bg-primary-50 text-primary-700') : ''}`}
+              title="Add attachment"
             >
-              <ImagePlus size={14} />
-              Upload Image
+              <Plus size={16} className={`transition-transform duration-200 ${menuOpen ? 'rotate-45' : ''}`} />
             </button>
+
+            <AnimatePresence>
+              {menuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                  transition={{ duration: 0.15 }}
+                  className={`absolute bottom-full left-0 mb-2 w-60 rounded-xl border py-1.5 z-20 ${
+                    isDark
+                      ? 'bg-dark-700 border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.5)]'
+                      : 'bg-white border-slate-200 shadow-lg'
+                  }`}
+                >
+                  <button
+                    onClick={() => { imageInputRef.current?.click(); }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left transition-colors ${
+                      isDark ? 'text-slate-300 hover:bg-white/5' : 'text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <ImagePlus size={15} />
+                    Upload image
+                  </button>
+                  <button
+                    onClick={() => { fileInputRef.current?.click(); }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left transition-colors ${
+                      isDark ? 'text-slate-300 hover:bg-white/5' : 'text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <FileText size={15} />
+                    Upload file (PDF, Word, text)
+                  </button>
+                  <div className={`my-1 border-t ${isDark ? 'border-white/5' : 'border-slate-100'}`} />
+                  <div
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs ${
+                      isDark ? 'text-slate-500' : 'text-slate-400'
+                    }`}
+                  >
+                    <Clipboard size={14} />
+                    Or paste a screenshot (Ctrl/⌘+V)
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           <div className="flex items-center gap-3">
@@ -211,18 +477,31 @@ export default function AskEnginuity({ onSolve }: Props) {
               whileTap={{ scale: 0.98 }}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 ${
                 valid
-                  ? 'text-white cursor-pointer'
+                  ? 'cursor-pointer'
                   : isDark ? 'text-slate-600 cursor-not-allowed' : 'text-slate-400 cursor-not-allowed'
               }`}
               style={valid ? {
-                background: 'linear-gradient(135deg, #00c5c2, #007876)',
+                background: 'linear-gradient(135deg, #F0C46E, #C99A3E)',
+                color: '#1E1208',
               } : {
                 background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)',
               }}
             >
               {processing
-                ? <><div className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" /> Solving…</>
-                : <><Zap size={14} /> SOLVE</>
+                ? <><PulseLoader size={16} /> {progress || 'Solving…'}</>
+                : <>
+                    <svg width="14" height="10.5" viewBox="0 0 64 48">
+                      <polyline
+                        points="0.157 23.954, 14 23.954, 21.843 48, 43 0, 50 24, 64 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    SOLVE
+                  </>
               }
             </motion.button>
           </div>
@@ -250,15 +529,33 @@ export default function AskEnginuity({ onSolve }: Props) {
           </button>
         ))}
       </motion.div>
+      </motion.div>
 
-      {/* Image analyzer overlay */}
-      {image && (
-        <ImageAnalyzer
-          image={image}
-          onComplete={handleImageResult}
-          onCancel={() => setImage(null)}
-        />
-      )}
-    </motion.div>
+      <style>{`
+        .corner-wordmark {
+          font-family: 'JetBrains Mono', 'Fira Code', monospace;
+          font-weight: 700;
+          font-size: 13px;
+          letter-spacing: 0.15em;
+          display: inline-block;
+          background: linear-gradient(100deg, #C99A3E 0%, #C99A3E 42%, #F5DBA0 50%, #C99A3E 58%, #C99A3E 100%);
+          background-size: 220% 100%;
+          -webkit-background-clip: text;
+          background-clip: text;
+          color: transparent;
+          animation: cornerSheen 4.5s ease-in-out infinite;
+        }
+        @keyframes cornerSheen {
+          0%   { background-position: 160% 0; }
+          55%  { background-position: -40% 0; }
+          100% { background-position: -40% 0; }
+        }
+
+        .greeting-name {
+          color: #F0C46E;
+          text-shadow: 0 0 24px rgba(240,196,110,0.45), 0 0 48px rgba(240,196,110,0.2);
+        }
+      `}</style>
+    </div>
   );
 }

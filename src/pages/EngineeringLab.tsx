@@ -1,139 +1,1038 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { solve } from '../lib/solver';
-import type { SolveResult } from '../lib/supabase';
-import CircuitGraph from '../components/CircuitGraph';
-import { useTheme } from '../lib/theme';
 
-const EXPERIMENTS = [
-  { id: 'ohm', label: "Ohm's Law", inputs: ['V (volts)', 'R (ohms)'], query: (v: string[]) => `V=${v[0]}V R=${v[1]}Ω` },
-  { id: 'rc', label: 'RC Charging', inputs: ['R (ohms)', 'C (farads)', 'V (volts)'], query: (v: string[]) => `RC circuit R=${v[0]} C=${v[1]} V=${v[2]}` },
-  { id: 'parallel', label: 'Parallel Resistors', inputs: ['R1 (ohms)', 'R2 (ohms)', 'V (volts)'], query: (v: string[]) => `parallel R1=${v[0]} R2=${v[1]} V=${v[2]}` },
-  { id: 'divider', label: 'Voltage Divider', inputs: ['R1 (ohms)', 'R2 (ohms)', 'Vin (volts)'], query: (v: string[]) => `voltage divider R1=${v[0]} R2=${v[1]} Vin=${v[2]}` },
+import React, { useMemo, useState } from 'react';
+import {
+  FlaskConical,
+  LineChart,
+  Plus,
+  Trash2,
+  Download,
+  BookOpen,
+  Sliders,
+  Table,
+} from 'lucide-react';
+
+import { useTheme } from '../lib/theme';
+import { ParameterControls } from '../components/lab/ParameterControls';
+import { MeasurementPanel } from '../components/lab/MeasurementPanel';
+import { LabGraph } from '../components/lab/LabGraph';
+import { runSimulation } from '../services/lab/allSimulations';
+
+import type {
+  TableGraphConfig,
+  DataRow,
+  GraphStyle,
+} from '../types/lab';
+
+// ── Types & Interfaces ────────────────────────────────────────────────────
+
+interface RCParams {
+  vs?: number;
+  r?: number;
+  c?: number;
+  mode?: 'charging' | 'discharging';
+}
+
+interface CustomSeriesConfig {
+  id: string;
+  label: string;
+  unit: string;
+  color: string;
+  yAxis: 'left' | 'right';
+  style: GraphStyle;
+}
+
+interface CustomTableRow {
+  id: string;
+  x: number;
+  [seriesId: string]: any;
+}
+
+// ── Helper Functions ──────────────────────────────────────────────────────
+
+function toGraphConfig(
+  result: ReturnType<typeof runSimulation>
+): TableGraphConfig {
+  return {
+    title: result.title,
+    xLabel: 'Time',
+    xUnit: 'ms',
+    xScale: 'linear',
+    yLeftLabel: result.yLabel,
+    yLeftUnit: 'V',
+    yRightLabel: result.y2Label,
+    yRightUnit: 'mA',
+
+    series: [
+      {
+        id: 'y1',
+        label: 'Capacitor Voltage',
+        unit: 'V',
+        color: '#F0C46E',
+        yAxis: 'left',
+        style: 'solid',
+      },
+      {
+        id: 'y2',
+        label: 'Current',
+        unit: 'mA',
+        color: '#22d3ee',
+        yAxis: 'right',
+        style: 'solid',
+      },
+    ],
+
+    rows: result.data.map((d, i) => ({
+      id: `pt-${i}`,
+      x: d.x,
+      y1: d.y1,
+      y2: d.y2,
+    })),
+  };
+}
+
+function exportToCsv(config: TableGraphConfig, filename: string) {
+  if (!config.rows || config.rows.length === 0) return;
+
+  const keys = Object.keys(config.rows[0]).filter(
+    (key) => key !== 'id'
+  );
+
+  const escapeCsvValue = (value: unknown): string => {
+    const text = String(value ?? '');
+
+    // Escape spreadsheet formula-like values.
+    const safeText = /^[=+@]/.test(text) ? `'${text}` : text;
+
+    return `"${safeText.replace(/"/g, '""')}"`;
+  };
+
+  const csvContent = [
+    keys.map(escapeCsvValue).join(','),
+    ...config.rows.map((row) =>
+      keys.map((key) => escapeCsvValue(row[key])).join(',')
+    ),
+  ].join('\n');
+
+  const blob = new Blob(
+    ['\uFEFF', csvContent],
+    { type: 'text/csv;charset=utf-8;' }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+
+  link.href = url;
+  link.setAttribute(
+    'download',
+    `${filename.replace(/\s+/g, '_').toLowerCase()}_data.csv`
+  );
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  URL.revokeObjectURL(url);
+}
+
+// ── Preset Samples ────────────────────────────────────────────────────────
+
+const INITIAL_SERIES: CustomSeriesConfig[] = [
+  {
+    id: 'y1',
+    label: 'Voltage (V1)',
+    unit: 'V',
+    color: '#F0C46E',
+    yAxis: 'left',
+    style: 'solid',
+  },
+  {
+    id: 'y2',
+    label: 'Current (I1)',
+    unit: 'mA',
+    color: '#22d3ee',
+    yAxis: 'right',
+    style: 'dashed',
+  },
 ];
+
+const INITIAL_ROWS: CustomTableRow[] = Array.from(
+  { length: 11 },
+  (_, i) => {
+    const t = i * 0.5;
+
+    return {
+      id: `row-${i}`,
+      x: Number(t.toFixed(1)),
+      y1: Number((10 * (1 - Math.exp(-t / 1.5))).toFixed(2)),
+      y2: Number((10 * Math.exp(-t / 1.5)).toFixed(2)),
+    };
+  }
+);
+
+// ── Custom Plotter & Data Studio ──────────────────────────────────────────
+
+function CustomPlotterTab({ isDark }: { isDark: boolean }) {
+  // Graph metadata and axis settings
+
+  const [title, setTitle] = useState('Custom Circuit Analysis');
+  const [xLabel, setXLabel] = useState('Time');
+  const [xUnit, setXUnit] = useState('s');
+  const [xScale, setXScale] = useState<'linear' | 'log'>('linear');
+
+  const [yLeftLabel, setYLeftLabel] = useState('Voltage');
+  const [yLeftUnit, setYLeftUnit] = useState('V');
+  const [yRightLabel, setYRightLabel] = useState('Current');
+  const [yRightUnit, setYRightUnit] = useState('mA');
+
+  // Series and data state
+
+  const [seriesList, setSeriesList] =
+    useState<CustomSeriesConfig[]>(INITIAL_SERIES);
+
+  const [rows, setRows] =
+    useState<CustomTableRow[]>(INITIAL_ROWS);
+
+  // ── Table Row Operations ────────────────────────────────────────────────
+
+  const handleCellChange = (
+    rowIndex: number,
+    key: string,
+    value: string
+  ) => {
+    const updated = [...rows];
+
+    const numVal = value === '' ? '' : Number(value);
+
+    updated[rowIndex] = {
+      ...updated[rowIndex],
+      [key]: isNaN(numVal as number) ? value : numVal,
+    };
+
+    setRows(updated);
+  };
+
+  const addRow = () => {
+    const lastX =
+      rows.length > 0
+        ? Number(rows[rows.length - 1].x) || 0
+        : 0;
+
+    const newRow: CustomTableRow = {
+      id: `row-${Date.now()}`,
+      x: lastX + 1,
+    };
+
+    seriesList.forEach((series) => {
+      newRow[series.id] = 0;
+    });
+
+    setRows([...rows, newRow]);
+  };
+
+  const removeRow = (index: number) => {
+    if (rows.length <= 1) return;
+
+    setRows(rows.filter((_, i) => i !== index));
+  };
+
+  // ── Series Operations ───────────────────────────────────────────────────
+
+  const addSeries = () => {
+    const newId = `y${seriesList.length + 1}`;
+
+    const colors = [
+      '#f43f5e',
+      '#a855f7',
+      '#10b981',
+      '#3b82f6',
+      '#f59e0b',
+    ];
+
+    const color = colors[seriesList.length % colors.length];
+
+    const newSeries: CustomSeriesConfig = {
+      id: newId,
+      label: `Signal ${seriesList.length + 1}`,
+      unit: 'V',
+      color,
+      yAxis: 'left',
+      style: 'solid',
+    };
+
+    setSeriesList([...seriesList, newSeries]);
+
+    setRows(
+      rows.map((row) => ({
+        ...row,
+        [newId]: 0,
+      }))
+    );
+  };
+
+  const removeSeries = (id: string) => {
+    if (seriesList.length <= 1) return;
+
+    setSeriesList(
+      seriesList.filter((series) => series.id !== id)
+    );
+
+    setRows(
+      rows.map((row) => {
+        const copy = { ...row };
+        delete copy[id];
+        return copy;
+      })
+    );
+  };
+
+  const updateSeries = (
+    id: string,
+    key: keyof CustomSeriesConfig,
+    value: string | GraphStyle | 'left' | 'right'
+  ) => {
+    setSeriesList(
+      seriesList.map((series) =>
+        series.id === id
+          ? { ...series, [key]: value }
+          : series
+      )
+    );
+  };
+
+  // ── Convert to LabGraph Structure ───────────────────────────────────────
+
+  const graphConfig: TableGraphConfig = useMemo(
+    () => ({
+      title,
+      xLabel,
+      xUnit,
+
+      xScale:
+        xScale === 'log'
+          ? 'logarithmic'
+          : 'linear',
+
+      yLeftLabel,
+      yLeftUnit,
+      yRightLabel,
+      yRightUnit,
+
+      series: seriesList.map((series) => ({
+        id: series.id,
+        label: series.label,
+        unit: series.unit,
+        color: series.color,
+        yAxis: series.yAxis,
+
+        // Preserve the selected graph style.
+        style: series.style,
+      })),
+
+      rows: rows.map((row) => {
+        const parsedRow: DataRow = {
+          id: row.id,
+          x: Number(row.x) || 0,
+        };
+
+        seriesList.forEach((series) => {
+          parsedRow[series.id] =
+            Number(row[series.id]) || 0;
+        });
+
+        return parsedRow;
+      }),
+    }),
+    [
+      title,
+      xLabel,
+      xUnit,
+      xScale,
+      yLeftLabel,
+      yLeftUnit,
+      yRightLabel,
+      yRightUnit,
+      seriesList,
+      rows,
+    ]
+  );
+
+  // ── Shared Input Styling ────────────────────────────────────────────────
+
+  const inputClass = `w-full text-xs rounded-xl border px-3 py-2 outline-none font-mono ${
+    isDark
+      ? 'bg-dark-900/60 border-white/10 text-white'
+      : 'bg-slate-50 border-slate-200 text-slate-900'
+  }`;
+
+  const selectClass =
+    'w-full bg-transparent outline-none cursor-pointer font-mono';
+
+  return (
+    <div className="space-y-8">
+
+      {/* Plot Settings and Axis Configuration */}
+
+      <div
+        className={`rounded-2xl border p-6 space-y-6 ${
+          isDark
+            ? 'bg-dark-800/60 border-white/10'
+            : 'bg-white border-slate-200 shadow-sm'
+        }`}
+      >
+        <div className="flex items-center justify-between pb-4 border-b border-slate-700/20">
+          <div className="flex items-center gap-2">
+            <Sliders
+              size={18}
+              className={
+                isDark
+                  ? 'text-primary-400'
+                  : 'text-primary-700'
+              }
+            />
+
+            <h3
+              className={`text-base font-bold ${
+                isDark ? 'text-white' : 'text-slate-900'
+              }`}
+            >
+              Plot & Axes Setup (MATLAB Style)
+            </h3>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              exportToCsv(graphConfig, title || 'custom_plot')
+            }
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+              isDark
+                ? 'bg-primary-500/10 text-primary-400 border border-primary-500/30 hover:bg-primary-500/20'
+                : 'bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100'
+            }`}
+          >
+            <Download size={14} />
+            Export CSV
+          </button>
+        </div>
+
+        {/* Plot Title and X-Axis Controls */}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-400">
+              Plot Title
+            </label>
+
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-400">
+              X-Axis Label
+            </label>
+
+            <input
+              type="text"
+              value={xLabel}
+              onChange={(e) => setXLabel(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-400">
+              X-Axis Unit
+            </label>
+
+            <input
+              type="text"
+              value={xUnit}
+              onChange={(e) => setXUnit(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-400">
+              X Scale Type
+            </label>
+
+            <select
+              value={xScale}
+              onChange={(e) =>
+                setXScale(e.target.value as 'linear' | 'log')
+              }
+              className={`${inputClass} cursor-pointer`}
+            >
+              <option value="linear">Linear Scale</option>
+              <option value="log">Logarithmic Scale</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Y-Axes Configuration */}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-slate-700/20">
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-400">
+              Y-Left Label
+            </label>
+
+            <input
+              type="text"
+              value={yLeftLabel}
+              onChange={(e) => setYLeftLabel(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-400">
+              Y-Left Unit
+            </label>
+
+            <input
+              type="text"
+              value={yLeftUnit}
+              onChange={(e) => setYLeftUnit(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-400">
+              Y-Right Label (Dual Axis)
+            </label>
+
+            <input
+              type="text"
+              value={yRightLabel}
+              onChange={(e) => setYRightLabel(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-400">
+              Y-Right Unit
+            </label>
+
+            <input
+              type="text"
+              value={yRightUnit}
+              onChange={(e) => setYRightUnit(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+        </div>
+
+        {/* Series Manager */}
+
+        <div className="space-y-3 pt-2 border-t border-slate-700/20">
+
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-widest">
+              Active Plot Series
+            </span>
+
+            <button
+              type="button"
+              onClick={addSeries}
+              className="flex items-center gap-1 text-xs font-semibold text-primary-400 hover:text-primary-300 transition-colors"
+            >
+              <Plus size={14} />
+              Add Y-Series
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+
+            {seriesList.map((series) => (
+              <div
+                key={series.id}
+                className={`p-3 rounded-xl border flex flex-col space-y-2.5 ${
+                  isDark
+                    ? 'bg-dark-900/80 border-white/8'
+                    : 'bg-slate-50 border-slate-200'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={series.color}
+                      onChange={(e) =>
+                        updateSeries(
+                          series.id,
+                          'color',
+                          e.target.value
+                        )
+                      }
+                      className="w-5 h-5 rounded cursor-pointer bg-transparent border-0"
+                    />
+
+                    <input
+                      type="text"
+                      value={series.label}
+                      onChange={(e) =>
+                        updateSeries(
+                          series.id,
+                          'label',
+                          e.target.value
+                        )
+                      }
+                      className={`text-xs font-bold bg-transparent border-b outline-none ${
+                        isDark
+                          ? 'border-white/20 text-white'
+                          : 'border-slate-300 text-slate-900'
+                      }`}
+                    />
+                  </div>
+
+                  {seriesList.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeSeries(series.id)}
+                      className="text-slate-500 hover:text-red-400 transition-colors"
+                      title="Remove series"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-[11px]">
+
+                  {/* Unit */}
+
+                  <div>
+                    <label className="text-slate-500 block">
+                      Unit
+                    </label>
+
+                    <input
+                      type="text"
+                      value={series.unit}
+                      onChange={(e) =>
+                        updateSeries(
+                          series.id,
+                          'unit',
+                          e.target.value
+                        )
+                      }
+                      className={`w-full bg-transparent font-mono outline-none border-b ${
+                        isDark
+                          ? 'border-white/10 text-slate-200'
+                          : 'border-slate-300 text-slate-800'
+                      }`}
+                    />
+                  </div>
+
+                  {/* Axis */}
+
+                  <div>
+                    <label className="text-slate-500 block">
+                      Axis
+                    </label>
+
+                    <select
+                      value={series.yAxis}
+                      onChange={(e) =>
+                        updateSeries(
+                          series.id,
+                          'yAxis',
+                          e.target.value as 'left' | 'right'
+                        )
+                      }
+                      className={selectClass}
+                    >
+                      <option
+                        value="left"
+                        className={isDark ? 'bg-slate-900' : ''}
+                      >
+                        Left
+                      </option>
+
+                      <option
+                        value="right"
+                        className={isDark ? 'bg-slate-900' : ''}
+                      >
+                        Right
+                      </option>
+                    </select>
+                  </div>
+
+                  {/* Graph Style */}
+
+                  <div>
+                    <label className="text-slate-500 block">
+                      Style
+                    </label>
+
+                    <select
+                      value={series.style}
+                      onChange={(e) =>
+                        updateSeries(
+                          series.id,
+                          'style',
+                          e.target.value as GraphStyle
+                        )
+                      }
+                      className={selectClass}
+                    >
+                      <option
+                        value="solid"
+                        className={isDark ? 'bg-slate-900' : ''}
+                      >
+                        Solid
+                      </option>
+
+                      <option
+                        value="dashed"
+                        className={isDark ? 'bg-slate-900' : ''}
+                      >
+                        Dashed
+                      </option>
+
+                      <option
+                        value="dotted"
+                        className={isDark ? 'bg-slate-900' : ''}
+                      >
+                        Dotted
+                      </option>
+
+                      <option
+                        value="scatter"
+                        className={isDark ? 'bg-slate-900' : ''}
+                      >
+                        Scatter
+                      </option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Data Table and Live Graph */}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        {/* Interactive Data Table */}
+
+        <div className="lg:col-span-5 space-y-4">
+          <div
+            className={`rounded-2xl border p-4 space-y-4 ${
+              isDark
+                ? 'bg-dark-800/60 border-white/10'
+                : 'bg-white border-slate-200 shadow-sm'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+
+              <div className="flex items-center gap-2">
+                <Table size={16} className="text-primary-400" />
+
+                <h4
+                  className={`text-xs font-bold uppercase tracking-widest ${
+                    isDark ? 'text-white' : 'text-slate-900'
+                  }`}
+                >
+                  Data Table Inputs
+                </h4>
+              </div>
+
+              <button
+                type="button"
+                onClick={addRow}
+                className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-primary-500/10 text-primary-400 hover:bg-primary-500/20 transition-all border border-primary-500/20"
+              >
+                <Plus size={13} />
+                Add Row
+              </button>
+            </div>
+
+            <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-white/5">
+              <table className="w-full text-left text-xs font-mono">
+
+                <thead
+                  className={`sticky top-0 ${
+                    isDark
+                      ? 'bg-dark-900 text-slate-400'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  <tr>
+                    <th className="p-2.5 border-b border-white/10">
+                      #
+                    </th>
+
+                    <th className="p-2.5 border-b border-white/10 text-primary-400">
+                      X ({xUnit || 'val'})
+                    </th>
+
+                    {seriesList.map((series) => (
+                      <th
+                        key={series.id}
+                        className="p-2.5 border-b border-white/10"
+                        style={{ color: series.color }}
+                      >
+                        {series.label} ({series.unit})
+                      </th>
+                    ))}
+
+                    <th className="p-2.5 border-b border-white/10 w-8" />
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-white/5">
+
+                  {rows.map((row, rowIndex) => (
+                    <tr
+                      key={row.id}
+                      className={
+                        isDark
+                          ? 'hover:bg-white/5'
+                          : 'hover:bg-slate-50'
+                      }
+                    >
+                      <td className="p-2 text-slate-500 font-sans">
+                        {rowIndex + 1}
+                      </td>
+
+                      <td className="p-1">
+                        <input
+                          type="number"
+                          step="any"
+                          value={row.x}
+                          onChange={(e) =>
+                            handleCellChange(
+                              rowIndex,
+                              'x',
+                              e.target.value
+                            )
+                          }
+                          className={`w-full px-2 py-1 rounded bg-transparent outline-none font-mono ${
+                            isDark
+                              ? 'focus:bg-dark-900 text-white'
+                              : 'focus:bg-white text-slate-900'
+                          }`}
+                        />
+                      </td>
+
+                      {seriesList.map((series) => (
+                        <td key={series.id} className="p-1">
+                          <input
+                            type="number"
+                            step="any"
+                            value={row[series.id] ?? 0}
+                            onChange={(e) =>
+                              handleCellChange(
+                                rowIndex,
+                                series.id,
+                                e.target.value
+                              )
+                            }
+                            className={`w-full px-2 py-1 rounded bg-transparent outline-none font-mono ${
+                              isDark
+                                ? 'focus:bg-dark-900 text-white'
+                                : 'focus:bg-white text-slate-900'
+                            }`}
+                          />
+                        </td>
+                      ))}
+
+                      <td className="p-1 text-center">
+                        <button
+                          type="button"
+                          onClick={() => removeRow(rowIndex)}
+                          className="text-slate-500 hover:text-red-400 p-1"
+                          title="Delete row"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {/* Live Lab Graph */}
+
+        <div className="lg:col-span-7">
+          <LabGraph config={graphConfig} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Main Engineering Lab Page ─────────────────────────────────────────────
 
 export default function EngineeringLab() {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  const [selected, setSelected] = useState(EXPERIMENTS[0].id);
-  const [inputs, setInputs] = useState<string[]>(['12', '4']);
-  const [result, setResult] = useState<SolveResult | null>(null);
 
-  const exp = EXPERIMENTS.find(e => e.id === selected)!;
+  const [activeTab, setActiveTab] =
+    useState<'rc' | 'plotter'>('rc');
 
-  const handleSelect = (id: string) => {
-    setSelected(id);
-    setInputs([]);
-    setResult(null);
-  };
+  const [params, setParams] = useState<RCParams>({
+    vs: 10,
+    r: 1000,
+    c: 0.000001,
+    mode: 'charging',
+  });
 
-  const handleRun = () => {
-    const q = exp.query(inputs);
-    setResult(solve(q));
-  };
+  const simResult = useMemo(
+    () => runSimulation({ type: 'rc', ...params }),
+    [params]
+  );
+
+  const rcGraphConfig = useMemo(
+    () => toGraphConfig(simResult),
+    [simResult]
+  );
+
+  const tabs = [
+    {
+      id: 'rc' as const,
+      label: 'RC Simulator',
+      icon: <FlaskConical size={14} />,
+    },
+    {
+      id: 'plotter' as const,
+      label: 'Custom Plotter & Data Studio',
+      icon: <LineChart size={14} />,
+    },
+  ];
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="p-8"
-      style={{ maxWidth: '860px', margin: '0 auto' }}
-    >
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="mb-8"
-      >
-        <h2 className={`text-xl font-semibold font-mono ${isDark ? 'text-primary-400' : 'text-primary-700'}`}>
-          Engineering Lab
-        </h2>
-        <p className={`text-sm mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-          Interactive circuit experiments with live graphs
-        </p>
-      </motion.div>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-6">
-        {EXPERIMENTS.map(e => (
+      {/* Unified Header */}
+
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-6">
+
+        <div>
+          <div className="flex items-center space-x-3">
+
+            <div
+              className={`p-2.5 rounded-xl border ${
+                isDark
+                  ? 'bg-primary-900/30 border-primary-500/40 text-primary-400'
+                  : 'bg-primary-100/70 border-primary-600/40 text-primary-700'
+              }`}
+            >
+              <FlaskConical className="w-6 h-6" />
+            </div>
+
+            <h1
+              className={`text-2xl font-bold tracking-tight ${
+                isDark ? 'text-white' : 'text-slate-900'
+              }`}
+            >
+              Engineering Lab
+            </h1>
+          </div>
+
+          <p className="text-xs text-slate-400 flex items-center space-x-2 mt-2">
+            <BookOpen className="w-4 h-4" />
+
+            <span>
+              Interactive physics simulations and customizable MATLAB-style data plotting
+            </span>
+          </p>
+        </div>
+
+        {/* Global Export for RC Simulator */}
+
+        {activeTab === 'rc' && (
           <button
-            key={e.id}
-            onClick={() => handleSelect(e.id)}
-            className={`px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 ${
-              selected === e.id
-                ? isDark
-                  ? 'bg-primary-900/40 text-primary-300 border border-primary-500/30'
-                  : 'bg-primary-100 text-primary-800 border border-primary-300'
-                : isDark
-                  ? 'bg-dark-700/40 text-slate-500 border border-white/5 hover:text-slate-300 hover:border-white/10'
-                  : 'bg-white/60 text-slate-500 border border-slate-200 hover:text-slate-700'
+            type="button"
+            onClick={() =>
+              exportToCsv(rcGraphConfig, 'rc_circuit')
+            }
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+              isDark
+                ? 'bg-primary-500/10 text-primary-400 border border-primary-500/30 hover:bg-primary-500/20'
+                : 'bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100'
             }`}
           >
-            {e.label}
+            <Download size={16} />
+            Export Data
+          </button>
+        )}
+      </div>
+
+      {/* Primary Navigation Tabs */}
+
+      <div
+        className={`flex gap-1 p-1 rounded-xl w-fit ${
+          isDark
+            ? 'bg-dark-800/60 border border-white/8'
+            : 'bg-slate-100 border border-slate-200'
+        }`}
+      >
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+              activeTab === tab.id
+                ? isDark
+                  ? 'bg-primary-900/40 text-primary-300 border border-primary-500/30'
+                  : 'bg-white text-primary-700 shadow-sm border border-primary-200'
+                : isDark
+                  ? 'text-slate-500 hover:text-slate-300'
+                  : 'text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            {tab.icon}
+            {tab.label}
           </button>
         ))}
       </div>
 
-      <motion.div
-        key={selected}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        className={`rounded-2xl p-5 border mb-4 ${
-          isDark ? 'bg-dark-700/50 border-white/6' : 'bg-white/80 border-slate-200 shadow-sm'
-        }`}
-      >
-        <h3 className={`text-sm font-semibold mb-4 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-          {exp.label} — Parameters
-        </h3>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
-          {exp.inputs.map((label, i) => (
-            <div key={label}>
-              <label className={`block text-xs mb-1 font-medium ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-                {label}
-              </label>
-              <input
-                type="text"
-                value={inputs[i] ?? ''}
-                onChange={e => {
-                  const next = [...inputs];
-                  next[i] = e.target.value;
-                  setInputs(next);
-                }}
-                placeholder="0"
-                className={`w-full px-3 py-2 rounded-lg text-sm font-mono outline-none border transition-colors ${
-                  isDark
-                    ? 'bg-dark-900/60 border-white/8 text-slate-200 focus:border-primary-500/50'
-                    : 'bg-slate-100 border-slate-200 text-slate-800 focus:border-primary-400'
-                }`}
+      {/* Dynamic Tab Content */}
+
+      <div className="pt-2">
+
+        {activeTab === 'rc' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <div className="lg:col-span-4 space-y-6">
+              <ParameterControls
+                params={params}
+                onChange={setParams}
               />
+
+              <MeasurementPanel result={simResult} />
             </div>
-          ))}
-        </div>
-        <button
-          onClick={handleRun}
-          className="px-5 py-2 rounded-xl text-sm font-semibold text-white transition-all hover:scale-105"
-          style={{ background: 'linear-gradient(135deg, #00c5c2, #007876)', boxShadow: '0 0 16px rgba(0,197,194,0.25)' }}
-        >
-          Run Experiment
-        </button>
-      </motion.div>
 
-      {result && (
-        <div className="flex flex-col gap-3">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className={`rounded-2xl p-4 border ${
-              isDark ? 'bg-primary-900/20 border-primary-500/25' : 'bg-primary-50 border-primary-200'
-            }`}
-          >
-            <p className={`text-xs uppercase tracking-widest mb-1 ${isDark ? 'text-primary-400' : 'text-primary-700'}`}>Result</p>
-            <p className={`font-mono text-base font-medium ${isDark ? 'text-primary-300' : 'text-primary-800'}`}>
-              {result.answer}
-            </p>
-          </motion.div>
+            <div className="lg:col-span-8">
+              <LabGraph config={rcGraphConfig} />
+            </div>
+          </div>
+        )}
 
-          {result.graph && <CircuitGraph graph={result.graph} />}
-        </div>
-      )}
-    </motion.div>
+        {activeTab === 'plotter' && (
+          <CustomPlotterTab isDark={isDark} />
+        )}
+      </div>
+    </div>
   );
 }

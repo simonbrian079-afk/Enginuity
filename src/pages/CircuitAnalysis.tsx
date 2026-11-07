@@ -18,11 +18,14 @@ export default function CircuitAnalysis({ onSolve }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleImageComplete = async () => {
-    const result = await runImagePipeline();
-    const q = '[Circuit diagram — image analysis]';
-    saveHistory({ query: q, result: result.solution });
+    if (!image) return;
+
+    const pipelineRun = await runImagePipeline(image);
+    const { query, result } = pipelineRun;
+
+    void saveHistory({ query, result: result.solution });
     setImage(null);
-    onSolve(q, result);
+    onSolve(query, result);
   };
 
   return (
@@ -49,9 +52,9 @@ export default function CircuitAnalysis({ onSolve }: Props) {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        onDragOver={e => { e.preventDefault(); setDragging(true); }}
+        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
-        onDrop={e => {
+        onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
           const f = e.dataTransfer.files[0];
@@ -73,7 +76,7 @@ export default function CircuitAnalysis({ onSolve }: Props) {
           type="file"
           accept="image/*"
           className="hidden"
-          onChange={e => { const f = e.target.files?.[0]; if (f) setImage(f); }}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) setImage(f); }}
         />
         <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4 ${
           isDark ? 'bg-primary-900/40 text-primary-400' : 'bg-primary-100 text-primary-700'
@@ -88,7 +91,7 @@ export default function CircuitAnalysis({ onSolve }: Props) {
         </p>
         <div className="flex items-center gap-2 justify-center mt-4">
           <button
-            onClick={e => { e.stopPropagation(); fileRef.current?.click(); }}
+            onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}
             className={`flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg font-medium transition-all ${
               isDark
                 ? 'bg-primary-900/40 text-primary-400 hover:bg-primary-900/60'

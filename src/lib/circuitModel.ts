@@ -20,6 +20,29 @@ export interface Component {
   label: string;
 }
 
+/** A connection point in the circuit. Node '0' is reserved for reference ground. */
+export interface CircuitNode {
+  id: string;
+  label?: string;
+  isGround?: boolean;
+}
+
+/** The two electrical terminals of a component, represented by node IDs. */
+export interface ComponentConnection {
+  componentId: string;
+  from: string;
+  to: string;
+}
+
+/** Circuit connectivity extracted from an explicit description or a circuit diagram. */
+export interface CircuitGraph {
+  nodes: CircuitNode[];
+  connections: ComponentConnection[];
+  /** True only when the topology is actually known, not guessed from component values. */
+  topologyKnown: boolean;
+  validationErrors: string[];
+}
+
 export interface CircuitModel {
   id: string;
   circuitType: CircuitType;
@@ -33,6 +56,8 @@ export interface CircuitModel {
   confidence: number;
   source: 'text' | 'image';
   parseError: string | null;
+  /** Optional so existing model builders remain backward-compatible. */
+  graph?: CircuitGraph;
   mathDomain?: string;
 }
 
@@ -292,7 +317,8 @@ function detectDomain(text: string): 'circuit' | 'math' | 'theory' | 'physics' |
 
   // Circuit detection - must have circuit values or circuit keywords
   const hasCircuitValues = /\b\d+\.?\d*\s*(?:Ω|ohm|V|volt|F|µF|uF|H|mH|A|amp)(?:\s|[^a-zA-Z0-9]|$)/i.test(t);
-  if (hasCircuitValues || circuitKeywords.some(k => t.includes(k))) return 'circuit';
+  // AC/DC are acronyms; whole-word matching prevents 'Laplace' from matching 'AC'.
+  if (hasCircuitValues || circuitKeywords.some(k => k === 'ac' || k === 'dc' ? new RegExp(`\\b${k}\\b`, 'i').test(t) : t.includes(k))) return 'circuit';
 
   // Default to theory for explanation-style questions
   if (t.includes('what is') || t.includes('explain') || t.includes('define')) {

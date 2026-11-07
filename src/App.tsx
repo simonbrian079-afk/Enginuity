@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import NodeBackground from './components/NodeBackground';
 import Sidebar from './components/Sidebar';
 import SolutionWorkspace from './components/SolutionWorkspace';
+import PulseLoader from './components/.PulseLoader';
 import AskEnginuity from './pages/AskEnginuity';
 import FormulaEngine from './pages/FormulaEngine';
 import CircuitAnalysis from './pages/CircuitAnalysis';
@@ -45,9 +46,7 @@ function AppInner() {
       <div className={`min-h-screen flex items-center justify-center ${
         isDark ? 'bg-dark-900' : 'bg-slate-100'
       }`}>
-        <div className={`w-5 h-5 rounded-full border-2 border-t-transparent animate-spin ${
-          isDark ? 'border-primary-500' : 'border-primary-600'
-        }`} />
+        <PulseLoader size={40} />
       </div>
     );
   }

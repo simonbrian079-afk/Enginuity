@@ -3,6 +3,10 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.error('Supabase configuration error: Missing URL or Anon Key in .env.local');
+}
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export interface HistoryEntry {
@@ -13,6 +17,21 @@ export interface HistoryEntry {
   created_at?: string;
 }
 
+// One question of a paper, with its own full result, so the page can show the answer first
+// and the working on request.
+export interface PaperItem {
+  label: string;
+  title: string;
+  status: 'pending' | 'done' | 'failed';
+  solution?: SolveResult;
+}
+
+// A circuit drawing made by the program (an SVG string) with a short caption.
+export interface SolveDiagram {
+  title: string;
+  svg: string;
+}
+
 export interface SolveResult {
   interpretation: string;
   formula: string;
@@ -21,6 +40,8 @@ export interface SolveResult {
   insight: string;
   graph?: GraphData;
   circuit_type?: string;
+  items?: PaperItem[];
+  diagrams?: SolveDiagram[];
 }
 
 export interface GraphData {

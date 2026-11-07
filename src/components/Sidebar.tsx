@@ -34,14 +34,23 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
       {/* Logo mark */}
       <div className="flex justify-center mb-10">
         <div
-          className={`w-9 h-9 rounded-lg flex items-center justify-center border text-xs font-bold font-mono
+          className={`w-9 h-9 rounded-lg flex items-center justify-center border
             ${isDark
-              ? 'border-primary-500/40 text-primary-400 bg-primary-900/20'
-              : 'border-primary-600/40 text-primary-700 bg-primary-100/60'
+              ? 'border-primary-500/40 bg-primary-900/20'
+              : 'border-primary-600/40 bg-primary-100/60'
             }`}
-          style={{ boxShadow: isDark ? '0 0 10px rgba(0,197,194,0.2)' : undefined }}
+          style={{ boxShadow: isDark ? '0 0 10px rgba(240,196,110,0.2)' : undefined }}
         >
-          &gt;_
+          <svg width="18" height="14" viewBox="0 0 64 48">
+            <polyline
+              points="0.157 23.954, 14 23.954, 21.843 48, 43 0, 50 24, 64 24"
+              fill="none"
+              stroke={isDark ? '#F0C46E' : '#C99A3E'}
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </div>
       </div>
 
@@ -67,7 +76,7 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
                     ? 'text-slate-500 hover:text-primary-300 hover:bg-white/5'
                     : 'text-slate-400 hover:text-primary-700 hover:bg-primary-50/60'
                 }`}
-              style={isActive ? { boxShadow: isDark ? '0 0 12px rgba(0,197,194,0.15)' : undefined } : undefined}
+              style={isActive ? { boxShadow: isDark ? '0 0 12px rgba(240,196,110,0.15)' : undefined } : undefined}
             >
               {isActive && (
                 <motion.div
@@ -80,16 +89,6 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
               <span className="text-[9px] font-medium leading-none text-center">
                 {item.label.split(' ')[0]}
               </span>
-
-              {/* Tooltip */}
-              <div className={`absolute left-full ml-3 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap
-                pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50
-                ${isDark
-                  ? 'bg-dark-600 text-slate-200 border border-white/10'
-                  : 'bg-white text-slate-800 border border-slate-200 shadow-md'
-                }`}>
-                {item.label}
-              </div>
             </motion.button>
           );
         })}

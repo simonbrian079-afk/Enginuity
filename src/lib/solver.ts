@@ -1,5 +1,18 @@
+
+// src/lib/solver.ts
+//
+// The local (free, instant) solver. It only answers forms it can solve exactly.
+// Anything else returns an "Unsolved" result, which pipeline.ts hands to the AI.
+// Theory questions are no longer answered here: the AI tutor handles them.
+
 import type { CircuitModel } from './circuitModel';
+import { buildCircuitModel } from './circuitModel';
 import type { SolveResult, GraphData } from './supabase';
+import { analyzeCircuitGraph } from './circuitAnalysis';
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  SHARED HELPERS
+// ═══════════════════════════════════════════════════════════════════════════════
 
 function rcGraph(R: number, C: number, V0: number, type: 'charging' | 'discharging'): GraphData {
   const tau = R * C;
@@ -22,800 +35,2053 @@ function rcGraph(R: number, C: number, V0: number, type: 'charging' | 'dischargi
   };
 }
 
-function fmtNum(n: number, _digits = 4): string {
-  if (Math.abs(n) >= 1e6) return n.toExponential(2);
-  if (Math.abs(n) < 0.001) return n.toExponential(2);
+function fmtNum(n: number): string {
+  if (!Number.isFinite(n)) return String(n);
+  if (n === 0) return '0';
+  const a = Math.abs(n);
+  if (a >= 1e6 || a < 0.001) return n.toExponential(2);
   if (Number.isInteger(n) || Math.abs(n - Math.round(n)) < 1e-9) return Math.round(n).toString();
-  const s = n.toPrecision(4);
-  return parseFloat(s).toString();
+  return parseFloat(n.toPrecision(4)).toString();
 }
 
-function subNum(n: number, unit?: string): string {
-  const s = fmtNum(n);
-  return unit ? `${s} ${unit}` : s;
-}
+// Every dead end returns this, so the pipeline can hand the question to the AI.
+const UNSOLVED = 'Unsolved';
 
-function greekSub(name: string): string {
-  return name;
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  ENGINEERING THEORY EXPLAINER
-// ═══════════════════════════════════════════════════════════════════════════════
-
-function solveTheory(query: string): SolveResult {
-  const t = query.toLowerCase();
-
-  // ── Circuit Theory ────────────────────────────────────────────────────────
-  if (t.includes("ohm's law") || (t.includes('what is ohm') && !t.includes('ohmic'))) {
-    return {
-      answer: "Ohm's Law states that the current through a conductor is directly proportional to the voltage across it and inversely proportional to the resistance between them.",
-      interpretation: 'Foundational relationship in electrical circuits',
-      formula: 'V = I × R',
-      steps: [
-        'Ohm\'s Law, discovered by Georg Ohm in 1827, is the foundational equation of circuit analysis.',
-        '',
-        'It expresses a linear relationship between three electrical quantities: voltage V (the potential difference in volts), current I (the flow of charge in amperes), and resistance R (the opposition to current in ohms).',
-        '',
-        'The relationship can be rearranged depending on which quantity is unknown:',
-        '  V = I × R      (voltage from current and resistance)',
-        '  I = V / R      (current from voltage and resistance)',
-        '  R = V / I      (resistance from voltage and current)',
-        '',
-        'For example, a 12V battery connected across a 4Ω resistor produces a current of I = 12V / 4Ω = 3A.',
-        '',
-        'Ohm\'s Law applies only to ohmic materials, where resistance stays constant regardless of voltage or current. Non-ohmic devices such as diodes and transistors do not follow this linear relationship, and analysing them requires different techniques.',
-      ],
-      insight: 'Ohm\'s Law lets us find any one electrical quantity when the other two are known. Every circuit analysis technique — Kirchhoff\'s laws, nodal and mesh analysis, Thevenin\'s theorem — ultimately rests on this single relationship.',
-      circuit_type: 'Circuit Theory',
-    };
-  }
-
-  if (t.includes('kirchhoff')) {
-    return {
-      answer: "Kirchhoff's Laws are two fundamental principles governing current and voltage in electrical circuits: the Current Law (KCL) and the Voltage Law (KVL).",
-      interpretation: 'Circuit analysis laws based on conservation principles',
-      formula: 'KCL: ΣI_in = ΣI_out    |    KVL: ΣV = 0 around any closed loop',
-      steps: [
-        'Kirchhoff\'s Laws, formulated by Gustav Kirchhoff in 1845, are derived from conservation laws:',
-        '',
-        'Kirchhoff\'s Current Law (KCL) — Conservation of Charge:',
-        '  The algebraic sum of currents entering any node equals zero.',
-        '  Equivalently: the sum of currents entering equals the sum leaving.',
-        '  ΣI_in = ΣI_out    or    ΣI = 0 (with sign convention)',
-        '',
-        'Kirchhoff\'s Voltage Law (KVL) — Conservation of Energy:',
-        '  The algebraic sum of all voltages around any closed loop equals zero.',
-        '  The total voltage rise equals the total voltage drop.',
-        '  ΣV = 0 around any closed path',
-        '',
-        'Example of KCL: At a node with 5A entering and three branches leaving,',
-        '  I₁ + I₂ + I₃ = 5A (currents divide)',
-        '',
-        'Example of KVL: In a series circuit with 12V source and two resistors,',
-        '  12V - V_R1 - V_R2 = 0 → V_R1 + V_R2 = 12V',
-        '',
-        'These laws enable nodal analysis and mesh analysis for any circuit topology.',
-      ],
-      insight: 'KCL and KVL apply to all circuits, regardless of component types or configuration. Combined with Ohm\'s Law, they provide a complete framework for circuit analysis.',
-      circuit_type: 'Circuit Theory',
-    };
-  }
-
-  if (t.includes('capacitor')) {
-    return {
-      answer: 'A capacitor is a passive electronic component that stores electrical energy in an electric field between two conductive plates separated by an insulating dielectric material.',
-      interpretation: 'Energy storage component in electrical circuits',
-      formula: 'C = Q / V      |      E = ½CV²      |      I = C(dV/dt)',
-      steps: [
-        'A capacitor consists of two conductive plates separated by an insulating dielectric.',
-        'When voltage is applied, charge accumulates on the plates, creating an electric field.',
-        '',
-        'Key capacitance formula:',
-        '  C = Q / V    where:',
-        '    C = capacitance (farads, F)',
-        '    Q = stored charge (coulombs, C)',
-        '    V = voltage across plates (volts, V)',
-        '',
-        'Energy stored:',
-        '  E = ½CV² = ½Q²/C',
-        '',
-        'Current-voltage relationship:',
-        '  I = C(dV/dt)   — current is proportional to rate of voltage change',
-        '',
-        'Capacitors block DC (steady state) but pass AC signals.',
-        'In DC circuits: at steady state, I = 0 (capacitor is open circuit).',
-        'In AC circuits: capacitive reactance Xc = 1/(2πfC).',
-        '',
-        'Example: A 100µF capacitor charged to 5V stores:',
-        '  E = ½ × 100×10⁻⁶ × 5² = 1.25 mJ',
-        '',
-        'Applications: filtering, timing circuits, power smoothing, coupling/decoupling.',
-      ],
-      insight: 'Capacitors are essential in timing (RC circuits), filtering (block DC, pass AC), energy storage, and power supply smoothing. Their behavior differs fundamentally in DC versus AC circuits.',
-      circuit_type: 'Circuit Theory',
-    };
-  }
-
-  if (t.includes('inductor')) {
-    return {
-      answer: 'An inductor is a passive electronic component that stores electrical energy in a magnetic field created by current flowing through a coil of wire.',
-      interpretation: 'Magnetic energy storage component',
-      formula: 'L = NΦ/I      |      E = ½LI²      |      V = L(dI/dt)',
-      steps: [
-        'An inductor is typically a coil of wire that creates a magnetic field when current flows.',
-        'The magnetic field stores energy and opposes changes in current.',
-        '',
-        'Key inductance formula:',
-        '  L = NΦ/I    where:',
-        '    L = inductance (henries, H)',
-        '    N = number of turns',
-        '    Φ = magnetic flux (webers, Wb)',
-        '    I = current (amperes, A)',
-        '',
-        'Energy stored:',
-        '  E = ½LI²',
-        '',
-        'Voltage-current relationship:',
-        '  V = L(dI/dt)   — voltage is proportional to rate of current change',
-        '',
-        'Inductors resist changes in current (opposite of capacitors which resist voltage changes).',
-        'In DC circuits: at steady state, V = 0 (inductor is short circuit).',
-        'In AC circuits: inductive reactance XL = 2πfL.',
-        '',
-        'Example: A 10mH inductor with 2A current stores:',
-        '  E = ½ × 0.01 × 2² = 20 mJ',
-        '',
-        'Applications: filters, transformers, energy storage in switch-mode supplies, motors.',
-      ],
-      insight: 'Inductors are the dual of capacitors: they resist current changes whereas capacitors resist voltage changes. Together they form resonant circuits (LC circuits) and are fundamental in power electronics.',
-      circuit_type: 'Circuit Theory',
-    };
-  }
-
-  if (t.includes('resistor')) {
-    return {
-      answer: 'A resistor is a passive electronic component that opposes the flow of electric current, converting electrical energy into heat.',
-      interpretation: 'Current-limiting component',
-      formula: 'R = ρL/A      |      P = I²R = V²/R = VI',
-      steps: [
-        'A resistor limits current flow and drops voltage according to Ohm\'s Law: V = IR.',
-        '',
-        'Resistance depends on material and geometry:',
-        '  R = ρL/A    where:',
-        '    ρ = resistivity of material (Ω·m)',
-        '    L = length of conductor',
-        '    A = cross-sectional area',
-        '',
-        'Power dissipation:',
-        '  P = I²R = V²/R = VI',
-        '',
-        'This power is converted to heat — resistors act as heating elements.',
-        'The heat dissipation rating (e.g., 0.25W, 1W) must not be exceeded.',
-        '',
-        'Resistor configurations:',
-        '  Series: R_total = R₁ + R₂ + ... (resistances add)',
-        '  Parallel: 1/R_total = 1/R₁ + 1/R₂ + ... (conductances add)',
-        '',
-        'Example: A 1kΩ resistor with 10V across it:',
-        '  Power: P = 10²/1000 = 0.1W (needs >0.125W rated resistor)',
-        '',
-        'Applications: current limiting, voltage division, load resistance, pull-up/pull-down.',
-      ],
-      insight: 'Resistors are the most fundamental passive component, providing controlled opposition to current. Their linear behavior makes them predictable in all circuit applications.',
-      circuit_type: 'Circuit Theory',
-    };
-  }
-
-  // ── Differential Equations ──────────────────────────────────────────────
-  if (t.includes('differential equation') || t.includes('second-order')) {
-    return {
-      answer: 'A second-order differential equation is an equation involving a function and its second derivative, commonly arising in mechanical vibrations, electrical circuits, and control systems.',
-      interpretation: 'Mathematical modeling of dynamic systems',
-      formula: 'a·y\'\' + b·y\' + c·y = f(t)     (general form)',
-      steps: [
-        'A second-order differential equation contains a second derivative (y\'\' or d²y/dt²).',
-        '',
-        'Standard form:',
-        '  a·y\'\' + b·y\' + c·y = f(t)',
-        '',
-        'where y is the unknown function, y\' is its first derivative, and y\'\' is its second derivative.',
-        '',
-        'For homogeneous equations (f(t) = 0), the solution is found by:',
-        '1. Assume y = e^(rt) and substitute into the equation',
-        '2. This yields the characteristic equation: ar² + br + c = 0',
-        '3. Solve for the roots r₁ and r₂ using the quadratic formula',
-        '',
-        'Roots determine the solution form:',
-        '• Real, distinct roots r₁, r₂: y = C₁e^(r₁t) + C₂e^(r₂t)',
-        '• Repeated root r: y = (C₁ + C₂t)e^(rt)',
-        '• Complex roots α ± jβ: y = e^(αt)(C₁cos(βt) + C₂sin(βt))',
-        '',
-        'Example: y\'\' - 5y\' + 6y = 0',
-        '  Characteristic: r² - 5r + 6 = 0 → r = 2, 3',
-        '  Solution: y = C₁e^(2t) + C₂e^(3t)',
-        '',
-        'Applications: RLC circuits (second-order transient), spring-mass-damper systems, beam deflection, control systems.',
-      ],
-      insight: 'Second-order equations model systems with two energy storage elements (e.g., inductor + capacitor) or two degrees of freedom (mass + spring). The characteristic equation roots reveal whether the system oscillates, decays, or diverges.',
-      circuit_type: 'Differential Equations',
-    };
-  }
-
-  // ── Laplace Transform ─────────────────────────────────────────────────────
-  if (t.includes('laplace transform') || t.includes('laplace')) {
-    return {
-      answer: 'The Laplace transform converts a time-domain function into a complex frequency-domain representation, simplifying the analysis of linear time-invariant systems.',
-      interpretation: 'Integral transform for system analysis',
-      formula: 'L{f(t)} = F(s) = ∫₀^∞ f(t)e^(-st) dt',
-      steps: [
-        'The Laplace transform maps a function f(t) from the time domain to F(s) in the s-domain (complex frequency domain).',
-        '',
-        'Definition:',
-        '  L{f(t)} = F(s) = ∫₀^∞ f(t)e^(-st) dt',
-        '',
-        'where s = σ + jω is a complex variable.',
-        '',
-        'Key transform pairs:',
-        '  L{1} = 1/s                           L{t} = 1/s²',
-        '  L{e^(at)} = 1/(s-a)                  L{sin(ωt)} = ω/(s² + ω²)',
-        '  L{cos(ωt)} = s/(s² + ω²)             L{e^(at)·f(t)} = F(s-a)',
-        '',
-        'Important properties:',
-        '  L{f\'(t)} = sF(s) - f(0)     (derivative becomes multiplication)',
-        '  L{∫f(t)dt} = F(s)/s + ...    (integral becomes division)',
-        '',
-        'Example: L{e^(-2t)} = 1/(s + 2)',
-        '',
-        'Applications: solving differential equations algebraically, control system design, circuit analysis in s-domain, transfer function derivation.',
-        '',
-        'The transform turns differential equations into algebraic equations, which are solved and then transformed back using the inverse Laplace transform.',
-      ],
-      insight: 'The Laplace transform is essential in control systems and signals. It converts initial value problems into algebraic manipulations, making differential equations tractable. The s-domain poles and zeros directly reveal system stability and response characteristics.',
-      circuit_type: 'Transforms',
-    };
-  }
-
-  // ── Fourier Transform ─────────────────────────────────────────────────────
-  if (t.includes('fourier')) {
-    return {
-      answer: 'The Fourier transform decomposes a signal into its constituent frequencies, representing any function as a sum of sinusoids of different frequencies, amplitudes, and phases.',
-      interpretation: 'Frequency-domain analysis of signals',
-      formula: 'F(ω) = ∫₋∞^∞ f(t)e^(-jωt) dt',
-      steps: [
-        'The Fourier transform expresses a time-domain signal as a combination of sinusoids.',
-        '',
-        'Definition:',
-        '  F(ω) = ∫₋∞^∞ f(t)e^(-jωt) dt',
-        '',
-        'Inverse transform:',
-        '  f(t) = 1/(2π) ∫₋∞^∞ F(ω)e^(jωt) dω',
-        '',
-        'The transform reveals the frequency content of a signal — which frequencies are present and their relative strengths.',
-        '',
-        'Key transform pairs:',
-        '  F{cos(ω₀t)} = π[δ(ω-ω₀) + δ(ω+ω₀)]',
-        '  F{sin(ω₀t)} = jπ[δ(ω+ω₀) - δ(ω-ω₀)]',
-        '  F{rect(t/τ)} = τ·sinc(ωτ/2)',
-        '',
-        'Properties:',
-        '  F{f(t)*g(t)} = F(ω)·G(ω)   (convolution → multiplication)',
-        '  F{f(t-t₀)} = e^(-jωt₀)F(ω) (time shift → phase shift)',
-        '',
-        'Applications: signal processing, communications, image processing, audio analysis, filter design, spectral analysis.',
-      ],
-      insight: 'The Fourier transform is foundational in signal processing. While the Laplace transform is typically used for transient analysis and control, the Fourier transform excels in steady-state frequency analysis and signal manipulation.',
-      circuit_type: 'Transforms',
-    };
-  }
-
-  if (t.includes('impedance')) {
-    return {
-      answer: 'Impedance is the total opposition a circuit presents to alternating current, combining resistance and reactance into a complex quantity.',
-      interpretation: 'AC circuit analysis parameter',
-      formula: 'Z = R + jX      |      |Z| = √(R² + X²)',
-      steps: [
-        'Impedance generalizes resistance for AC circuits where frequency matters.',
-        '',
-        'Complex impedance:',
-        '  Z = R + jX',
-        '',
-        'where:',
-        '  Z = impedance (ohms, Ω)',
-        '  R = resistance (real part, dissipation)',
-        '  X = reactance (imaginary part, energy storage)',
-        '  j = √(-1)',
-        '',
-        'Component impedances:',
-        '  Resistor: Z_R = R            (purely real)',
-        '  Capacitor: Z_C = 1/(jωC) = -j/(ωC)   (negative reactance)',
-        '  Inductor: Z_L = jωL         (positive reactance)',
-        '',
-        'Magnitude and phase:',
-        '  |Z| = √(R² + X²)      |Z| is in ohms',
-        '  φ = arctan(X/R)       φ is the phase angle',
-        '',
-        'Example: A series RLC with R=10Ω, L=1mH, C=100µF at 1kHz:',
-        '  X_L = 2π(1000)(0.001) = 6.28Ω',
-        '  X_C = 1/(2π·1000·100×10⁻⁶) = 1.59Ω',
-        '  X = X_L - X_C = 4.69Ω',
-        '  Z = 10 + j4.69Ω',
-        '',
-        'Impedances combine like resistors (series add, parallel combine via reciprocal).',
-      ],
-      insight: 'Impedance enables Ohm\'s Law to apply in AC circuits: V = IZ. The phase angle between voltage and current determines power factor. At resonance (X_L = X_C), impedance is purely resistive.',
-      circuit_type: 'AC Circuit Theory',
-    };
-  }
-
-  if (t.includes('reactance')) {
-    return {
-      answer: 'Reactance is the opposition to alternating current due to capacitance or inductance, measured in ohms and causing a 90° phase shift between voltage and current.',
-      interpretation: 'Frequency-dependent opposition to AC',
-      formula: 'X_C = 1/(2πfC)      |      X_L = 2πfL',
-      steps: [
-        'Reactance accounts for energy storage in electric fields (capacitors) and magnetic fields (inductors).',
-        '',
-        'Capacitive reactance:',
-        '  X_C = 1/(ωC) = 1/(2πfC)',
-        '  • Decreases with frequency',
-        '  • Current leads voltage by 90°',
-        '  • At DC (f=0), X_C → ∞ (capacitor blocks DC)',
-        '',
-        'Inductive reactance:',
-        '  X_L = ωL = 2πfL',
-        '  • Increases with frequency',
-        '  • Current lags voltage by 90°',
-        '  • At DC (f=0), X_L = 0 (inductor passes DC)',
-        '',
-        'Net reactance in a circuit:',
-        '  X = X_L - X_C',
-        '',
-        'At resonance (X_L = X_C):',
-        '  X = 0, circuit is purely resistive',
-        '  f_resonant = 1/(2π√(LC))',
-        '',
-        'Example: A 10µF capacitor at 60Hz:',
-        '  X_C = 1/(2π·60·10×10⁻⁶) = 265Ω',
-        '',
-        'Example: A 100mH inductor at 50Hz:',
-        '  X_L = 2π·50·0.1 = 31.4Ω',
-      ],
-      insight: 'Reactance is the imaginary part of impedance. Capacitors and inductors have opposite effects on phase — the current-voltage phase relationship distinguishes them from resistors.',
-      circuit_type: 'AC Circuit Theory',
-    };
-  }
-
-  if (t.includes('resonance')) {
-    return {
-      answer: 'Resonance occurs when inductive and capacitive reactances are equal, resulting in maximum energy transfer, maximum or minimum impedance, and zero net reactance.',
-      interpretation: 'Condition of maximum response at specific frequency',
-      formula: 'f₀ = 1/(2π√(LC))',
-      steps: [
-        'At resonance, the circuit exhibits special behavior due to X_L = X_C.',
-        '',
-        'Resonant frequency:',
-        '  ω₀ = 1/√(LC)     or     f₀ = 1/(2π√(LC))',
-        '',
-        'Series resonance:',
-        '  • Impedance is minimum (Z = R only)',
-        '  • Current is maximum',
-        '  • Voltage across L and C can exceed source voltage (Q factor)',
-        '',
-        'Parallel resonance:',
-        '  • Impedance is maximum',
-        '  • Current is minimum',
-        '  • High impedance at resonance enables filtering',
-        '',
-        'Quality factor (Q):',
-        '  Q = ω₀L/R = 1/(ω₀CR) = f₀/Δf',
-        '  Higher Q → sharper resonance peak',
-        '',
-        'Example: L = 1mH, C = 100µF:',
-        '  f₀ = 1/(2π√(0.001 × 100×10⁻⁶)) = 503 Hz',
-        '',
-        'Applications: radio tuning, filters, oscillators, impedance matching, wireless power transfer.',
-      ],
-      insight: 'Resonance is exploited in communication systems (selecting specific frequencies), filters (band-pass and band-stop designs), and efficient energy transfer. The Q factor determines selectivity and bandwidth.',
-      circuit_type: 'AC Circuit Theory',
-    };
-  }
-
-  if (t.includes('power factor')) {
-    return {
-      answer: 'Power factor is the ratio of real power to apparent power in an AC circuit, indicating how effectively electrical power is being converted to useful work.',
-      interpretation: 'Measure of electrical efficiency in AC systems',
-      formula: 'PF = P/S = cos(φ)      |      P = VI·cos(φ)',
-      steps: [
-        'In AC circuits, voltage and current may be out of phase, leading to three power quantities:',
-        '',
-        'Real Power (P) — actually consumed:',
-        '  P = VI·cos(φ)     measured in watts (W)',
-        '  This is useful power doing work.',
-        '',
-        'Reactive Power (Q) — exchanged between source and load:',
-        '  Q = VI·sin(φ)     measured in VAR (volt-ampere reactive)',
-        '  This is power oscillating in inductors/capacitors.',
-        '',
-        'Apparent Power (S) — total power:',
-        '  S = VI           measured in VA (volt-ampere)',
-        '  This is the geometric combination: S² = P² + Q²',
-        '',
-        'Power Factor:',
-        '  PF = P/S = cos(φ)    ranges from -1 to 1',
-        '  • PF = 1: purely resistive (optimal)',
-        '  • PF < 1: reactive load present (inductive or capacitive)',
-        '  • PF = 0: purely reactive (no real power)',
-        '',
-        'Example: A motor drawing 10A at 240V with PF = 0.8:',
-        '  S = 10 × 240 = 2400 VA',
-        '  P = 2400 × 0.8 = 1920 W (useful power)',
-        '  Q = 2400 × sin(cos⁻¹(0.8)) = 1440 VAR',
-        '',
-        'Low power factor causes higher currents and energy losses. Correction involves adding capacitors to offset inductive loads.',
-      ],
-      insight: 'Power factor correction (adding parallel capacitance) reduces current drawn from the source, improving efficiency and avoiding utility penalties. Industrial loads typically have PF = 0.7-0.85 due to motors and transformers.',
-      circuit_type: 'Power Systems',
-    };
-  }
-
-  // ── General theory response ─────────────────────────────────────────────────
+function unsolved(message = 'This form is outside what the local solver can do reliably.'): SolveResult {
   return {
-    answer: 'Engineering theory explains the fundamental principles and relationships that govern physical systems and their mathematical models.',
-    interpretation: 'Conceptual understanding of engineering principles',
+    answer: message,
+    interpretation: '',
     formula: '',
-    steps: [
-      `Your question: "${query}"`,
-      '',
-      'This appears to be a conceptual question about engineering principles.',
-      '',
-      'Enginuity can explain:',
-      '• Circuit theory: Ohm\'s Law, Kirchhoff\'s Laws, impedance, reactance',
-      '• Components: resistors, capacitors, inductors, transformers',
-      '• Mathematics: differential equations, Laplace/Fourier transforms',
-      '• AC circuits: resonance, power factor, frequency response',
-      '• Control systems: feedback, stability, transfer functions',
-      '',
-      'For numerical problems, provide the equation with specific values.',
-      'For example: "V=12V, R=4Ω — find current"',
-    ],
-    insight: 'Engineering combines mathematical modeling with physical principles. Understanding theory enables solving practical problems systematically.',
-    circuit_type: 'Engineering Theory',
+    steps: [],
+    insight: '',
+    circuit_type: UNSOLVED,
   };
+}
+
+/** True when the local solver gave up and the AI should answer instead. */
+export function isUnsolved(s: SolveResult): boolean {
+  return s.circuit_type === UNSOLVED || s.circuit_type === 'Unknown';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  ENGINEERING MATHEMATICS SOLVER
+//  Only exact, anchored forms: ODEs, calculus, matrices, simultaneous equations,
+//  and basic Laplace/Fourier pairs. Anything else is left to the AI.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-function solveMath(query: string): SolveResult {
-  const t = query.toLowerCase();
+type MathSolution = SolveResult;
 
-  // ── Second-order linear ODEs ───────────────────────────────────────────────
-  const ode2Match = t.match(/y''\s*[-+]?\s*(\d+)\s*y'\s*[-+]?\s*(\d+)\s*y\s*=\s*0/);
-  if (ode2Match) {
-    const a = 1;
-    const b = parseFloat(ode2Match[1]);
-    const c = parseFloat(ode2Match[2]);
-    const disc = b * b - 4 * c;
-    const s = Math.sqrt(Math.abs(disc));
-    let r1 = 0, r2 = 0;
-    let roots: string;
-    let general: string;
+function mathResult(
+  answer: string,
+  interpretation: string,
+  formula: string,
+  steps: string[],
+  insight: string,
+  circuitType = 'Engineering Mathematics'
+): MathSolution {
+  return { answer, interpretation, formula, steps, insight, circuit_type: circuitType };
+}
 
-    const steps: string[] = [
-      `Given: y'' ${b >= 0 ? '-' : '+'} ${Math.abs(b)}y' ${c >= 0 ? '+' : '-'} ${Math.abs(c)}y = 0`,
-      '',
-      `This is a second-order linear homogeneous differential equation with constant coefficients.`,
-      '',
-      `Assume a solution of the form y = e^(rt). Substituting into the ODE:`,
-      `  r²e^(rt) ${b >= 0 ? '-' : '+'} ${Math.abs(b)}re^(rt) ${c >= 0 ? '+' : '-'} ${Math.abs(c)}e^(rt) = 0`,
-      `  e^(rt)[r² ${b >= 0 ? '-' : '+'} ${Math.abs(b)}r ${c >= 0 ? '+' : '-'} ${Math.abs(c)}] = 0`,
-      '',
-      `Since e^(rt) ≠ 0, the characteristic equation is:`,
-      `  r² ${b >= 0 ? '-' : '+'} ${Math.abs(b)}r ${c >= 0 ? '+' : '-'} ${Math.abs(c)} = 0`,
-      '',
-      `Using the quadratic formula:`,
-      `  r = [${b >= 0 ? '−' : '+'}${Math.abs(b)} ± √(${b}² − 4×1×${c})] / 2`,
-      `  r = [${b >= 0 ? '−' : '+'}${Math.abs(b)} ± √(${b*b} − ${4*c})] / 2`,
-      `  r = [${b >= 0 ? '−' : '+'}${Math.abs(b)} ± √${disc.toFixed(2)}] / 2`,
-    ];
+function cleanMathInput(query: string): string {
+  return query
+    .replace(/[−–—]/g, '-')
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-    if (disc > 0) {
-      r1 = (-b + s) / 2;
-      r2 = (-b - s) / 2;
-      roots = `${fmtNum(r1)} and ${fmtNum(r2)}`;
-      general = `y = C₁e^(${fmtNum(r1)}t) + C₂e^(${fmtNum(r2)}t)`;
+/** Remove common instruction words before matching exact ODE templates. */
+function normalizeODEPrompt(query: string): string {
+  return cleanMathInput(query)
+    .replace(/^(?:please\s+)?(?:solve|find|determine|calculate)\s+/i, '')
+    .replace(/^(?:the\s+)?(?:(?:first|second)[-\s]?order\s+)?differential equation\s+/i, '')
+    .replace(/^ode\s*[:,]?\s*/i, '');
+}
 
-      steps.push('');
-      steps.push(`Discriminant is positive (${fmtNum(disc)} > 0), so the roots are real and distinct:`);
-      steps.push(`  r₁ = ${fmtNum(r1)}`);
-      steps.push(`  r₂ = ${fmtNum(r2)}`);
-      steps.push('');
-      steps.push(`Therefore, the general solution is:`);
-      steps.push(`  y = C₁e^(${fmtNum(r1)}t) + C₂e^(${fmtNum(r2)}t)`);
-      steps.push('');
-      steps.push(`where C₁ and C₂ are arbitrary constants determined by initial conditions.`);
-    } else if (disc === 0) {
-      r1 = -b / 2;
-      roots = `${fmtNum(r1)} (repeated)`;
-      general = `y = (C₁ + C₂t)e^(${fmtNum(r1)}t)`;
+/** "", "+" -> 1, "-" -> -1, otherwise the number. */
+function coef(raw: string | undefined): number {
+  if (raw === undefined || raw === '' || raw === '+') return 1;
+  if (raw === '-') return -1;
+  const v = parseFloat(raw);
+  return Number.isFinite(v) ? v : 1;
+}
 
-      steps.push('');
-      steps.push(`Discriminant is zero, so there is one repeated root:`);
-      steps.push(`  r = ${fmtNum(r1)} (repeated)`);
-      steps.push('');
-      steps.push(`For repeated roots, the general solution includes a linearly independent term:`);
-      steps.push(`  y = (C₁ + C₂t)e^(${fmtNum(r1)}t)`);
+/** The independent variable of an ODE: t when the problem says dt or t, x when it says dx or x. */
+function odeVar(q: string): 't' | 'x' {
+  if (/dy\/dt|d2y\/dt2|\bt\b/i.test(q)) return 't';
+  if (/dy\/dx|d2y\/dx2|\bx\b/i.test(q)) return 'x';
+  return 't';
+}
+
+/** Exponent text such as "-2t", "t" or "0". */
+function expArg(k: number, v: string): string {
+  if (Math.abs(k) < 1e-12) return '0';
+  const mag = Math.abs(k);
+  return `${k < 0 ? '-' : ''}${Math.abs(mag - 1) < 1e-12 ? '' : fmtNum(mag)}${v}`;
+}
+
+function signedTerm(value: number, variable: string): string {
+  if (Math.abs(value) < 1e-12) return '';
+  const sign = value < 0 ? '-' : '+';
+  const mag = Math.abs(value);
+  if (!variable) return ` ${sign} ${fmtNum(mag)}`;
+  const c = Math.abs(mag - 1) < 1e-12 ? '' : fmtNum(mag);
+  return ` ${sign} ${c}${variable}`;
+}
+
+function term(value: number, variable: string): string {
+  if (Math.abs(value) < 1e-12) return '';
+  const mag = Math.abs(value);
+  const c = variable && Math.abs(mag - 1) < 1e-12 ? '' : fmtNum(mag);
+  return `${c}${variable}`;
+}
+
+function sumTerms(items: Array<{ value: number; variable: string }>): string {
+  const parts: string[] = [];
+  for (const item of items) {
+    if (Math.abs(item.value) < 1e-12) continue;
+    const body = term(item.value, item.variable);
+    if (parts.length === 0) {
+      parts.push(item.value < 0 ? `-${body}` : body);
     } else {
-      r1 = -b / 2;
-      const alpha = Math.abs(r1);
-      const beta = s / 2;
-      roots = `${fmtNum(r1)} ± j${fmtNum(beta)}`;
-      general = `y = e^(${fmtNum(r1)}t)[C₁ cos(${fmtNum(beta)}t) + C₂ sin(${fmtNum(beta)}t)]`;
-
-      steps.push('');
-      steps.push(`Discriminant is negative (${fmtNum(disc)} < 0), so the roots are complex conjugates:`);
-      steps.push(`  r = ${fmtNum(r1)} ± j${fmtNum(beta)}`);
-      steps.push('');
-      steps.push(`Expressed as real functions using Euler's formula:`);
-      steps.push(`  y = e^(${fmtNum(r1)}t)[C₁ cos(${fmtNum(beta)}t) + C₂ sin(${fmtNum(beta)}t)]`);
-      steps.push('');
-      steps.push(`This describes an oscillating solution with amplitude that ${r1 < 0 ? 'decays' : 'grows'} exponentially.`);
+      parts.push(`${item.value < 0 ? '-' : '+'} ${body}`);
     }
+  }
+  return parts.join(' ') || '0';
+}
 
-    return {
-      answer: general,
-      interpretation: 'Second-order linear homogeneous differential equation',
-      formula: '',
-      steps,
-      insight: disc > 0
-        ? `Two distinct real roots give a solution that is a combination of two exponentials. The system response is overdamped.`
-        : disc === 0
-        ? `A repeated root gives a critically damped response — the fastest return to equilibrium without oscillation.`
-        : `Complex conjugate roots give an oscillating solution. The real part (${fmtNum(r1)}) determines decay/growth rate; the imaginary part (${fmtNum(s/2)}) gives the angular frequency.`,
-      circuit_type: 'Differential Equation',
-    };
+/** c·x^p written cleanly, e.g. powTerm(3, 2) = "3x^2", powTerm(1, 1) = "x". */
+function powTerm(c: number, p: number): string {
+  const variable = p === 0 ? '' : p === 1 ? 'x' : p < 0 ? `x^(${fmtNum(p)})` : `x^${fmtNum(p)}`;
+  return sumTerms([{ value: c, variable }]);
+}
+
+function formatPolynomial(coeffs: number[], variable = 'x'): string {
+  const terms: string[] = [];
+  const degree = coeffs.length - 1;
+
+  coeffs.forEach((c, i) => {
+    if (Math.abs(c) < 1e-12) return;
+    const p = degree - i;
+    const sign = c < 0 ? '-' : '+';
+    const mag = Math.abs(c);
+    const coefText = p === 0 || Math.abs(mag - 1) > 1e-12 ? fmtNum(mag) : '';
+    const variablePart = p === 0 ? '' : p === 1 ? variable : `${variable}^${p}`;
+    const t = `${coefText}${variablePart}`;
+
+    if (terms.length === 0) terms.push(c < 0 ? `-${t}` : t);
+    else terms.push(`${sign} ${t}`);
+  });
+
+  return terms.join(' ') || '0';
+}
+
+function parseInitialConditions(query: string): { y0?: number; dy0?: number; x0?: number } {
+  const q = cleanMathInput(query);
+
+  const y0Match =
+    q.match(/y\s*\(\s*([+-]?\d*\.?\d+)\s*\)\s*=\s*([+-]?\d*\.?\d+)/i);
+
+  let x0: number | undefined;
+  let y0: number | undefined;
+
+  if (y0Match) {
+    x0 = parseFloat(y0Match[1]);
+    y0 = parseFloat(y0Match[2]);
   }
 
-  // ── First-order linear ODEs ──────────────────────────────────────────────
-  const ode1Match = t.match(/y'\s*[-+]?\s*(\d+)\s*y\s*=\s*0/);
-  if (ode1Match) {
-    const k = parseFloat(ode1Match[1]);
+  const dy0Match =
+    q.match(/y'\s*\(\s*([+-]?\d*\.?\d+)\s*\)\s*=\s*([+-]?\d*\.?\d+)/i) ||
+    q.match(/(?:dy\/dx|dy\/dt)\s*\(\s*0\s*\)\s*=\s*([+-]?\d*\.?\d+)/i);
 
-    const steps: string[] = [
-      `Given: y' ${k >= 0 ? '−' : '+'} ${Math.abs(k)}y = 0`,
+  const dy0 = dy0Match
+    ? dy0Match.length >= 3
+      ? parseFloat(dy0Match[2])
+      : parseFloat(dy0Match[1])
+    : undefined;
+
+  return { x0, y0, dy0 };
+}
+
+function parseSecondOrderODE(query: string): { a: number; b: number; c: number } | null {
+  const cleaned = normalizeODEPrompt(query);
+  const equation = cleaned.split(/,\s*(?=y\s*\(|y'\s*\(|dy\/d[xt]\s*\()/i)[0].trim();
+  const q = equation.toLowerCase();
+
+  // a y'' + b y' + c y = 0   (coefficients may be omitted when they are 1)
+  const match = q.match(
+    /^\s*(?:(-?\d*\.?\d+)\s*)?y''\s*([+-])?\s*(\d*\.?\d*)\s*y'\s*([+-])\s*(\d*\.?\d*)\s*y\s*=\s*0\s*$/i
+  );
+
+  if (!match) {
+    const noFirst = q.match(
+      /^\s*(?:(-?\d*\.?\d+)\s*)?y''\s*([+-])\s*(\d*\.?\d*)\s*y\s*=\s*0\s*$/i
+    );
+    if (!noFirst) return null;
+
+    const a = noFirst[1] === undefined || noFirst[1] === '' ? 1 : parseFloat(noFirst[1]);
+    const signC = noFirst[2] === '-' ? -1 : 1;
+    const c = signC * (noFirst[3] === '' ? 1 : parseFloat(noFirst[3]));
+    return { a, b: 0, c };
+  }
+
+  const a = match[1] === undefined || match[1] === '' ? 1 : parseFloat(match[1]);
+  const signB = match[2] === '-' ? -1 : 1;
+  const b = match[2] === undefined ? 0 : signB * (match[3] === '' ? 1 : parseFloat(match[3]));
+  const signC = match[4] === '-' ? -1 : 1;
+  const c = signC * (match[5] === '' ? 1 : parseFloat(match[5]));
+
+  return { a, b, c };
+}
+
+function solveSecondOrderODE(query: string): MathSolution | null {
+  const co = parseSecondOrderODE(query);
+  if (!co || Math.abs(co.a) < 1e-12) return null;
+
+  const { a: A, b: B, c: C } = co;
+  const nb = B / A;
+  const nc = C / A;
+  const disc = B * B - 4 * A * C;
+  const ic = parseInitialConditions(query);
+  const y0 = ic.y0;
+  const dy0 = ic.dy0;
+  const hasIC = y0 !== undefined && dy0 !== undefined;
+  const x0 = ic.x0 ?? 0;
+  const v = odeVar(query);
+  const charEq = `r^2${signedTerm(nb, 'r')}${signedTerm(nc, '')} = 0`;
+
+  const steps: string[] = [
+    `Given: ${sumTerms([
+      { value: A, variable: "y''" },
+      { value: B, variable: "y'" },
+      { value: C, variable: 'y' },
+    ])} = 0`,
+    '',
+    'This is a second-order linear homogeneous differential equation with constant coefficients.',
+    '',
+  ];
+
+  if (Math.abs(A - 1) > 1e-12) {
+    steps.push(
+      "Divide through by the coefficient of y'':",
+      `  y''${signedTerm(nb, "y'")}${signedTerm(nc, 'y')} = 0`,
+      ''
+    );
+  }
+
+  steps.push(
+    'Assume a solution of the form:',
+    `  y = e^(r${v})`,
+    '',
+    'Then:',
+    `  y' = re^(r${v})`,
+    `  y'' = r^2e^(r${v})`,
+    '',
+    'Substitute into the differential equation:',
+    `  r^2e^(r${v})${signedTerm(nb, `re^(r${v})`)}${signedTerm(nc, `e^(r${v})`)} = 0`,
+    '',
+    `Factor out e^(r${v}), which is never zero, to get the characteristic equation:`,
+    `  ${charEq}`,
+    '',
+    'Using the quadratic formula:',
+    `  r = [${fmtNum(-nb)} ± sqrt(${fmtNum(disc / (A * A))})] / 2`,
+  );
+
+  let general = '';
+  let rootText = '';
+  let C1 = 0;
+  let C2 = 0;
+
+  if (disc > 1e-12) {
+    const sq = Math.sqrt(disc);
+    const r1 = (-B + sq) / (2 * A);
+    const r2 = (-B - sq) / (2 * A);
+    rootText = `${fmtNum(r1)} and ${fmtNum(r2)}`;
+    general = `y = C_1e^(${expArg(r1, v)}) + C_2e^(${expArg(r2, v)})`;
+
+    steps.push(
       '',
-      `This is a first-order linear homogeneous differential equation.`,
+      'The discriminant is positive, so the roots are real and distinct:',
+      `  r_1 = ${fmtNum(r1)}`,
+      `  r_2 = ${fmtNum(r2)}`,
       '',
-      `Rearranging: dy/dt = ${k >= 0 ? '−' : '+'}${Math.abs(k)}y`,
+      'Therefore, the general solution is:',
+      `  ${general}`
+    );
+
+    if (hasIC) {
+      const e1 = Math.exp(r1 * x0);
+      const e2 = Math.exp(r2 * x0);
+      const det = e1 * e2 * (r2 - r1);
+      C1 = (y0 * r2 * e2 - dy0 * e2) / det;
+      C2 = (dy0 * e1 - y0 * r1 * e1) / det;
+      general = `y = ${sumTerms([
+        { value: C1, variable: `e^(${expArg(r1, v)})` },
+        { value: C2, variable: `e^(${expArg(r2, v)})` },
+      ])}`;
+    }
+  } else if (Math.abs(disc) <= 1e-12) {
+    const r = -B / (2 * A);
+    rootText = `${fmtNum(r)} (repeated)`;
+    general = `y = (C_1 + C_2${v})e^(${expArg(r, v)})`;
+
+    steps.push(
       '',
-      `Separating variables:`,
-      `  (1/y) dy = ${k >= 0 ? '−' : '+'}${Math.abs(k)} dt`,
+      'The discriminant is zero, so there is one repeated root:',
+      `  r = ${fmtNum(r)}`,
       '',
-      `Integrating both sides:`,
-      `  ln|y| = ${k >= 0 ? '−' : '+'}${Math.abs(k)}t + C`,
+      'For a repeated root, the general solution is:',
+      `  ${general}`
+    );
+
+    if (hasIC) {
+      const z = Math.exp(r * x0);
+      const Y = y0 / z;
+      const D = dy0 / z;
+      C2 = D - r * Y;
+      C1 = Y - C2 * x0;
+      const cPart = sumTerms([
+        { value: C1, variable: '' },
+        { value: C2, variable: v },
+      ]);
+      general = `y = (${cPart})e^(${expArg(r, v)})`;
+    }
+  } else {
+    const alpha = -B / (2 * A);
+    const beta = Math.sqrt(-disc) / (2 * Math.abs(A));
+    rootText = `${fmtNum(alpha)} ± j${fmtNum(beta)}`;
+    const bv = `${fmtNum(beta)}${v}`;
+
+    general = Math.abs(alpha) <= 1e-12
+      ? `y = C_1 cos(${bv}) + C_2 sin(${bv})`
+      : `y = e^(${expArg(alpha, v)})[C_1 cos(${bv}) + C_2 sin(${bv})]`;
+
+    steps.push(
       '',
-      `Exponentiating:`,
-      `  y = e^(${k >= 0 ? '−' : '+'}${Math.abs(k)}t + C) = Ce^(${k >= 0 ? '−' : '+'}${Math.abs(k)}t)`,
+      'The discriminant is negative, so the roots are a complex conjugate pair:',
+      `  r = ${rootText}`,
       '',
-      `where C is the integration constant determined by the initial condition.`,
+      'For roots r = α ± jβ, the real-valued solution is:',
+      `  y = e^(α${v})[C_1 cos(β${v}) + C_2 sin(β${v})]`,
+      '',
+      'Therefore:',
+      `  ${general}`
+    );
+
+    if (hasIC) {
+      const z = Math.exp(alpha * x0);
+      const theta = beta * x0;
+      const c = Math.cos(theta);
+      const s = Math.sin(theta);
+      const Y = y0 / z;
+      const D = dy0 / z;
+      C1 = (Y * (alpha * s + beta * c) - D * s) / beta;
+      C2 = (D * c - Y * (alpha * c - beta * s)) / beta;
+
+      const trig = sumTerms([
+        { value: C1, variable: `cos(${bv})` },
+        { value: C2, variable: `sin(${bv})` },
+      ]);
+      general = Math.abs(alpha) < 1e-12 ? `y = ${trig}` : `y = e^(${expArg(alpha, v)})[${trig}]`;
+    }
+  }
+
+  if (hasIC) {
+    steps.push(
+      '',
+      `Apply the initial conditions y(${fmtNum(x0)}) = ${fmtNum(y0)} and y'(${fmtNum(x0)}) = ${fmtNum(dy0)}:`,
+      `  C_1 = ${fmtNum(C1)}`,
+      `  C_2 = ${fmtNum(C2)}`,
+      '',
+      'Particular solution:',
+      `  ${general}`
+    );
+  }
+
+  return mathResult(
+    general,
+    'Second-order linear homogeneous differential equation',
+    charEq,
+    steps,
+    disc > 1e-12
+      ? `Two distinct real roots (${rootText}) produce two exponential modes.`
+      : Math.abs(disc) <= 1e-12
+        ? `The repeated root (${rootText}) produces the additional ${v} multiplier.`
+        : `Complex roots (${rootText}) produce oscillatory sine and cosine terms; the real part controls growth or decay.`,
+    'Differential Equation'
+  );
+}
+
+function solveFirstOrderODE(query: string): MathSolution | null {
+  // Routing already identified this as an ODE; normalize its instruction prefix only.
+  const q = normalizeODEPrompt(query);
+  const rawEquation = q.split(/,\s*(?=y\s*\(|y'\s*\(|dy\/d[xt]\s*\()/i)[0].trim();
+  // Normalize explicit derivative notation into the y' form used by the exact
+  // templates below. Keep the original query for choosing x versus t and for ICs.
+  const equation = rawEquation.replace(/\bdy\s*\/\s*d[xt]\b/gi, "y'");
+  const v = odeVar(q);
+  const ic = parseInitialConditions(q);
+  const y0 = ic.y0;
+  const x0 = ic.x0 ?? 0;
+  const DE = 'Differential Equation';
+
+  // y' + a y = 0
+  const hom = equation.match(/^\s*y'\s*([+-])\s*(\d*\.?\d*)\s*y\s*=\s*0\s*$/i);
+  if (hom) {
+    const a = (hom[1] === '-' ? -1 : 1) * coef(hom[2]);
+    const rate = -a;
+    let answer = `y = Ce^(${expArg(rate, v)})`;
+    const steps = [
+      `Given: y'${signedTerm(a, 'y')} = 0`,
+      '',
+      'Separate variables:',
+      `  dy/y = ${fmtNum(rate)} d${v}`,
+      '',
+      'Integrate:',
+      `  ln|y| = ${fmtNum(rate)}${v} + C`,
+      '',
+      `Therefore: ${answer}`,
     ];
 
-    return {
-      answer: `y = Ce^(${k >= 0 ? '−' : '+'}${Math.abs(k)}t)`,
-      interpretation: 'First-order linear homogeneous differential equation',
-      formula: '',
+    if (y0 !== undefined) {
+      const C = y0 * Math.exp(-rate * x0);
+      answer = `y = ${fmtNum(C)}e^(${expArg(rate, v)})`;
+      steps.push('', `Apply y(${fmtNum(x0)}) = ${fmtNum(y0)}:`, `  C = ${fmtNum(C)}`, '', `Therefore: ${answer}`);
+    }
+
+    return mathResult(
+      answer,
+      'First-order linear homogeneous differential equation',
+      `y'${signedTerm(a, 'y')} = 0`,
       steps,
-      insight: `The solution is an exponential. The constant ${k >= 0 ? '−' : '+'}${Math.abs(k)} determines the rate: ${k >= 0 ? 'decay' : 'growth'} with time constant τ = ${fmtNum(1/Math.abs(k))}.`,
-      circuit_type: 'Differential Equation',
-    };
+      rate < 0 ? 'The solution decays exponentially.' : rate > 0 ? 'The solution grows exponentially.' : 'The solution is constant.',
+      DE
+    );
   }
 
-  // ── Laplace transforms ───────────────────────────────────────────────────
-  const laplaceMatch = t.match(/laplace\s+transform\s+of\s+(?:sin|cos|t\^?\d*|e\^?[-+]?\d*t)/);
-  if (laplaceMatch || t.includes('laplace transform')) {
-    const sinMatch = t.match(/sin\s*\(?\s*(\d+)\s*t\s*\)?/);
-    if (sinMatch) {
-      const a = parseFloat(sinMatch[1]);
-
-      const steps: string[] = [
-        `Find: L{sin(${a}t)}`,
-        '',
-        `The Laplace transform is defined as:`,
-        `  L{f(t)} = F(s) = ∫₀^∞ f(t)e^(−st) dt`,
-        '',
-        `For sin(${a}t), we evaluate:`,
-        `  F(s) = ∫₀^∞ sin(${a}t) e^(−st) dt`,
-        '',
-        `Using integration by parts (or standard pairs):`,
-        `  L{sin(at)} = a / (s² + a²)`,
-        '',
-        `Substituting a = ${a}:`,
-        `  L{sin(${a}t)} = ${a} / (s² + ${a*a})`,
-        '',
-        `The poles are at s = ±j${a} (purely imaginary, on the stability boundary).`,
-      ];
-
-      return {
-        answer: `L{sin(${a}t)} = ${a} / (s² + ${a * a})`,
-        interpretation: 'Laplace transform of sine function',
-        formula: 'L{sin(at)} = a / (s² + a²)',
-        steps,
-        insight: `The Laplace transform converts the oscillating time function sin(${a}t) into a rational function in s. The poles at s = ±j${a} indicate an undamped sinusoid at frequency ${a} rad/s.`,
-        circuit_type: 'Laplace Transform',
-      };
-    }
-    const cosMatch = t.match(/cos\s*\(?\s*(\d+)\s*t\s*\)?/);
-    if (cosMatch) {
-      const a = parseFloat(cosMatch[1]);
-
-      const steps: string[] = [
-        `Find: L{cos(${a}t)}`,
-        '',
-        `Using the standard Laplace transform pair:`,
-        `  L{cos(at)} = s / (s² + a²)`,
-        '',
-        `Substituting a = ${a}:`,
-        `  L{cos(${a}t)} = s / (s² + ${a*a})`,
-        '',
-        `Note: The cosine transform has an additional 's' in the numerator,`,
-        `reflecting the phase relationship between sine and cosine.`,
-      ];
-
-      return {
-        answer: `L{cos(${a}t)} = s / (s² + ${a * a})`,
-        interpretation: 'Laplace transform of cosine function',
-        formula: 'L{cos(at)} = s / (s² + a²)',
-        steps,
-        insight: `Cosine and sine transforms differ only in the numerator (s vs. ${a}), corresponding to their 90° phase difference in the time domain.`,
-        circuit_type: 'Laplace Transform',
-      };
-    }
-    const expMatch = t.match(/e\^?\s*\(?\s*([-+]?\d+)\s*t\s*\)?/);
-    if (expMatch) {
-      const a = parseFloat(expMatch[1]);
-
-      const steps: string[] = [
-        `Find: L{e^(${a}t)}`,
-        '',
-        `Using the standard Laplace transform pair:`,
-        `  L{e^(at)} = 1 / (s - a)`,
-        '',
-        `Substituting a = ${a}:`,
-        `  L{e^(${a}t)} = 1 / (s ${a >= 0 ? '−' : '+'} ${Math.abs(a)})`,
-        '',
-        `The function has a single pole at s = ${a}.`,
-        a > 0
-          ? `Since a > 0, this pole is in the right-half s-plane — the system is unstable.`
-          : `Since a < 0, the pole is in the left-half s-plane — the system is stable (decaying exponential).`,
-      ];
-
-      return {
-        answer: `L{e^(${a}t)} = 1 / (s ${a >= 0 ? '−' : '+'} ${Math.abs(a)})`,
-        interpretation: 'Laplace transform of exponential function',
-        formula: 'L{e^(at)} = 1 / (s - a)',
-        steps,
-        insight: `The pole location at s = ${a} determines behavior: ${a < 0 ? 'stable decay' : a > 0 ? 'unstable growth' : 'marginal stability'}. This is fundamental in control system analysis.`,
-        circuit_type: 'Laplace Transform',
-      };
-    }
-    return {
-      answer: 'To find a Laplace transform, specify the function. For example: "Laplace transform of sin(2t)" or "Laplace transform of e^(-3t)"',
-      interpretation: 'Laplace transform request',
-      formula: '',
-      steps: [
-        'The Laplace transform converts time-domain functions to the s-domain.',
-        '',
-        'Common transform pairs include:',
-        '  • L{1} = 1/s',
-        '  • L{t} = 1/s²',
-        '  • L{e^(at)} = 1/(s−a)',
-        '  • L{sin(at)} = a/(s² + a²)',
-        '  • L{cos(at)} = s/(s² + a²)',
-      ],
-      insight: 'Laplace transforms simplify differential equations into algebraic equations in the s-domain.',
-      circuit_type: 'Laplace Transform',
-    };
-  }
-
-  // ── Integration ────────────────────────────────────────────────────────────
-  const integralMatch = t.match(/integrate?\s+(?:x\^?\d*(?:\s*\w+)?)/);
-  if (integralMatch || t.includes('integrate') || t.includes('integral')) {
-    const x2sin = t.match(/x²\s*sin\s*\(?\s*x\s*\)?/i);
-    if (x2sin) {
-      const steps: string[] = [
-        `Evaluate: ∫ x² sin(x) dx`,
-        '',
-        `Use integration by parts: ∫u dv = uv − ∫v du.`,
-        '',
-        `First application:`,
-        `  Let u = x²     →    du = 2x dx`,
-        `  Let dv = sin(x) dx → v = −cos(x)`,
-        '',
-        `  ∫x² sin(x) dx = −x² cos(x) − ∫(−cos(x) · 2x dx)`,
-        `               = −x² cos(x) + ∫2x cos(x) dx`,
-        '',
-        `Second application (on ∫2x cos(x) dx):`,
-        `  Let u = 2x     →    du = 2 dx`,
-        `  Let dv = cos(x) dx → v = sin(x)`,
-        '',
-        `  ∫2x cos(x) dx = 2x sin(x) − ∫2 sin(x) dx`,
-        `               = 2x sin(x) + 2 cos(x)`,
-        '',
-        `Combining results:`,
-        `  ∫x² sin(x) dx = −x² cos(x) + 2x sin(x) + 2 cos(x) + C`,
-      ];
-
-      return {
-        answer: '∫ x² sin(x) dx = −x² cos(x) + 2x sin(x) + 2 cos(x) + C',
-        interpretation: 'Integration by parts applied twice',
-        formula: '∫u dv = uv − ∫v du',
-        steps,
-        insight: 'Each integration by parts reduces the polynomial degree by 1. For x², two applications are needed.',
-        circuit_type: 'Calculus',
-      };
-    }
-    const xPower = t.match(/x\^?(\d+)/);
-    if (xPower) {
-      const n = parseFloat(xPower[1]);
-      const newN = n + 1;
-
-      const steps: string[] = [
-        `Evaluate: ∫ x${n > 1 ? `^${n}` : ''} dx`,
-        '',
-        `Apply the power rule for integration:`,
-        `  ∫xⁿ dx = xⁿ⁺¹/(n+1) + C    (for n ≠ −1)`,
-        '',
-        `Here n = ${n}:`,
-        `  ∫x${n > 1 ? `^${n}` : ''} dx = x${newN > 1 ? `^${newN}` : ''}/${newN} + C`,
-        '',
-        `Verification: Differentiate x${newN > 1 ? `^${newN}` : ''}/${newN} to get x${n > 1 ? `^${n}` : ''}.`,
-      ];
-
-      return {
-        answer: `∫ x${n > 1 ? '^' + n : ''} dx = x${newN > 1 ? '^' + newN : ''}${newN !== 1 ? ' / ' + newN : ''} + C`,
-        interpretation: 'Power rule for integration',
-        formula: '∫xⁿ dx = xⁿ⁺¹/(n+1) + C',
-        steps,
-        insight: `The power rule is the most basic integration technique. The constant C accounts for all possible antiderivatives.`,
-        circuit_type: 'Calculus',
-      };
-    }
-    return {
-      answer: 'To integrate, specify the function. For example: "Integrate x³" or "Integrate x² sin(x)"',
-      interpretation: 'Integration request',
-      formula: '',
-      steps: [
-        'Common integration techniques:',
-        '',
-        '• Power rule: ∫xⁿ dx = xⁿ⁺¹/(n+1)',
-        '• Substitution: For composite functions',
-        '• Integration by parts: ∫u dv = uv − ∫v du',
-        '• Partial fractions: For rational functions',
-      ],
-      insight: 'Choose the technique based on the function structure.',
-      circuit_type: 'Calculus',
-    };
-  }
-
-  // ── General math fallback ─────────────────────────────────────────────────────
-  return {
-    answer: 'Provide a specific equation or expression to solve.',
-    interpretation: 'Engineering mathematics problem',
-    formula: '',
-    steps: [
-      'Engineering mathematics encompasses:',
+  // y' = k y
+  const sepY = equation.match(/^\s*y'\s*=\s*([+-]?\d*\.?\d*)\s*y\s*$/i);
+  if (sepY) {
+    const k = coef(sepY[1]);
+    let answer = `y = Ce^(${expArg(k, v)})`;
+    const steps = [
+      `Given: y' = ${fmtNum(k)}y`,
       '',
-      '• Differential equations: Write in standard form (e.g., y\'\' − 5y\' + 6y = 0)',
-      '• Integration: Specify the integrand (e.g., "Integrate x³ sin(x)")',
-      '• Laplace transforms: Specify the time function (e.g., "Laplace transform of sin(2t)")',
+      'Separate variables:',
+      `  dy/y = ${fmtNum(k)} d${v}`,
       '',
-      'For conceptual questions, ask "What is..." or "Explain..."',
+      'Integrate:',
+      `  ln|y| = ${fmtNum(k)}${v} + C`,
+      '',
+      `Therefore: ${answer}`,
+    ];
+    if (y0 !== undefined) {
+      const C = y0 * Math.exp(-k * x0);
+      answer = `y = ${fmtNum(C)}e^(${expArg(k, v)})`;
+      steps.push('', `Apply y(${fmtNum(x0)}) = ${fmtNum(y0)}:`, `  C = ${fmtNum(C)}`, '', `Therefore: ${answer}`);
+    }
+    return mathResult(
+      answer,
+      'Separable first-order differential equation',
+      `dy/y = ${fmtNum(k)}d${v}`,
+      steps,
+      k < 0 ? 'The solution decays exponentially.' : 'The solution grows exponentially.',
+      DE
+    );
+  }
+
+  // y' = k x
+  const linSep = equation.match(/^\s*y'\s*=\s*([+-]?\d*\.?\d*)\s*\*?\s*x\s*$/i);
+  if (linSep) {
+    const k = coef(linSep[1]);
+    let answer = `y = ${fmtNum(k / 2)}x^2 + C`;
+    const steps = [
+      `Given: y' = ${fmtNum(k)}x`,
+      '',
+      'Write as:',
+      `  dy = ${fmtNum(k)}x dx`,
+      '',
+      'Integrate both sides:',
+      `  ${answer}`,
+    ];
+    if (y0 !== undefined) {
+      const C = y0 - (k / 2) * x0 * x0;
+      answer = `y = ${fmtNum(k / 2)}x^2 ${C < 0 ? '-' : '+'} ${fmtNum(Math.abs(C))}`;
+      steps.push('', `Apply y(${fmtNum(x0)}) = ${fmtNum(y0)}:`, `  C = ${fmtNum(C)}`, '', `Therefore: ${answer}`);
+    }
+    return mathResult(
+      answer,
+      'Separable first-order differential equation',
+      `dy = ${fmtNum(k)}x dx`,
+      steps,
+      'The equation separates directly because the derivative depends only on x.',
+      DE
+    );
+  }
+
+  // y' = k x y
+  const xy = equation.match(/^\s*y'\s*=\s*([+-]?\d*\.?\d*)\s*\*?\s*x\s*\*?\s*y\s*$/i);
+  if (xy) {
+    const k = coef(xy[1]);
+    let answer = `y = Ce^(${fmtNum(k / 2)}x^2)`;
+    const steps = [
+      `Given: y' = ${fmtNum(k)}xy`,
+      '',
+      'Separate variables:',
+      `  dy/y = ${fmtNum(k)}x dx`,
+      '',
+      'Integrate:',
+      `  ln|y| = ${fmtNum(k / 2)}x^2 + C`,
+      '',
+      `Therefore: ${answer}`,
+    ];
+    if (y0 !== undefined) {
+      const C = y0 * Math.exp((-k / 2) * x0 * x0);
+      answer = `y = ${fmtNum(C)}e^(${fmtNum(k / 2)}x^2)`;
+      steps.push('', `Apply y(${fmtNum(x0)}) = ${fmtNum(y0)}:`, `  C = ${fmtNum(C)}`, '', `Therefore: ${answer}`);
+    }
+    return mathResult(
+      answer,
+      'Separable first-order differential equation',
+      `dy/y = ${fmtNum(k)}x dx`,
+      steps,
+      'The variable coefficient in x still allows direct separation.',
+      DE
+    );
+  }
+
+  // y' + a y = b   (constant forcing)
+  const constF = equation.match(/^\s*y'\s*([+-])\s*(\d*\.?\d*)\s*y\s*=\s*([+-]?\d*\.?\d+)\s*$/i);
+  if (constF) {
+    const a = (constF[1] === '-' ? -1 : 1) * coef(constF[2]);
+    const b = parseFloat(constF[3]);
+
+    if (Math.abs(a) > 1e-12) {
+      const steady = b / a;
+      let answer = `y = ${fmtNum(steady)} + Ce^(${expArg(-a, v)})`;
+      const steps = [
+        `Given: y'${signedTerm(a, 'y')} = ${fmtNum(b)}`,
+        '',
+        'Integrating factor:',
+        `  μ(${v}) = e^(${expArg(a, v)})`,
+        '',
+        'Multiplying through and integrating gives:',
+        `  ${answer}`,
+      ];
+      if (y0 !== undefined) {
+        const C = (y0 - steady) * Math.exp(a * x0);
+        answer = `y = ${fmtNum(steady)} ${C < 0 ? '-' : '+'} ${fmtNum(Math.abs(C))}e^(${expArg(-a, v)})`;
+        steps.push('', `Apply y(${fmtNum(x0)}) = ${fmtNum(y0)}:`, `  C = ${fmtNum(C)}`, '', `Therefore: ${answer}`);
+      }
+      return mathResult(
+        answer,
+        'First-order linear nonhomogeneous differential equation',
+        `y'${signedTerm(a, 'y')} = ${fmtNum(b)}`,
+        steps,
+        `The constant term ${fmtNum(steady)} is the steady-state value.`,
+        DE
+      );
+    }
+  }
+
+  // y' + a y = m x + c   (linear forcing)
+  const polyF = equation.match(
+    /^\s*y'\s*([+-])\s*(\d*\.?\d*)\s*y\s*=\s*([+-]?\d*\.?\d*)\s*\*?\s*x(?:\s*([+-])\s*(\d*\.?\d*))?\s*$/i
+  );
+  if (polyF) {
+    const a = (polyF[1] === '-' ? -1 : 1) * coef(polyF[2]);
+    const m = coef(polyF[3]);
+    const c = polyF[4] ? (polyF[4] === '-' ? -1 : 1) * (polyF[5] ? parseFloat(polyF[5]) : 0) : 0;
+
+    if (Math.abs(a) > 1e-12) {
+      const p = m / a;
+      const q0 = c / a - m / (a * a);
+      const forcing = `${fmtNum(m)}x ${c >= 0 ? '+' : '-'} ${fmtNum(Math.abs(c))}`;
+      const yp = sumTerms([{ value: p, variable: 'x' }, { value: q0, variable: '' }]);
+      let answer = `y = ${yp} + Ce^(${expArg(-a, 'x')})`;
+      const steps = [
+        `Given: y'${signedTerm(a, 'y')} = ${forcing}`,
+        '',
+        'Use the integrating-factor method, or try a linear particular solution:',
+        `  y_p = ${yp}`,
+        '',
+        `The homogeneous solution is: y_h = Ce^(${expArg(-a, 'x')})`,
+        '',
+        `Therefore: ${answer}`,
+      ];
+      if (y0 !== undefined) {
+        const C = (y0 - p * x0 - q0) * Math.exp(a * x0);
+        answer = `y = ${sumTerms([
+          { value: p, variable: 'x' },
+          { value: q0, variable: '' },
+          { value: C, variable: `e^(${expArg(-a, 'x')})` },
+        ])}`;
+        steps.push('', `Apply y(${fmtNum(x0)}) = ${fmtNum(y0)}:`, `  C = ${fmtNum(C)}`, '', `Therefore: ${answer}`);
+      }
+      return mathResult(
+        answer,
+        'First-order linear differential equation with linear forcing',
+        `y'${signedTerm(a, 'y')} = ${forcing}`,
+        steps,
+        'The linear forcing produces a linear particular solution plus the exponential homogeneous term.',
+        DE
+      );
+    }
+  }
+
+  // Bernoulli: y' + P y = Q y^n  (constant P, Q)
+  const bern = equation.match(
+    /^\s*y'\s*([+-])\s*(\d*\.?\d*)\s*y\s*=\s*([+-]?\d*\.?\d*)\s*y\^([+-]?\d*\.?\d+)\s*$/i
+  );
+  if (bern) {
+    const P = (bern[1] === '-' ? -1 : 1) * coef(bern[2]);
+    const Q = coef(bern[3]);
+    const n = parseFloat(bern[4]);
+
+    if (Math.abs(n - 1) > 1e-12 && Math.abs(P) > 1e-12 && Math.abs(n) > 1e-12) {
+      const zPower = 1 - n;
+      const k = P * zPower;
+      const particular = Q / P;
+
+      let answer = `y = [${fmtNum(particular)} + Ce^(${expArg(-k, v)})]^(1/${fmtNum(zPower)})`;
+      const steps = [
+        `Given: y'${signedTerm(P, 'y')} = ${fmtNum(Q)}y^${fmtNum(n)}`,
+        '',
+        'This is a Bernoulli equation.',
+        `Let z = y^(1-n) = y^(${fmtNum(zPower)}).`,
+        '',
+        'Then the equation becomes the linear equation:',
+        `  z'${signedTerm(k, 'z')} = ${fmtNum(Q * zPower)}`,
+        '',
+        'Solving for z:',
+        `  z = ${fmtNum(particular)} + Ce^(${expArg(-k, v)})`,
+        '',
+        'Return to y:',
+        `  ${answer}`,
+      ];
+
+      if (y0 !== undefined) {
+        const z0 = Math.pow(y0, zPower);
+        const C = (z0 - particular) * Math.exp(k * x0);
+        answer = `y = [${fmtNum(particular)} ${C < 0 ? '-' : '+'} ${fmtNum(Math.abs(C))}e^(${expArg(-k, v)})]^(1/${fmtNum(zPower)})`;
+        steps.push('', `Apply y(${fmtNum(x0)}) = ${fmtNum(y0)}:`, `  C = ${fmtNum(C)}`, '', `Therefore: ${answer}`);
+      }
+
+      return mathResult(
+        answer,
+        'Bernoulli first-order differential equation',
+        'z = y^(1-n)',
+        steps,
+        'The Bernoulli substitution converts the nonlinear equation into a first-order linear equation.',
+        DE
+      );
+    }
+  }
+
+  // Logistic: y' = r y (1 - y/K)
+  const logi = equation.match(
+    /^\s*y'\s*=\s*([+-]?\d*\.?\d+)\s*y\s*\(\s*1\s*-\s*y\s*\/\s*([+-]?\d*\.?\d+)\s*\)\s*$/i
+  );
+  if (logi) {
+    const r = parseFloat(logi[1]);
+    const K = parseFloat(logi[2]);
+
+    let answer = `y = ${fmtNum(K)} / [1 + Ce^(${expArg(-r, v)})]`;
+    const steps = [
+      `Given: y' = ${fmtNum(r)}y(1-y/${fmtNum(K)})`,
+      '',
+      'Separate variables and use partial fractions:',
+      `  ∫ dy/[y(1-y/K)] = ∫ ${fmtNum(r)} d${v}`,
+      '',
+      'The general logistic solution is:',
+      `  ${answer}`,
+    ];
+
+    if (y0 !== undefined && Math.abs(y0) > 1e-12) {
+      const A = ((K - y0) / y0) * Math.exp(r * x0);
+      answer = `y = ${fmtNum(K)} / [1 + ${fmtNum(A)}e^(${expArg(-r, v)})]`;
+      steps.push('', `Apply y(${fmtNum(x0)}) = ${fmtNum(y0)}:`, `  A = ${fmtNum(A)}`, '', `Therefore: ${answer}`);
+    }
+
+    return mathResult(
+      answer,
+      'Logistic growth differential equation',
+      "y' = ry(1-y/K)",
+      steps,
+      `The solution approaches the carrying capacity K = ${fmtNum(K)} as ${v} increases when r > 0.`,
+      DE
+    );
+  }
+
+  return null;
+}
+
+function solveSimultaneousEquations(query: string): MathSolution | null {
+  const q = cleanMathInput(query);
+  const equations = q
+    .split(/\n|;|\band\b/i)
+    .map(s => s.trim())
+    .filter(s => /[xy]/i.test(s) && /=/.test(s));
+
+  if (equations.length < 2) return null;
+
+  const parsed: Array<{ a: number; b: number; c: number }> = [];
+
+  for (const eq of equations.slice(0, 2)) {
+    const m = eq.match(
+      /^\s*([+-]?\d*\.?\d*)\s*x\s*([+-])\s*(\d*\.?\d*)\s*y\s*=\s*([+-]?\d*\.?\d+)\s*$/i
+    );
+    if (m) {
+      const a = coef(m[1]);
+      const b = (m[2] === '-' ? -1 : 1) * (m[3] === '' ? 1 : parseFloat(m[3]));
+      parsed.push({ a, b, c: parseFloat(m[4]) });
+      continue;
+    }
+
+    const swapped = eq.match(
+      /^\s*([+-]?\d*\.?\d*)\s*y\s*([+-])\s*(\d*\.?\d*)\s*x\s*=\s*([+-]?\d*\.?\d+)\s*$/i
+    );
+    if (swapped) {
+      const b = coef(swapped[1]);
+      const a = (swapped[2] === '-' ? -1 : 1) * (swapped[3] === '' ? 1 : parseFloat(swapped[3]));
+      parsed.push({ a, b, c: parseFloat(swapped[4]) });
+    }
+  }
+
+  if (parsed.length < 2) return null;
+
+  const [e1, e2] = parsed;
+  const det = e1.a * e2.b - e2.a * e1.b;
+
+  if (Math.abs(det) < 1e-12) {
+    return mathResult(
+      'No unique solution',
+      'Two simultaneous linear equations',
+      'ax + by = c',
+      [
+        'Write the equations in standard form:',
+        `  ${fmtNum(e1.a)}x + ${fmtNum(e1.b)}y = ${fmtNum(e1.c)}`,
+        `  ${fmtNum(e2.a)}x + ${fmtNum(e2.b)}y = ${fmtNum(e2.c)}`,
+        '',
+        'The determinant of the coefficient matrix is zero.',
+        'Therefore the system has either no solution or infinitely many solutions.',
+      ],
+      'A zero determinant means the two equations are not independent.',
+      'Simultaneous Equations'
+    );
+  }
+
+  const x = (e1.c * e2.b - e2.c * e1.b) / det;
+  const y = (e1.a * e2.c - e2.a * e1.c) / det;
+
+  // Substitution is the most familiar hand method, so the algebra is shown that way.
+  let solveFor: 'x' | 'y';
+  let substitution: string;
+  let reduced: string;
+  let remaining: string;
+
+  if (Math.abs(Math.abs(e1.a) - 1) < 1e-12) {
+    solveFor = 'x';
+    substitution = `x = ${e1.a < 0 ? '-(' : ''}${fmtNum(e1.c)} ${e1.b < 0 ? '+' : '-'} ${fmtNum(Math.abs(e1.b))}y${e1.a < 0 ? ')' : ''}`;
+    reduced = `${fmtNum(e2.a)}(${substitution.slice(4)}) ${e2.b < 0 ? '-' : '+'} ${fmtNum(Math.abs(e2.b))}y = ${fmtNum(e2.c)}`;
+    remaining = `y = ${fmtNum(y)}`;
+  } else if (Math.abs(Math.abs(e1.b) - 1) < 1e-12) {
+    solveFor = 'y';
+    substitution = `y = ${e1.b < 0 ? '-(' : ''}${fmtNum(e1.c)} ${e1.a < 0 ? '+' : '-'} ${fmtNum(Math.abs(e1.a))}x${e1.b < 0 ? ')' : ''}`;
+    reduced = `${fmtNum(e2.a)}x ${e2.b < 0 ? '-' : '+'} ${fmtNum(Math.abs(e2.b))}(${substitution.slice(4)}) = ${fmtNum(e2.c)}`;
+    remaining = `x = ${fmtNum(x)}`;
+  } else if (Math.abs(Math.abs(e2.a) - 1) < 1e-12) {
+    solveFor = 'x';
+    substitution = `x = ${e2.a < 0 ? '-(' : ''}${fmtNum(e2.c)} ${e2.b < 0 ? '+' : '-'} ${fmtNum(Math.abs(e2.b))}y${e2.a < 0 ? ')' : ''}`;
+    reduced = `${fmtNum(e1.a)}(${substitution.slice(4)}) ${e1.b < 0 ? '-' : '+'} ${fmtNum(Math.abs(e1.b))}y = ${fmtNum(e1.c)}`;
+    remaining = `y = ${fmtNum(y)}`;
+  } else {
+    solveFor = 'y';
+    substitution = `y = (${fmtNum(e1.c)} - ${fmtNum(e1.a)}x)/${fmtNum(e1.b)}`;
+    reduced = `${fmtNum(e2.a)}x + ${fmtNum(e2.b)}(${substitution.slice(4)}) = ${fmtNum(e2.c)}`;
+    remaining = `x = ${fmtNum(x)}`;
+  }
+
+  let other: string;
+  if (solveFor === 'x') {
+    const xExpr = e1.a < 0
+      ? `-(${fmtNum(e1.c)} ${e1.b < 0 ? '+' : '-'} ${fmtNum(Math.abs(e1.b))}y)`
+      : `${fmtNum(e1.c)} ${e1.b < 0 ? '+' : '-'} ${fmtNum(Math.abs(e1.b))}y`;
+    other = `x = ${xExpr} = ${fmtNum(x)}`;
+  } else {
+    const yExpr = e1.b < 0
+      ? `-(${fmtNum(e1.c)} ${e1.a < 0 ? '+' : '-'} ${fmtNum(Math.abs(e1.a))}x)`
+      : `(${fmtNum(e1.c)} - ${fmtNum(e1.a)}x)/${fmtNum(e1.b)}`;
+    other = `y = ${yExpr} = ${fmtNum(y)}`;
+  }
+
+  return mathResult(
+    `x = ${fmtNum(x)}, y = ${fmtNum(y)}`,
+    'Two simultaneous linear equations — substitution method',
+    solveFor === 'x' ? String.raw`x = \frac{c-by}{a}` : String.raw`y = \frac{c-ax}{b}`,
+    [
+      'Write the equations in standard form:',
+      `  ${fmtNum(e1.a)}x ${e1.b < 0 ? '- ' : '+ '}${fmtNum(Math.abs(e1.b))}y = ${fmtNum(e1.c)}`,
+      `  ${fmtNum(e2.a)}x ${e2.b < 0 ? '- ' : '+ '}${fmtNum(Math.abs(e2.b))}y = ${fmtNum(e2.c)}`,
+      '',
+      `Make ${solveFor} the subject:`,
+      `  ${substitution}`,
+      '',
+      'Substitute into the other equation:',
+      `  ${reduced}`,
+      '',
+      'Solve for the remaining variable:',
+      `  ${remaining}`,
+      '',
+      'Substitute back:',
+      `  ${other}`,
+      '',
+      `Therefore: x = ${fmtNum(x)}, y = ${fmtNum(y)}`,
     ],
-    insight: 'A well-formed problem includes the equation and any initial/boundary conditions.',
-    circuit_type: 'Mathematics',
+    'Substitution keeps the algebra visible and is usually the clearest hand-solving method for two simultaneous equations.',
+    'Simultaneous Equations'
+  );
+}
+
+function parseMatrix2x2(query: string): [[number, number], [number, number]] | null {
+  const N = String.raw`([+-]?\d*\.?\d+)`;
+  const semi = query.match(new RegExp(String.raw`\[\s*${N}\s*,\s*${N}\s*;\s*${N}\s*,\s*${N}\s*\]`));
+  const nested = query.match(
+    new RegExp(String.raw`\[\s*\[\s*${N}\s*,\s*${N}\s*\]\s*,\s*\[\s*${N}\s*,\s*${N}\s*\]\s*\]`)
+  );
+  const m = semi || nested;
+  if (!m) return null;
+  return [
+    [parseFloat(m[1]), parseFloat(m[2])],
+    [parseFloat(m[3]), parseFloat(m[4])],
+  ];
+}
+
+function matrixLatex2x2(a: number, b: number, c: number, d: number): string {
+  return String.raw`\begin{bmatrix}${fmtNum(a)} & ${fmtNum(b)} \\ ${fmtNum(c)} & ${fmtNum(d)}\end{bmatrix}`;
+}
+
+function solveMatrix(query: string): MathSolution | null {
+  const q = cleanMathInput(query);
+  const A = parseMatrix2x2(q);
+  if (!A) return null;
+
+  const [[a, b], [c, d]] = A;
+  const det = a * d - b * c;
+
+  if (/\bdet(?:erminant)?\b/i.test(q)) {
+    return mathResult(
+      `det(A) = ${fmtNum(det)}`,
+      'Determinant of a 2 × 2 matrix',
+      'det(A) = ad - bc',
+      [
+        'For',
+        `  A = ${matrixLatex2x2(a, b, c, d)}`,
+        '',
+        'The determinant is:',
+        `  det(A) = (${fmtNum(a)})(${fmtNum(d)}) - (${fmtNum(b)})(${fmtNum(c)})`,
+        `  det(A) = ${fmtNum(det)}`,
+      ],
+      det === 0
+        ? 'The matrix is singular and has no ordinary inverse.'
+        : 'A nonzero determinant means the matrix is invertible.',
+      'Linear Algebra'
+    );
+  }
+
+  if (/\binverse\b/i.test(q)) {
+    if (Math.abs(det) < 1e-12) {
+      return mathResult(
+        'A^(-1) does not exist',
+        'Inverse of a 2 × 2 matrix',
+        String.raw`A^{-1} = \frac{1}{ad-bc}\begin{bmatrix}d & -b \\ -c & a\end{bmatrix}`,
+        [
+          `det(A) = ${fmtNum(det)}`,
+          '',
+          'Because det(A) = 0, the matrix is singular.',
+          'Therefore an inverse does not exist.',
+        ],
+        'Only nonsingular matrices have ordinary inverses.',
+        'Linear Algebra'
+      );
+    }
+
+    const inv = [
+      [d / det, -b / det],
+      [-c / det, a / det],
+    ];
+
+    return mathResult(
+      `A^{-1} = ${matrixLatex2x2(inv[0][0], inv[0][1], inv[1][0], inv[1][1])}`,
+      'Inverse of a 2 × 2 matrix',
+      String.raw`A^{-1} = \frac{1}{ad-bc}\begin{bmatrix}d & -b \\ -c & a\end{bmatrix}`,
+      [
+        `A = ${matrixLatex2x2(a, b, c, d)}`,
+        '',
+        `det(A) = (${fmtNum(a)})(${fmtNum(d)}) - (${fmtNum(b)})(${fmtNum(c)})`,
+        `det(A) = ${fmtNum(det)}`,
+        '',
+        'For a 2 × 2 matrix, swap the diagonal entries and change the signs of the off-diagonal entries:',
+        String.raw`  A^{-1} = \frac{1}{ad-bc}\begin{bmatrix}d & -b \\ -c & a\end{bmatrix}`,
+        '',
+        String.raw`\frac{1}{${fmtNum(det)}}${matrixLatex2x2(d, -b, -c, a)}`,
+        '',
+        `A^{-1} = ${matrixLatex2x2(inv[0][0], inv[0][1], inv[1][0], inv[1][1])}`,
+      ],
+      'The inverse exists because the determinant is nonzero.',
+      'Linear Algebra'
+    );
+  }
+
+  return null;
+}
+
+function solveEigen(query: string): MathSolution | null {
+  const q = cleanMathInput(query);
+  const A = parseMatrix2x2(q);
+  if (!A || !/\beigen(?:value|values|vector|vectors)?\b/i.test(q)) return null;
+
+  const [[a, b], [c, d]] = A;
+  const trace = a + d;
+  const det = a * d - b * c;
+  const disc = trace * trace - 4 * det;
+
+  if (disc < -1e-12) {
+    const alpha = trace / 2;
+    const beta = Math.sqrt(-disc) / 2;
+
+    return mathResult(
+      `λ = ${fmtNum(alpha)} ± j${fmtNum(beta)}`,
+      'Eigenvalues of a 2 × 2 matrix',
+      'det(A-λI) = 0',
+      [
+        `A = ${matrixLatex2x2(a, b, c, d)}`,
+        '',
+        'Form the characteristic equation:',
+        `  λ^2 - (${fmtNum(trace)})λ + ${fmtNum(det)} = 0`,
+        '',
+        `The discriminant is ${fmtNum(disc)}, so the eigenvalues are complex:`,
+        `  λ = ${fmtNum(alpha)} ± j${fmtNum(beta)}`,
+      ],
+      'Complex eigenvalues occur as a conjugate pair for a real 2 × 2 matrix.',
+      'Linear Algebra'
+    );
+  }
+
+  const sqrtDisc = Math.sqrt(Math.max(0, disc));
+  const l1 = (trace + sqrtDisc) / 2;
+  const l2 = (trace - sqrtDisc) / 2;
+
+  const eigenvector = (lambda: number): string => {
+    if (Math.abs(b) > 1e-12) return `v = [${fmtNum(b)}; ${fmtNum(lambda - a)}]`;
+    if (Math.abs(c) > 1e-12) return `v = [${fmtNum(lambda - d)}; ${fmtNum(c)}]`;
+    return 'A coordinate-axis eigenvector may be chosen.';
   };
+
+  const steps = [
+    `A = ${matrixLatex2x2(a, b, c, d)}`,
+    '',
+    'Form the characteristic equation:',
+    `  A - λI = ${matrixLatex2x2(a, b, c, d)} - λI`,
+    '  det(A - λI) = 0',
+    `  (λ - ${fmtNum(a)})(λ - ${fmtNum(d)}) - (${fmtNum(b)})(${fmtNum(c)}) = 0`,
+    `  λ^2 - ${fmtNum(trace)}λ + ${fmtNum(det)} = 0`,
+    '',
+    `  (λ - ${fmtNum(l1)})(λ - ${fmtNum(l2)}) = 0`,
+    `  λ = ${fmtNum(l1)} or λ = ${fmtNum(l2)}`,
+    '',
+    `Therefore: λ_1 = ${fmtNum(l1)}, λ_2 = ${fmtNum(l2)}`,
+  ];
+
+  if (/\beigenvectors?\b/i.test(q)) {
+    steps.push(
+      '',
+      `For λ_1 = ${fmtNum(l1)}: ${eigenvector(l1)}`,
+      `For λ_2 = ${fmtNum(l2)}: ${eigenvector(l2)}`
+    );
+  }
+
+  return mathResult(
+    `λ_1 = ${fmtNum(l1)}, λ_2 = ${fmtNum(l2)}`,
+    'Eigenvalues of a 2 × 2 matrix',
+    'det(A-λI) = 0',
+    steps,
+    disc === 0
+      ? 'The repeated eigenvalue indicates an algebraic multiplicity greater than one.'
+      : 'The eigenvalues are the roots of the characteristic polynomial.',
+    'Linear Algebra'
+  );
+}
+
+// ── Calculus, Laplace and Fourier: every pattern is anchored to the WHOLE expression ──
+// A fragment match (for example "x^2" inside "x^2 e^(-x)") must never produce an answer.
+
+function solveDifferentiation(query: string): MathSolution | null {
+  const q = cleanMathInput(query);
+  if (!/\b(?:differentiate|derivative)\b|d\/dx/i.test(q)) return null;
+
+  const expr = q
+    .replace(/.*?\b(?:differentiate|derivative\s+of|derivative|find\s+d\/dx\s+of|d\/dx\s+of|d\/dx)\b/i, '')
+    .replace(/^\s*(?:of|:)\s*/i, '')
+    .replace(/^\s*(?:y|f\(x\))\s*=\s*/i, '')
+    .replace(/\bwith respect to x\b/i, '')
+    .replace(/[.?]+$/, '');
+  const s = expr.replace(/\s+/g, '').toLowerCase();
+
+  const power = s.match(/^([+-]?\d*\.?\d*)\*?x(?:\^\(?([+-]?\d*\.?\d+)\)?)?$/);
+  if (power) {
+    const a = coef(power[1]);
+    const n = power[2] !== undefined ? parseFloat(power[2]) : 1;
+    return mathResult(
+      `dy/dx = ${powTerm(a * n, n - 1)}`,
+      'Derivative using the power rule',
+      'd(x^n)/dx = nx^(n-1)',
+      [
+        `Given: y = ${powTerm(a, n)}`,
+        '',
+        'Apply the power rule:',
+        `  dy/dx = ${fmtNum(a)}(${fmtNum(n)})x^(${fmtNum(n)}-1)`,
+        `  dy/dx = ${powTerm(a * n, n - 1)}`,
+      ],
+      'The power rule multiplies by the exponent and reduces the exponent by one.',
+      'Calculus'
+    );
+  }
+
+  const sin = s.match(/^([+-]?\d*\.?\d*)\*?sin\(([+-]?\d*\.?\d*)x\)$/);
+  if (sin) {
+    const a = coef(sin[1]);
+    const k = coef(sin[2]);
+    return mathResult(
+      `dy/dx = ${sumTerms([{ value: a * k, variable: `cos(${expArg(k, 'x')})` }])}`,
+      'Derivative of a sine function',
+      'd[sin(kx)]/dx = k cos(kx)',
+      [
+        `Given: y = ${sumTerms([{ value: a, variable: `sin(${expArg(k, 'x')})` }])}`,
+        '',
+        `dy/dx = ${fmtNum(a)}(${fmtNum(k)})cos(${expArg(k, 'x')})`,
+        `dy/dx = ${sumTerms([{ value: a * k, variable: `cos(${expArg(k, 'x')})` }])}`,
+      ],
+      'The chain rule contributes the inner coefficient k.',
+      'Calculus'
+    );
+  }
+
+  const cos = s.match(/^([+-]?\d*\.?\d*)\*?cos\(([+-]?\d*\.?\d*)x\)$/);
+  if (cos) {
+    const a = coef(cos[1]);
+    const k = coef(cos[2]);
+    return mathResult(
+      `dy/dx = ${sumTerms([{ value: -a * k, variable: `sin(${expArg(k, 'x')})` }])}`,
+      'Derivative of a cosine function',
+      'd[cos(kx)]/dx = -k sin(kx)',
+      [
+        `Given: y = ${sumTerms([{ value: a, variable: `cos(${expArg(k, 'x')})` }])}`,
+        '',
+        `dy/dx = -${fmtNum(a)}(${fmtNum(k)})sin(${expArg(k, 'x')})`,
+        `dy/dx = ${sumTerms([{ value: -a * k, variable: `sin(${expArg(k, 'x')})` }])}`,
+      ],
+      'The chain rule contributes the inner coefficient k, and cosine differentiates to negative sine.',
+      'Calculus'
+    );
+  }
+
+  const exp = s.match(/^([+-]?\d*\.?\d*)\*?e\^\(?([+-]?\d*\.?\d*)x\)?$/);
+  if (exp) {
+    const a = coef(exp[1]);
+    const k = coef(exp[2]);
+    return mathResult(
+      `dy/dx = ${sumTerms([{ value: a * k, variable: `e^(${expArg(k, 'x')})` }])}`,
+      'Derivative of an exponential function',
+      'd[e^(kx)]/dx = ke^(kx)',
+      [
+        `Given: y = ${sumTerms([{ value: a, variable: `e^(${expArg(k, 'x')})` }])}`,
+        '',
+        `dy/dx = ${fmtNum(a)}(${fmtNum(k)})e^(${expArg(k, 'x')})`,
+        `dy/dx = ${sumTerms([{ value: a * k, variable: `e^(${expArg(k, 'x')})` }])}`,
+      ],
+      'The exponential reproduces itself under differentiation, with the inner coefficient supplied by the chain rule.',
+      'Calculus'
+    );
+  }
+
+  return null;
+}
+
+function solveIntegration(query: string): MathSolution | null {
+  const t = cleanMathInput(query);
+  if (!/\b(?:integrate|integral)\b|∫/i.test(t)) return null;
+
+  // Definite integrals, contours and complex-variable integrals go to the AI.
+  if (/\b(?:from|between|limits?|definite|contour|around|residue)\b|∮|\bz\b/i.test(t)) return null;
+
+  const body = t
+    .replace(/[∫∮]/g, ' ')
+    .replace(/^.*?\b(?:integrate|integral\s+of|integral)\b/i, '')
+    .replace(/\bwith respect to \w\b/gi, '')
+    .replace(/[.?]+$/, '');
+  const s = body.replace(/\s+/g, '').toLowerCase().replace(/dx$/, '');
+
+  if (/^x\^2\*?sin\(x\)$/.test(s)) {
+    return mathResult(
+      '∫x^2 sin(x) dx = -x^2cos(x) + 2xsin(x) + 2cos(x) + C',
+      'Integration by parts',
+      '∫u dv = uv - ∫v du',
+      [
+        'Evaluate:',
+        '  ∫x^2 sin(x) dx',
+        '',
+        'First integration by parts:',
+        '  u = x^2,   dv = sin(x)dx',
+        '  du = 2x dx,   v = -cos(x)',
+        '',
+        'Therefore:',
+        '  ∫x^2sin(x)dx = -x^2cos(x) + ∫2xcos(x)dx',
+        '',
+        'Apply integration by parts again:',
+        '  ∫2xcos(x)dx = 2xsin(x) + 2cos(x)',
+        '',
+        'Hence:',
+        '  ∫x^2sin(x)dx = -x^2cos(x) + 2xsin(x) + 2cos(x) + C',
+      ],
+      'Repeated integration by parts reduces the polynomial degree until the remaining integral is elementary.',
+      'Calculus'
+    );
+  }
+
+  const power = s.match(/^([+-]?\d*\.?\d*)\*?x(?:\^\(?([+-]?\d*\.?\d+)\)?)?$/);
+  if (power) {
+    const a = coef(power[1]);
+    const n = power[2] !== undefined ? parseFloat(power[2]) : 1;
+
+    if (Math.abs(n + 1) < 1e-12) {
+      return mathResult(
+        `∫${powTerm(a, -1)} dx = ${sumTerms([{ value: a, variable: 'ln|x|' }])} + C`,
+        'Logarithmic integration rule',
+        '∫x^n dx = x^(n+1)/(n+1) + C, n ≠ -1',
+        [
+          'Here n = -1, so the ordinary power rule does not apply.',
+          '',
+          'Therefore:',
+          `  ∫${powTerm(a, -1)} dx = ${sumTerms([{ value: a, variable: 'ln|x|' }])} + C`,
+        ],
+        'The logarithmic rule is the special case excluded from the power rule.',
+        'Calculus'
+      );
+    }
+
+    return mathResult(
+      `∫${powTerm(a, n)} dx = ${powTerm(a / (n + 1), n + 1)} + C`,
+      'Power-rule integration',
+      '∫x^n dx = x^(n+1)/(n+1) + C',
+      [
+        `Given: ∫${powTerm(a, n)} dx`,
+        '',
+        'Apply the power rule:',
+        '  ∫x^n dx = x^(n+1)/(n+1) + C',
+        '',
+        `  ∫${powTerm(a, n)} dx = ${powTerm(a / (n + 1), n + 1)} + C`,
+        '',
+        'Verification: differentiating the result returns the original integrand.',
+      ],
+      'Increase the power by one and divide by the new power.',
+      'Calculus'
+    );
+  }
+
+  const exp = s.match(/^([+-]?\d*\.?\d*)\*?e\^\(?([+-]?\d*\.?\d*)x\)?$/);
+  if (exp) {
+    const a = coef(exp[1]);
+    const k = coef(exp[2]);
+    if (Math.abs(k) > 1e-12) {
+      const arg = expArg(k, 'x');
+      return mathResult(
+        `∫${sumTerms([{ value: a, variable: `e^(${arg})` }])} dx = ${sumTerms([{ value: a / k, variable: `e^(${arg})` }])} + C`,
+        'Exponential integration',
+
+        '∫e^(kx)dx = e^(kx)/k + C',
+        [
+          `Given: ∫${sumTerms([{ value: a, variable: `e^(${arg})` }])} dx`,
+          '',
+          'Use the exponential rule:',
+          '  ∫e^(kx)dx = e^(kx)/k + C',
+          '',
+          `Therefore: ${sumTerms([{ value: a / k, variable: `e^(${arg})` }])} + C`,
+        ],
+        'The factor 1/k compensates for the derivative of kx.',
+        'Calculus'
+      );
+    }
+  }
+
+  const sin = s.match(/^([+-]?\d*\.?\d*)\*?sin\(([+-]?\d*\.?\d*)x\)$/);
+  if (sin) {
+    const a = coef(sin[1]);
+    const k = coef(sin[2]);
+    if (Math.abs(k) > 1e-12) {
+      const arg = expArg(k, 'x');
+      return mathResult(
+        `∫${sumTerms([{ value: a, variable: `sin(${arg})` }])} dx = ${sumTerms([{ value: -a / k, variable: `cos(${arg})` }])} + C`,
+        'Trigonometric integration',
+        '∫sin(kx)dx = -cos(kx)/k + C',
+        [
+          `Given: ∫${sumTerms([{ value: a, variable: `sin(${arg})` }])} dx`,
+          '',
+          `Therefore: ${sumTerms([{ value: -a / k, variable: `cos(${arg})` }])} + C`,
+        ],
+        'The chain-rule factor k requires division by k.',
+        'Calculus'
+      );
+    }
+  }
+
+  const cos = s.match(/^([+-]?\d*\.?\d*)\*?cos\(([+-]?\d*\.?\d*)x\)$/);
+  if (cos) {
+    const a = coef(cos[1]);
+    const k = coef(cos[2]);
+    if (Math.abs(k) > 1e-12) {
+      const arg = expArg(k, 'x');
+      return mathResult(
+        `∫${sumTerms([{ value: a, variable: `cos(${arg})` }])} dx = ${sumTerms([{ value: a / k, variable: `sin(${arg})` }])} + C`,
+        'Trigonometric integration',
+        '∫cos(kx)dx = sin(kx)/k + C',
+        [
+          `Given: ∫${sumTerms([{ value: a, variable: `cos(${arg})` }])} dx`,
+          '',
+          `Therefore: ${sumTerms([{ value: a / k, variable: `sin(${arg})` }])} + C`,
+        ],
+        'The chain-rule factor k requires division by k.',
+        'Calculus'
+      );
+    }
+  }
+
+  return null;
+}
+
+/** "", "-" or the number, for writing a leading coefficient in front of a function. */
+function lead(a: number): string {
+  return Math.abs(a - 1) < 1e-12 ? '' : Math.abs(a + 1) < 1e-12 ? '-' : fmtNum(a);
+}
+
+function solveLaplace(query: string): MathSolution | null {
+  const t = cleanMathInput(query).toLowerCase();
+  if (!t.includes('laplace') || t.includes('inverse')) return null;
+
+  const s = t
+    .replace(/^.*?laplace(?:\s+transform)?(?:\s+of)?/, '')
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, '')
+    .replace(/[.?]+$/, '')
+    .replace(/^f\(t\)=/, '');
+
+  const lap = (fnTex: string, resultTex: string) => String.raw`\mathcal{L}\{${fnTex}\} = ${resultTex}`;
+  const LT = 'Laplace Transform';
+
+  if (s === '1') {
+    return mathResult(
+      lap('1', String.raw`\frac{1}{s}`),
+      'Laplace transform of a constant',
+      String.raw`\mathcal{L}\{1\} = \frac{1}{s}`,
+      ['Use the standard pair:', '  L{1} = 1/s'],
+      'A constant has a single pole at the origin.',
+      LT
+    );
+  }
+
+  if (s === 't') {
+    return mathResult(
+      lap('t', String.raw`\frac{1}{s^2}`),
+      'Laplace transform of a ramp',
+      String.raw`\mathcal{L}\{t\} = \frac{1}{s^2}`,
+      ['Use the standard pair:', '  L{t} = 1/s^2'],
+      'A ramp has a double pole at the origin.',
+      LT
+    );
+  }
+
+  const sin = s.match(/^([+-]?\d*\.?\d*)\*?sin\(([+-]?\d*\.?\d*)t\)$/);
+  if (sin) {
+    const A = coef(sin[1]);
+    const w = coef(sin[2]);
+    const fn = `${lead(A)}\\sin(${fmtNum(w)}t)`;
+    const res = String.raw`\frac{${fmtNum(A * w)}}{s^2+${fmtNum(w * w)}}`;
+    return mathResult(
+      lap(fn, res),
+      'Laplace transform of a sine function',
+      String.raw`\mathcal{L}\{\sin(at)\} = \frac{a}{s^2+a^2}`,
+      [
+        `Given: f(t) = ${lead(A)}sin(${fmtNum(w)}t)`,
+        '',
+        String.raw`\mathcal{L}\{\sin(at)\} = \frac{a}{s^2+a^2}`,
+        '',
+        `Substitute a = ${fmtNum(w)} and multiply by ${fmtNum(A)}:`,
+        lap(fn, res),
+        '',
+        String.raw`\boxed{${lap(fn, res)}}`,
+      ],
+      'The Laplace transform converts the sinusoid into a rational function in s.',
+      LT
+    );
+  }
+
+  const cos = s.match(/^([+-]?\d*\.?\d*)\*?cos\(([+-]?\d*\.?\d*)t\)$/);
+  if (cos) {
+    const A = coef(cos[1]);
+    const w = coef(cos[2]);
+    const fn = `${lead(A)}\\cos(${fmtNum(w)}t)`;
+    const res = String.raw`\frac{${fmtNum(A)}s}{s^2+${fmtNum(w * w)}}`;
+    return mathResult(
+      lap(fn, res),
+      'Laplace transform of a cosine function',
+      String.raw`\mathcal{L}\{\cos(at)\} = \frac{s}{s^2+a^2}`,
+      [
+        `Given: f(t) = ${lead(A)}cos(${fmtNum(w)}t)`,
+        '',
+        String.raw`\mathcal{L}\{\cos(at)\} = \frac{s}{s^2+a^2}`,
+        '',
+        `Substitute a = ${fmtNum(w)} and multiply by ${fmtNum(A)}:`,
+        lap(fn, res),
+        '',
+        String.raw`\boxed{${lap(fn, res)}}`,
+      ],
+      'The cosine transform has s in the numerator.',
+      LT
+    );
+  }
+
+  const exp = s.match(/^([+-]?\d*\.?\d*)\*?e\^\(?([+-]?\d*\.?\d*)t\)?$/);
+  if (exp) {
+    const A = coef(exp[1]);
+    const a = coef(exp[2]);
+    const fn = `${lead(A)}e^{${expArg(a, 't')}}`;
+    const den = a === 0 ? 's' : a > 0 ? `s-${fmtNum(a)}` : `s+${fmtNum(-a)}`;
+    const res = String.raw`\frac{${fmtNum(A)}}{${den}}`;
+    return mathResult(
+      lap(fn, res),
+      'Laplace transform of an exponential function',
+      String.raw`\mathcal{L}\{e^{at}\} = \frac{1}{s-a}`,
+      [
+        `Given: f(t) = ${lead(A)}e^(${expArg(a, 't')})`,
+        '',
+        'Use the standard pair:',
+        '  L{e^(at)} = 1/(s-a)',
+        '',
+        String.raw`\boxed{${lap(fn, res)}}`,
+      ],
+      `The transform has a pole at s = ${fmtNum(a)}.`,
+      LT
+    );
+  }
+
+  return null;
+}
+
+function solveFourier(query: string): MathSolution | null {
+  const t = cleanMathInput(query).toLowerCase();
+  if (!t.includes('fourier') || /series|inverse/.test(t)) return null;
+
+  const s = t
+    .replace(/^.*?fourier(?:\s+transform)?(?:\s+of)?/, '')
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, '')
+    .replace(/[.?]+$/, '')
+    .replace(/^f\(t\)=/, '');
+
+  const FT = 'Fourier Transform';
+
+  const sin = s.match(/^([+-]?\d*\.?\d*)\*?sin\(([+-]?\d*\.?\d*)t\)$/);
+  if (sin) {
+    const A = coef(sin[1]);
+    const w = coef(sin[2]);
+    return mathResult(
+      `F{${lead(A)}sin(${fmtNum(w)}t)} = ${lead(A)}jπ[δ(ω+${fmtNum(w)}) - δ(ω-${fmtNum(w)})]`,
+      'Fourier transform of a sinusoid',
+      'F{f(t)} = ∫_(-∞)^∞ f(t)e^(-jωt)dt',
+      [
+        `Given: f(t) = ${lead(A)}sin(${fmtNum(w)}t)`,
+        '',
+        'Use the standard Fourier transform pair:',
+        '  F{sin(ω_0t)} = jπ[δ(ω+ω_0) - δ(ω-ω_0)]',
+        '',
+        `Therefore: F{${lead(A)}sin(${fmtNum(w)}t)} = ${lead(A)}jπ[δ(ω+${fmtNum(w)}) - δ(ω-${fmtNum(w)})]`,
+      ],
+      'A sinusoid contains spectral components at positive and negative frequencies.',
+      FT
+    );
+  }
+
+  const cos = s.match(/^([+-]?\d*\.?\d*)\*?cos\(([+-]?\d*\.?\d*)t\)$/);
+  if (cos) {
+    const A = coef(cos[1]);
+    const w = coef(cos[2]);
+    return mathResult(
+      `F{${lead(A)}cos(${fmtNum(w)}t)} = ${lead(A)}π[δ(ω-${fmtNum(w)}) + δ(ω+${fmtNum(w)})]`,
+      'Fourier transform of a cosine',
+      'F{cos(ω_0t)} = π[δ(ω-ω_0) + δ(ω+ω_0)]',
+      [
+        `Given: f(t) = ${lead(A)}cos(${fmtNum(w)}t)`,
+        '',
+        'Use the standard Fourier transform pair:',
+        '  F{cos(ω_0t)} = π[δ(ω-ω_0) + δ(ω+ω_0)]',
+        '',
+        `Therefore: F{${lead(A)}cos(${fmtNum(w)}t)} = ${lead(A)}π[δ(ω-${fmtNum(w)}) + δ(ω+${fmtNum(w)})]`,
+      ],
+      'A cosine has equal spectral components at positive and negative frequencies.',
+      FT
+    );
+  }
+
+  return null;
+}
+
+function parseLinearXY(expr: string): { x: number; y: number; c: number } | null {
+  const normalized = expr.replace(/\s+/g, '').replace(/\*/g, '');
+
+  let x = 0;
+  let y = 0;
+  let c = 0;
+
+  const xMatch = normalized.match(/([+-]?\d*\.?\d*)x/);
+  const yMatch = normalized.match(/([+-]?\d*\.?\d*)y/);
+
+  if (xMatch) x = coef(xMatch[1]);
+  if (yMatch) y = coef(yMatch[1]);
+
+  const withoutXY = normalized
+    .replace(/[+-]?\d*\.?\d*x/g, '')
+    .replace(/[+-]?\d*\.?\d*y/g, '');
+
+  if (withoutXY) {
+    c = parseFloat(withoutXY);
+    if (!Number.isFinite(c)) return null;
+  }
+
+  if (!xMatch && !yMatch && !withoutXY) return null;
+  return { x, y, c };
+}
+
+function solveExactEquation(query: string): MathSolution | null {
+  const q = cleanMathInput(query);
+
+  if (!/dx\s*[+-]|dy\s*=|M\(x/i.test(q) || !/dx|dy/i.test(q)) return null;
+
+  const match = q.match(/(.+?)\s*dx\s*([+-])\s*(.+?)\s*dy\s*=\s*0/i);
+  if (!match) return null;
+
+  const left = parseLinearXY(match[1]);
+  const right = parseLinearXY((match[2] === '-' ? '-' : '') + match[3]);
+
+  if (!left || !right) return null;
+
+  // M = left, N = right. Exactness requires dM/dy = dN/dx.
+  if (Math.abs(left.y - right.x) > 1e-12) {
+    return mathResult(
+      'The equation is not exact in the detected form.',
+      'First-order differential equation',
+      '∂M/∂y = ∂N/∂x',
+      [
+        `M = ${formatPolynomial([left.x, left.c], 'x')} ${left.y >= 0 ? '+' : '-'} ${fmtNum(Math.abs(left.y))}y`,
+        `N = ${formatPolynomial([right.y, right.c], 'y')} ${right.x >= 0 ? '+' : '-'} ${fmtNum(Math.abs(right.x))}x`,
+        '',
+        `∂M/∂y = ${fmtNum(left.y)}`,
+        `∂N/∂x = ${fmtNum(right.x)}`,
+        '',
+        'Since the two partial derivatives are different, this equation is not exact.',
+      ],
+      'Try an integrating factor or another first-order method when the equation is not exact.',
+      'Differential Equation'
+    );
+  }
+
+  const F = sumTerms([
+    { value: left.x / 2, variable: 'x^2' },
+    { value: left.y, variable: 'xy' },
+    { value: left.c, variable: 'x' },
+    { value: right.y / 2, variable: 'y^2' },
+    { value: right.c, variable: 'y' },
+  ]);
+
+  return mathResult(
+    `${F} = C`,
+    'Exact first-order differential equation',
+    '∂M/∂y = ∂N/∂x',
+    [
+      'Write the equation as:',
+      '  M(x,y)dx + N(x,y)dy = 0',
+      '',
+      `M(x,y) = ${fmtNum(left.x)}x ${left.y >= 0 ? '+' : '-'} ${fmtNum(Math.abs(left.y))}y ${left.c >= 0 ? '+' : '-'} ${fmtNum(Math.abs(left.c))}`,
+      `N(x,y) = ${fmtNum(right.x)}x ${right.y >= 0 ? '+' : '-'} ${fmtNum(Math.abs(right.y))}y ${right.c >= 0 ? '+' : '-'} ${fmtNum(right.c)}`,
+      '',
+      `∂M/∂y = ${fmtNum(left.y)}`,
+      `∂N/∂x = ${fmtNum(right.x)}`,
+      '',
+      'Because the partial derivatives are equal, the equation is exact.',
+      '',
+      'Integrating M with respect to x gives:',
+      `  F(x,y) = ${F}`,
+      '',
+      'Therefore the implicit solution is:',
+      `  ${F} = C`,
+    ],
+    'Exactness means a potential function F(x,y) exists such that dF = Mdx + Ndy.',
+    'Differential Equation'
+  );
+}
+
+/** Parse a deliberately small linear expression: sums of signed x/y terms and constants.
+ * Parentheses, powers, fractions and products of variables are rejected so unsupported
+ * algebra is handed to the AI rather than being guessed at locally.
+ */
+function parseLinearExpression(expression: string): {
+  variable: 'x' | 'y' | null;
+  coefficient: number;
+  constant: number;
+} | null {
+  const compact = expression.replace(/\s+/g, '').replace(/\*/g, '');
+  if (!compact) return null;
+
+  const tokens = compact.match(/[+-]?[^+-]+/g);
+  if (!tokens || tokens.join('') !== compact) return null;
+
+  let variable: 'x' | 'y' | null = null;
+  let coefficient = 0;
+  let constant = 0;
+
+  for (const token of tokens) {
+    const sign = token.startsWith('-') ? -1 : 1;
+    const body = token.replace(/^[+-]/, '');
+    const match = body.match(/^((?:\d+(?:\.\d*)?|\.\d+)?)([xy]?)$/i);
+    if (!match) return null;
+
+    const numeric = match[1];
+    const symbol = match[2]?.toLowerCase() as 'x' | 'y' | '';
+    if (symbol) {
+      if (variable && variable !== symbol) return null;
+      variable = symbol;
+      coefficient += sign * (numeric ? Number(numeric) : 1);
+    } else {
+      if (!numeric) return null;
+      constant += sign * Number(numeric);
+    }
+  }
+
+  if (!Number.isFinite(coefficient) || !Number.isFinite(constant)) return null;
+  return { variable, coefficient, constant };
+}
+
+/** Solves only one-variable first-degree equations, with verification by substitution. */
+function solveLinearEquation(query: string): MathSolution | null {
+  let q = cleanMathInput(query).toLowerCase();
+  q = q.replace(
+    /^(?:please\s+)?(?:solve|find|determine|calculate)(?:\s+the\s+equation)?(?:\s+(?:for\s+)?[xy])?\s*[:,;-]?\s*/i,
+    ''
+  );
+
+  if ((q.match(/=/g) ?? []).length !== 1) return null;
+  const [leftText, rightText] = q.split('=');
+  if (!leftText || !rightText) return null;
+
+  const left = parseLinearExpression(leftText);
+  const right = parseLinearExpression(rightText);
+  if (!left || !right) return null;
+
+  const variables = [left.variable, right.variable].filter(Boolean);
+  if (variables.length === 0) return null;
+  if (left.variable && right.variable && left.variable !== right.variable) return null;
+  const variable = (left.variable ?? right.variable) as 'x' | 'y';
+
+  const netCoefficient = left.coefficient - right.coefficient;
+  const netConstant = right.constant - left.constant;
+  const steps = [
+    `Given: ${leftText.trim()} = ${rightText.trim()}`,
+    '',
+    'Collect the variable terms on the left and constants on the right:',
+    `  (${fmtNum(left.coefficient)} - (${fmtNum(right.coefficient)}))${variable} = ${fmtNum(right.constant)} - (${fmtNum(left.constant)})`,
+    `  ${fmtNum(netCoefficient)}${variable} = ${fmtNum(netConstant)}`,
+    '',
+  ];
+
+  if (Math.abs(netCoefficient) < 1e-12) {
+    if (Math.abs(netConstant) < 1e-12) {
+      steps.push('Both sides reduce to the same expression, so the equation is true for every value of the variable.');
+      return mathResult(
+        'Infinitely many solutions',
+        'Linear equation — identity',
+        'ax + c = bx + d',
+        steps,
+        'Both sides are equivalent; every real value of the variable satisfies the equation.',
+        'Algebraic Equation'
+      );
+    }
+
+    steps.push('The variable terms cancel but the constants are unequal, so the equation is inconsistent.');
+    return mathResult(
+      'No solution',
+      'Linear equation — inconsistent',
+      'ax + c = bx + d',
+      steps,
+      'The same variable coefficient appears on both sides, but the constants differ.',
+      'Algebraic Equation'
+    );
+  }
+
+  const value = netConstant / netCoefficient;
+  if (!Number.isFinite(value)) return null;
+  const leftValue = left.coefficient * value + left.constant;
+  const rightValue = right.coefficient * value + right.constant;
+
+  steps.push(
+    `Divide both sides by ${fmtNum(netCoefficient)}:`,
+    `  ${variable} = ${fmtNum(netConstant)} / ${fmtNum(netCoefficient)}`,
+    `  ${variable} = ${fmtNum(value)}`,
+    '',
+    'Verify by substitution into the original equation:',
+    `  Left side = ${fmtNum(left.coefficient)}(${fmtNum(value)}) + (${fmtNum(left.constant)}) = ${fmtNum(leftValue)}`,
+    `  Right side = ${fmtNum(right.coefficient)}(${fmtNum(value)}) + (${fmtNum(right.constant)}) = ${fmtNum(rightValue)}`,
+    `  ${Math.abs(leftValue - rightValue) < 1e-8 * Math.max(1, Math.abs(leftValue), Math.abs(rightValue)) ? 'Both sides agree ✓' : 'Numerical verification requires review.'}`
+  );
+
+  return mathResult(
+    `${variable} = ${fmtNum(value)}`,
+    'One-variable linear equation',
+    `(${fmtNum(left.coefficient)} - (${fmtNum(right.coefficient)}))${variable} = ${fmtNum(right.constant)} - (${fmtNum(left.constant)})`,
+    steps,
+    'The equation is solved by collecting like terms, isolating the variable, and checking the result in the original equation.',
+    'Algebraic Equation'
+  );
+}
+
+
+/** Parse a restricted numeric quadratic polynomial without evaluating user code.
+ * Supported terms are constants, x/y, and x^2/y^2 with optional numeric
+ * coefficients. Parentheses, fractions, products of variables, and higher powers
+ * are intentionally rejected and left to the existing fallback.
+ */
+function parseQuadraticPolynomial(expression: string): {
+  variable: 'x' | 'y' | null;
+  a: number;
+  b: number;
+  c: number;
+} | null {
+  const compact = expression.replace(/[\s*]/g, '');
+  if (!compact || /[()\/=]/.test(compact)) return null;
+
+  const tokens = compact.match(/[+-]?[^+-]+/g);
+  if (!tokens || tokens.join('') !== compact) return null;
+
+  let variable: 'x' | 'y' | null = null;
+  let a = 0;
+  let b = 0;
+  let c = 0;
+
+  for (const token of tokens) {
+    const sign = token.startsWith('-') ? -1 : 1;
+    const body = token.replace(/^[+-]/, '');
+    const variableTerm = body.match(/^((?:\d+(?:\.\d*)?|\.\d+)?)([xy])(?:\^([12]))?$/i);
+
+    if (variableTerm) {
+      const numeric = variableTerm[1];
+      const currentVariable = variableTerm[2].toLowerCase() as 'x' | 'y';
+      const power = variableTerm[3] ? Number(variableTerm[3]) : 1;
+      if (variable && variable !== currentVariable) return null;
+      variable = currentVariable;
+
+      const coefficient = sign * (numeric ? Number(numeric) : 1);
+      if (power === 2) a += coefficient;
+      else b += coefficient;
+      continue;
+    }
+
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(body)) return null;
+    c += sign * Number(body);
+  }
+
+  if (![a, b, c].every(Number.isFinite)) return null;
+  return { variable, a, b, c };
+}
+
+function normalizeQuadraticPrompt(query: string): string {
+  return cleanMathInput(query)
+    .toLowerCase()
+    .replace(/²/g, '^2')
+    .replace(/\*\*/g, '^')
+    .replace(/^(?:please\s+)?(?:solve|find|determine|calculate)\s+/i, '')
+    .replace(/^(?:the\s+)?(?:quadratic\s+)?equation\s*[:,]?\s*/i, '')
+    .replace(/^for\s+[xy]\s*[:,;-]?\s*/i, '')
+    .replace(/^(?:the\s+)?(?:roots?|solutions?)\s+of\s+/i, '')
+    .replace(/\s+(?:for|in terms of)\s+[xy]\s*$/i, '')
+    .replace(/[?.]+$/, '')
+    .trim();
+}
+
+/** Solve a single-variable quadratic using the discriminant and quadratic formula. */
+function solveQuadraticEquation(query: string): MathSolution | null {
+  const q = normalizeQuadraticPrompt(query);
+  if ((q.match(/=/g) ?? []).length !== 1) return null;
+
+  const [leftText, rightText] = q.split('=');
+  if (!leftText?.trim() || !rightText?.trim()) return null;
+
+  const left = parseQuadraticPolynomial(leftText);
+  const right = parseQuadraticPolynomial(rightText);
+  if (!left || !right) return null;
+  if (left.variable && right.variable && left.variable !== right.variable) return null;
+
+  const variable = (left.variable ?? right.variable) as 'x' | 'y' | null;
+  if (!variable) return null;
+
+  const a = left.a - right.a;
+  const b = left.b - right.b;
+  const c = left.c - right.c;
+  // Leave true linear equations to solveLinearEquation below.
+  if (Math.abs(a) < 1e-12) return null;
+
+  const standardForm = `${formatPolynomial([a, b, c], variable)} = 0`;
+  let discriminant = b * b - 4 * a * c;
+  const tolerance = 1e-12 * Math.max(1, b * b, Math.abs(4 * a * c));
+  if (Math.abs(discriminant) <= tolerance) discriminant = 0;
+
+  const steps = [
+    `Given: ${leftText.trim()} = ${rightText.trim()}`,
+    '',
+    'Bring all terms to one side and write the equation in standard form:',
+    `  ${standardForm}`,
+    `  a = ${fmtNum(a)}, b = ${fmtNum(b)}, c = ${fmtNum(c)}`,
+    '',
+    'Use the discriminant to determine the nature of the roots:',
+    `  D = b^2 - 4ac = (${fmtNum(b)})^2 - 4(${fmtNum(a)})(${fmtNum(c)}) = ${fmtNum(discriminant)}`,
+    '',
+    'Quadratic formula:',
+    `  ${variable} = (-b ± √D) / (2a)`,
+  ];
+
+  if (discriminant < 0) {
+    const realPart = -b / (2 * a);
+    const imaginaryPart = Math.sqrt(-discriminant) / Math.abs(2 * a);
+    const isIntegerLike = (n: number) => Math.abs(n - Math.round(n)) < 1e-10;
+    const approximation = isIntegerLike(realPart) && isIntegerLike(imaginaryPart) ? '=' : '≈';
+    steps.push(
+      '',
+      'Because D < 0, the equation has no real roots; its two roots are a complex-conjugate pair.',
+      `  ${variable} ${approximation} ${fmtNum(realPart)} ± ${fmtNum(imaginaryPart)}i`
+    );
+    return mathResult(
+      `${variable} ${approximation} ${fmtNum(realPart)} ± ${fmtNum(imaginaryPart)}i`,
+      'Quadratic equation with complex roots',
+      'D = b^2 - 4ac; x = (-b ± √D)/(2a)',
+      steps,
+      'A negative discriminant means the quadratic has no real roots. The displayed pair is expressed using complex numbers.',
+      'Quadratic Equation'
+    );
+  }
+
+  const sqrtD = Math.sqrt(discriminant);
+  const roots = discriminant === 0
+    ? [-b / (2 * a)]
+    : [(-b + sqrtD) / (2 * a), (-b - sqrtD) / (2 * a)];
+  const rootText = (root: number) => {
+    const exactInteger = Math.abs(root - Math.round(root)) < 1e-10;
+    return `${variable} ${exactInteger ? '=' : '≈'} ${fmtNum(root)}`;
+  };
+
+  steps.push('');
+  if (discriminant === 0) {
+    steps.push(
+      'Since D = 0, the quadratic has one repeated real root:',
+      `  ${variable} = -(${fmtNum(b)}) / (2 × ${fmtNum(a)}) = ${fmtNum(roots[0])}`
+    );
+  } else {
+    steps.push(
+      'Substitute the coefficients into the quadratic formula:',
+      `  ${variable}_1 = (-(${fmtNum(b)}) + √${fmtNum(discriminant)}) / (2 × ${fmtNum(a)}) = ${fmtNum(roots[0])}`,
+      `  ${variable}_2 = (-(${fmtNum(b)}) - √${fmtNum(discriminant)}) / (2 × ${fmtNum(a)}) = ${fmtNum(roots[1])}`
+    );
+  }
+
+  steps.push('', 'Verification by substitution into the standard-form polynomial:');
+  for (const root of roots) {
+    let residual = a * root * root + b * root + c;
+    if (Math.abs(residual) < 1e-8 * Math.max(1, Math.abs(a * root * root), Math.abs(b * root), Math.abs(c))) {
+      residual = 0;
+    }
+    steps.push(`  f(${fmtNum(root)}) = ${fmtNum(a)}(${fmtNum(root)})^2 + (${fmtNum(b)})(${fmtNum(root)}) + (${fmtNum(c)}) = ${fmtNum(residual)}`);
+  }
+
+  return mathResult(
+    roots.length === 1
+      ? rootText(roots[0])
+      : `${rootText(roots[0])} or ${rootText(roots[1])}`,
+    discriminant === 0 ? 'Quadratic equation — repeated real root' : 'Quadratic equation — two real roots',
+    'x = (-b ± √(b^2 - 4ac)) / (2a)',
+    steps,
+    discriminant === 0
+      ? 'A zero discriminant gives one real root with multiplicity two.'
+      : 'The discriminant is positive, so the quadratic has two distinct real roots. Substitution checks both roots against the standard-form equation.',
+    'Quadratic Equation'
+  );
+}
+
+/** Parse a restricted polynomial with real numeric coefficients, up to degree three.
+ * Accepts constants and x/y terms such as 2x^3 - x^2 + 4x - 7. Parentheses,
+ * fractions, products of variables, and non-numeric coefficients are rejected.
+ */
+function parseCubicPolynomial(expression: string): {
+  variable: 'x' | 'y' | null;
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+} | null {
+  const compact = expression.replace(/[\s*]/g, '');
+  if (!compact || /[()\/=]/.test(compact)) return null;
+  const tokens = compact.match(/[+-]?[^+-]+/g);
+  if (!tokens || tokens.join('') !== compact) return null;
+
+  let variable: 'x' | 'y' | null = null;
+  let a = 0, b = 0, c = 0, d = 0;
+  for (const token of tokens) {
+    const sign = token.startsWith('-') ? -1 : 1;
+    const body = token.replace(/^[+-]/, '');
+    const variableTerm = body.match(/^((?:\d+(?:\.\d*)?|\.\d+)?)([xy])(?:\^([123]))?$/i);
+    if (variableTerm) {
+      const numeric = variableTerm[1];
+      const currentVariable = variableTerm[2].toLowerCase() as 'x' | 'y';
+      const power = variableTerm[3] ? Number(variableTerm[3]) : 1;
+      if (variable && variable !== currentVariable) return null;
+      variable = currentVariable;
+      const coefficient = sign * (numeric ? Number(numeric) : 1);
+      if (power === 3) a += coefficient;
+      else if (power === 2) b += coefficient;
+      else c += coefficient;
+      continue;
+    }
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(body)) return null;
+    d += sign * Number(body);
+  }
+  if (![a, b, c, d].every(Number.isFinite)) return null;
+  return { variable, a, b, c, d };
+}
+
+function normalizeCubicPrompt(query: string): string {
+  return cleanMathInput(query)
+    .toLowerCase()
+    .replace(/([xy])\s*³/g, '$1^3')
+    .replace(/([xy])\s*²/g, '$1^2')
+    .replace(/([xy])\s*\^\s*\{([123])\}/g, '$1^$2')
+    .replace(/\*\*/g, '^')
+    .replace(/^(?:please\s+)?(?:solve|find|determine|calculate)\s+/i, '')
+    .replace(/^(?:the\s+)?(?:(?:cubic|third[- ]degree|polynomial)\s+)?equation\s*[:,]?\s*/i, '')
+    .replace(/^for\s+[xy]\s*[:,;-]?\s*/i, '')
+    .replace(/^(?:the\s+)?(?:roots?|solutions?)\s+of\s+/i, '')
+    .replace(/\s+(?:for|in terms of)\s+[xy]\s*$/i, '')
+    .replace(/[?.]+$/, '')
+    .trim();
+}
+
+function accurateNum(n: number): string {
+  if (!Number.isFinite(n)) return String(n);
+  if (Math.abs(n) < 5e-13) return '0';
+  if (Number.isInteger(n) && Math.abs(n) < 1e12) return String(n);
+  return Number(n.toPrecision(9)).toString();
+}
+
+type CubicRoot = { re: number; im: number; multiplicity?: number };
+
+function cubicResidual(a: number, b: number, c: number, d: number, root: CubicRoot): number {
+  const { re: x, im: y } = root;
+  const x2 = x * x - y * y;
+  const y2 = 2 * x * y;
+  const x3 = x2 * x - y2 * y;
+  const y3 = x2 * y + y2 * x;
+  const real = a * x3 + b * x2 + c * x + d;
+  const imag = a * y3 + b * y2 + c * y;
+  return Math.hypot(real, imag);
+}
+
+/** Solve a numeric cubic with Cardano's method and verify every returned root. */
+function solveCubicEquation(query: string): MathSolution | null {
+  const q = normalizeCubicPrompt(query);
+  if ((q.match(/=/g) ?? []).length !== 1) return null;
+  const [leftText, rightText] = q.split('=');
+  if (!leftText?.trim() || !rightText?.trim()) return null;
+  const left = parseCubicPolynomial(leftText);
+  const right = parseCubicPolynomial(rightText);
+  if (!left || !right) return null;
+  if (left.variable && right.variable && left.variable !== right.variable) return null;
+
+  const variable = (left.variable ?? right.variable) as 'x' | 'y' | null;
+  if (!variable) return null;
+  const a = left.a - right.a;
+  const b = left.b - right.b;
+  const c = left.c - right.c;
+  const d = left.d - right.d;
+  if (Math.abs(a) < 1e-14) return null; // let quadratic/linear handlers try it
+
+  const standard = `${formatCubicPolynomial(a, b, c, d, variable)} = 0`;
+  const p = (3 * a * c - b * b) / (3 * a * a);
+  const qDepressed = (2 * b * b * b - 9 * a * b * c + 27 * a * a * d) / (27 * a * a * a);
+  const shift = b / (3 * a);
+  let delta = (qDepressed / 2) ** 2 + (p / 3) ** 3;
+  const deltaTolerance = 1e-12 * Math.max(1, Math.abs((qDepressed / 2) ** 2), Math.abs((p / 3) ** 3));
+  if (Math.abs(delta) <= deltaTolerance) delta = 0;
+
+  const roots: CubicRoot[] = [];
+  const steps: string[] = [
+    `Given: ${leftText.trim()} = ${rightText.trim()}`,
+    '',
+    'Bring all terms to one side and write the cubic in standard form:',
+    `  ${standard}`,
+    `  a = ${accurateNum(a)}, b = ${accurateNum(b)}, c = ${accurateNum(c)}, d = ${accurateNum(d)}`,
+    '',
+    'Divide by a and remove the squared term using the substitution t = x + b/(3a), so the depressed cubic is t^3 + pt + q = 0.',
+    `  p = (3ac - b^2)/(3a^2) = ${accurateNum(p)}`,
+    `  q = (2b^3 - 9abc + 27a^2d)/(27a^3) = ${accurateNum(qDepressed)}`,
+    `  Original variable = t - b/(3a) = t ${shift >= 0 ? '-' : '+'} ${accurateNum(Math.abs(shift))}`,
+    '',
+    `Calculate Cardano's discriminant: Δ = (q/2)^2 + (p/3)^3 = ${accurateNum(delta)}.`,
+  ];
+
+  if (delta > 0) {
+    const sqrtDelta = Math.sqrt(delta);
+    const uArgument = -qDepressed / 2 + sqrtDelta;
+    const vArgument = -qDepressed / 2 - sqrtDelta;
+    // Math.cbrt is essential here: unlike **(1/3), it preserves negative real cube roots.
+    const u = Math.cbrt(uArgument);
+    const v = Math.cbrt(vArgument);
+    const realDepressed = u + v;
+    const realRoot = realDepressed - shift;
+    const pairReal = -realDepressed / 2 - shift;
+    const pairImag = Math.sqrt(3) / 2 * (u - v);
+    roots.push({ re: realRoot, im: 0 }, { re: pairReal, im: pairImag }, { re: pairReal, im: -pairImag });
+    steps.push(
+      '',
+      'Because Δ > 0, there is one real root and one complex-conjugate pair.',
+      `  u^3 = -q/2 + √Δ = ${accurateNum(uArgument)}`,
+      `  u = ∛(${accurateNum(uArgument)}) = ${accurateNum(u)}`,
+      `  v^3 = -q/2 - √Δ = ${accurateNum(vArgument)}`,
+      `  v = ∛(${accurateNum(vArgument)}) = ${accurateNum(v)}`,
+      `  Real root = u + v - b/(3a) = ${accurateNum(u)} + (${accurateNum(v)}) ${shift >= 0 ? '-' : '+'} ${accurateNum(Math.abs(shift))} = ${accurateNum(realRoot)}`,
+      `  Complex roots = ${accurateNum(pairReal)} ± ${accurateNum(Math.abs(pairImag))}i`,
+    );
+  } else if (delta === 0) {
+    const u = Math.cbrt(-qDepressed / 2);
+    if (Math.abs(u) <= 1e-12) {
+      roots.push({ re: -shift, im: 0, multiplicity: 3 });
+    } else {
+      roots.push({ re: 2 * u - shift, im: 0 }, { re: -u - shift, im: 0, multiplicity: 2 });
+    }
+    steps.push('', 'Because Δ = 0, the cubic has repeated real root(s).', `  u = ∛(-q/2) = ${accurateNum(u)}`);
+    for (const root of roots) {
+      steps.push(`  ${variable} = ${accurateNum(root.re)}${root.multiplicity ? ` (multiplicity ${root.multiplicity})` : ''}`);
+    }
+  } else {
+    // Δ < 0 implies p < 0 and yields three distinct real roots via the trigonometric form.
+    if (!(p < 0)) return null;
+    const radius = 2 * Math.sqrt(-p / 3);
+    const acosArg = Math.max(-1, Math.min(1, (3 * qDepressed / (2 * p)) * Math.sqrt(-3 / p)));
+    const theta = Math.acos(acosArg) / 3;
+    const values = [0, 1, 2].map(k => radius * Math.cos(theta - 2 * Math.PI * k / 3) - shift).sort((x, y) => x - y);
+    values.forEach(re => roots.push({ re, im: 0 }));
+    steps.push(
+      '',
+      'Because Δ < 0, the equation has three distinct real roots. Use the trigonometric form of Cardano’s method:',
+      `  r = 2√(-p/3) = ${accurateNum(radius)}`,
+      `  θ = (1/3) arccos(${accurateNum(acosArg)}) = ${accurateNum(theta)} radians`,
+      ...roots.map((root, i) => `  ${variable}${i + 1} = ${accurateNum(root.re)}`),
+    );
+  }
+
+  // Verification boundary: reject this local result unless every root satisfies the original polynomial.
+  const verified = roots.every(root => {
+    const residual = cubicResidual(a, b, c, d, root);
+    const zMagnitude = Math.hypot(root.re, root.im);
+    const bound = Math.max(1, Math.abs(a) * zMagnitude ** 3 + Math.abs(b) * zMagnitude ** 2 + Math.abs(c) * zMagnitude + Math.abs(d));
+    return Number.isFinite(residual) && residual <= 1e-7 * bound;
+  });
+
+  if (!verified) return null;
+
+  steps.push('', 'Verification by substitution into the original standard-form polynomial:');
+  for (const root of roots) {
+    const residual = cubicResidual(a, b, c, d, root);
+    const bound = Math.max(1, Math.abs(a) * Math.hypot(root.re, root.im) ** 3 + Math.abs(b) * Math.hypot(root.re, root.im) ** 2 + Math.abs(c) * Math.hypot(root.re, root.im) + Math.abs(d));
+    steps.push(`  f(${accurateNum(root.re)}${root.im === 0 ? '' : `${root.im < 0 ? ' - ' : ' + '}${accurateNum(Math.abs(root.im))}i`}) residual magnitude = ${residual <= 1e-7 * bound ? 'approximately 0 ✓' : accurateNum(residual)}`);
+  }
+
+  let answer: string;
+  if (delta > 0) {
+    const real = roots[0];
+    const pair = roots[1];
+    answer = `${variable} ≈ ${accurateNum(real.re)}; ${variable} ≈ ${accurateNum(pair.re)} ± ${accurateNum(Math.abs(pair.im))}i`;
+  } else {
+    answer = roots.map(root => `${variable} = ${accurateNum(root.re)}${root.multiplicity ? ` (multiplicity ${root.multiplicity})` : ''}`).join('; ');
+  }
+
+  return mathResult(
+    answer,
+    delta > 0 ? 'Cubic equation — one real root and two complex-conjugate roots' : delta === 0 ? 'Cubic equation — repeated real root(s)' : 'Cubic equation — three distinct real roots',
+    't^3 + pt + q = 0; Δ = (q/2)^2 + (p/3)^3',
+    steps,
+    `All ${roots.length} reported root value(s) passed substitution into the original polynomial within a scaled numerical tolerance.`,
+    'Cubic Equation'
+  );
+}
+
+function formatCubicPolynomial(a: number, b: number, c: number, d: number, variable: string): string {
+  const terms: { coefficient: number; power: number }[] = [
+    { coefficient: a, power: 3 }, { coefficient: b, power: 2 }, { coefficient: c, power: 1 }, { coefficient: d, power: 0 },
+  ];
+  let out = '';
+  for (const term of terms) {
+    if (Math.abs(term.coefficient) < 1e-12) continue;
+    const negative = term.coefficient < 0;
+    const magnitude = Math.abs(term.coefficient);
+    const variablePart = term.power === 0 ? '' : term.power === 1 ? variable : `${variable}^${term.power}`;
+    const coefficient = term.power > 0 && Math.abs(magnitude - 1) < 1e-12 ? '' : accurateNum(magnitude);
+    const body = `${coefficient}${variablePart}`;
+    if (!out) out = `${negative ? '-' : ''}${body}`;
+    else out += ` ${negative ? '-' : '+'} ${body}`;
+  }
+  return out || '0';
+}
+
+function solveMath(query: string): SolveResult {
+  const cleaned = cleanMathInput(query);
+
+  // Higher-order ODE detection must happen before first-order detection.
+  if (/y''|d2y\/d[tx]2|second[- ]order/i.test(cleaned)) {
+    const second = solveSecondOrderODE(cleaned);
+    if (second) return second;
+  }
+
+  if (/differential equation|dy\/dx|dy\/dt|y'|first[- ]order|bernoulli|logistic/i.test(cleaned)) {
+    const first = solveFirstOrderODE(cleaned);
+    if (first) return first;
+  }
+
+  const attempts = [
+    solveCubicEquation,
+    solveQuadraticEquation,
+    solveLinearEquation,
+    solveSimultaneousEquations,
+    solveExactEquation,
+    solveEigen,
+    solveMatrix,
+    solveLaplace,
+    solveFourier,
+    solveDifferentiation,
+    solveIntegration,
+  ];
+
+  for (const attempt of attempts) {
+    const result = attempt(cleaned);
+    if (result) return result;
+  }
+
+  // Not a form the local solver can do exactly: let the AI answer it.
+  return unsolved();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -823,30 +2089,74 @@ function solveMath(query: string): SolveResult {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 export function solveFromModel(model: CircuitModel): SolveResult {
-  // Theory domain - conceptual explanations
+  // Theory is answered by the AI tutor, not by canned templates.
   if (model.circuitType === 'theory') {
-    return solveTheory(model.rawQuery);
+    return unsolved('Theory questions are answered by the AI tutor.');
   }
 
-  // Math domain
   if (model.circuitType === 'engineering_math') {
     return solveMath(model.rawQuery);
+  }
+
+  // Validate explicit circuit connectivity when a graph is available.
+  const graphAnalysis = analyzeCircuitGraph(model);
+
+  if (!graphAnalysis.valid) {
+    return {
+      answer: 'The circuit model needs correction before it can be solved.',
+      interpretation: 'Circuit connectivity validation failed.',
+      formula: '',
+      steps: graphAnalysis.errors.map((error) => `Check the circuit model: ${error}`),
+      insight: 'Correct the reported connectivity errors and try solving again.',
+      circuit_type: 'Circuit Validation',
+    };
   }
 
   const comps = model.components;
   const get = (id: string) => comps.find(c => c.id === id)?.value ?? null;
   const type = model.circuitType;
+  const raw = model.rawQuery || '';
 
-  // ── Parse error handling ───────────────────────────────────────────────────
+  // ── RC time-constant shortcut ──────────────────────────────────────────────
+  // Handles concise queries even when the parser did not classify the model as RC.
+  if (/\btime\s+constant|tau|τ/i.test(raw)) {
+    const rMatch = raw.match(/(\d+(?:\.\d+)?)\s*([kKmM])?\s*(?:Ω|ohms?)/);
+    const cMatch = raw.match(/(\d+(?:\.\d+)?)\s*([mMuUµnNpP])?F\b/);
+    if (rMatch && cMatch) {
+      const rScale = rMatch[2] === 'k' || rMatch[2] === 'K' ? 1e3 : rMatch[2] === 'M' ? 1e6 : rMatch[2] === 'm' ? 1e-3 : 1;
+      const cp = cMatch[2] ?? '';
+      const cScale =
+        cp === 'm' || cp === 'M' ? 1e-3
+        : cp === 'u' || cp === 'U' || cp === 'µ' ? 1e-6
+        : cp === 'n' || cp === 'N' ? 1e-9
+        : cp === 'p' || cp === 'P' ? 1e-12
+        : 1;
+      const R = parseFloat(rMatch[1]) * rScale;
+      const C = parseFloat(cMatch[1]) * cScale;
+      const tau = R * C;
+      return {
+        answer: String.raw`\tau = ${fmtNum(tau)}\,s`,
+        interpretation: 'RC circuit — time constant',
+        formula: String.raw`\tau = RC`,
+        steps: [
+          String.raw`Given: R = ${fmtNum(R)}\,\Omega,\quad C = ${fmtNum(C)}\,F`,
+          '',
+          String.raw`The time constant is: \tau = RC`,
+          '',
+          String.raw`\tau = (${fmtNum(R)})(${fmtNum(C)})`,
+          String.raw`\tau = ${fmtNum(tau)}\,s`,
+          '',
+          String.raw`\boxed{\tau = ${fmtNum(tau)}\,s}`,
+        ],
+        insight: 'The RC time constant determines how quickly the capacitor charges or discharges.',
+        circuit_type: 'RC',
+      };
+    }
+  }
+
+  // ── Parse error ────────────────────────────────────────────────────────────
   if (model.parseError) {
-    return {
-      answer: model.parseError,
-      interpretation: '',
-      formula: '',
-      steps: [],
-      insight: '',
-      circuit_type: 'Unknown',
-    };
+    return unsolved(model.parseError);
   }
 
   // ── RC Charging / Discharging ─────────────────────────────────────────────
@@ -863,20 +2173,48 @@ export function solveFromModel(model: CircuitModel): SolveResult {
       const Cdisplay = C < 1e-3 ? `${fmtNum(C * 1e6)} µF` : `${fmtNum(C)} F`;
       const Rdisplay = R >= 1e3 ? `${fmtNum(R / 1e3)} kΩ` : `${fmtNum(R)} Ω`;
 
+      const asksTimeConstant = /\btime\s+constant\b|\bcalculate\s+tau\b|\bfind\s+tau\b/i.test(model.rawQuery);
+      if (asksTimeConstant) {
+        const steps: string[] = [
+          `Given: R = ${Rdisplay} and C = ${Cdisplay}.`,
+          '',
+          'For a series RC circuit, the time constant is:',
+          '  τ = RC',
+          '',
+          'Convert the values to SI units:',
+          `  R = ${fmtNum(R)} Ω`,
+          `  C = ${fmtNum(C)} F`,
+          '',
+          'Substitute:',
+          `  τ = (${fmtNum(R)})(${fmtNum(C)})`,
+          `  τ = ${fmtNum(tau)} s`,
+          '',
+          `Therefore, τ = ${fmtNum(tau)} s.`,
+        ];
+        return {
+          answer: `τ = ${fmtNum(tau)} s`,
+          interpretation: `RC ${kind} circuit — time constant`,
+          formula: 'τ = RC',
+          steps,
+          insight: 'The time constant is the time required for a charging capacitor to reach about 63.2% of its final voltage, or for a discharging capacitor to fall to about 36.8% of its initial voltage.',
+          circuit_type: 'RC',
+        };
+      }
+
       const steps: string[] = [
         `We are given an RC circuit with R = ${Rdisplay}, C = ${Cdisplay}, and a source voltage V₀ = ${V0} V. The resistor and capacitor are connected in series with the source, so this is a first-order transient circuit. Because the capacitor stores energy in an electric field, its voltage cannot change instantaneously, and so it ${kind === 'charging' ? 'rises' : 'falls'} exponentially toward its final value.`,
         '',
-        `The speed of the transient is governed by the time constant τ, defined as:`,
-        `  τ = R × C`,
+        'The speed of the transient is governed by the time constant τ, defined as:',
+        '  τ = R × C',
         `  τ = ${fmtNum(R)} × ${fmtNum(C)} = ${fmtNum(tau)} s`,
         '',
       ];
 
       if (kind === 'charging') {
-        steps.push(`While the capacitor charges, its voltage follows:`);
-        steps.push(`  V(t) = V₀[1 − e^(−t/τ)]`);
+        steps.push('While the capacitor charges, its voltage follows:');
+        steps.push('  V(t) = V₀[1 − e^(−t/τ)]');
         steps.push('');
-        steps.push(`Key time points:`);
+        steps.push('Key time points:');
         steps.push(`  At t = τ = ${fmtNum(tau)}s: V = V₀ × 0.632 = ${fmtNum(vAtTau)} V (63.2% charged)`);
         steps.push(`  At t = 2τ: V ≈ ${fmtNum(V0 * 0.8647)} V (86.5% charged)`);
         steps.push(`  At t = 3τ: V ≈ ${fmtNum(V0 * 0.9502)} V (95.0% charged)`);
@@ -884,10 +2222,10 @@ export function solveFromModel(model: CircuitModel): SolveResult {
         steps.push('');
         steps.push(`After 5τ = ${fmtNum(5 * tau)}s, the capacitor is considered fully charged. Therefore, the time constant τ = ${fmtNum(tau)}s indicates the capacitor reaches approximately 63% of its final value after ${fmtNum(tau)} seconds, and the circuit settles into steady state after about ${fmtNum(5 * tau)} seconds.`);
       } else {
-        steps.push(`While the capacitor discharges, its voltage follows:`);
-        steps.push(`  V(t) = V₀ × e^(−t/τ)`);
+        steps.push('While the capacitor discharges, its voltage follows:');
+        steps.push('  V(t) = V₀ × e^(−t/τ)');
         steps.push('');
-        steps.push(`Key time points:`);
+        steps.push('Key time points:');
         steps.push(`  At t = τ = ${fmtNum(tau)}s: V = V₀ × 0.368 = ${fmtNum(vAtTau)} V (36.8% remaining)`);
         steps.push(`  At t = 2τ: V ≈ ${fmtNum(V0 * 0.1353)} V (13.5% remaining)`);
         steps.push(`  At t = 5τ: V ≈ ${fmtNum(V0 * 0.0067)} V (0.7% remaining)`);
@@ -925,7 +2263,7 @@ export function solveFromModel(model: CircuitModel): SolveResult {
       const steps: string[] = [
         `We are given a parallel network with ${resistorList}${V !== null ? `, connected across a source of ${V} V` : ''}. Because each resistor shares the same two nodes as the source, every branch sees the full source voltage — this is the defining property of a parallel circuit. Our task is to find the equivalent resistance the source sees, and, when a voltage is given, the current in each branch.`,
         '',
-        `Since the resistors are in parallel, conductances add. The equivalent resistance comes from summing the reciprocals:`,
+        'Since the resistors are in parallel, conductances add. The equivalent resistance comes from summing the reciprocals:',
         '',
       ];
 
@@ -935,9 +2273,9 @@ export function solveFromModel(model: CircuitModel): SolveResult {
         const rProduct = r1 * r2;
         const rSum = r1 + r2;
         steps.push(`  1/R_total = 1/${fmtNum(r1)} + 1/${fmtNum(r2)}`);
-        steps.push(`  1/R_total = ${(1/r1).toFixed(4)} + ${(1/r2).toFixed(4)} = ${fmtNum(inv)}`);
+        steps.push(`  1/R_total = ${(1 / r1).toFixed(4)} + ${(1 / r2).toFixed(4)} = ${fmtNum(inv)}`);
         steps.push('');
-        steps.push(`Alternatively, for two resistors in parallel: R_total = (R₁ × R₂)/(R₁ + R₂)`);
+        steps.push('Alternatively, for two resistors in parallel: R_total = (R₁ × R₂)/(R₁ + R₂)');
         steps.push(`  R_total = (${fmtNum(r1)} × ${fmtNum(r2)})/(${fmtNum(r1)} + ${fmtNum(r2)})`);
         steps.push(`  R_total = ${fmtNum(rProduct)}/${fmtNum(rSum)} = ${fmtNum(Rtotal)} Ω`);
       } else {
@@ -949,13 +2287,13 @@ export function solveFromModel(model: CircuitModel): SolveResult {
       steps.push('');
 
       if (V !== null && Itotal !== null) {
-        steps.push(`With the source voltage known, the total current follows from Ohm's Law applied to the equivalent resistance:`);
-        steps.push(`  I_total = V / R_total`);
+        steps.push("With the source voltage known, the total current follows from Ohm's Law applied to the equivalent resistance:");
+        steps.push('  I_total = V / R_total');
         steps.push(`  I_total = ${V} / ${fmtNum(Rtotal)} = ${fmtNum(Itotal)} A`);
         steps.push('');
-        steps.push(`The total current divides among the branches, and because each branch feels the same voltage, each current is set by that branch's resistance alone:`);
+        steps.push("The total current divides among the branches, and because each branch feels the same voltage, each current is set by that branch's resistance alone:");
         for (const b of branchCurrents) {
-          const r = resistors.find(r => r.id === b.id)!;
+          const r = resistors.find(rr => rr.id === b.id)!;
           steps.push(`  Through ${b.id}: I = V/${r.id} = ${V}/${fmtNum(r.value)} = ${fmtNum(b.I)} A`);
         }
         steps.push('');
@@ -987,17 +2325,17 @@ export function solveFromModel(model: CircuitModel): SolveResult {
       const steps: string[] = [
         `We are given a voltage divider with V_in = ${Vin} V feeding R₁ = ${fmtNum(r1)} Ω and R₂ = ${fmtNum(r2)} Ω. In a divider, the input voltage distributes itself across the series chain in proportion to each resistor's share of the total resistance, and we take the output across R₂. Because the resistors are in series, the same current flows through both, which lets us relate V_in and V_out through their resistance ratio.`,
         '',
-        `First, the total resistance of the series chain is:`,
+        'First, the total resistance of the series chain is:',
         `  R_total = R₁ + R₂ = ${fmtNum(r1)} + ${fmtNum(r2)} = ${fmtNum(Rtotal)} Ω`,
         '',
-        `The current through the divider chain is:`,
+        'The current through the divider chain is:',
         `  I = V_in / R_total = ${Vin} / ${fmtNum(Rtotal)} = ${fmtNum(current)} A`,
         '',
-        `The output voltage across R₂ is then:`,
+        'The output voltage across R₂ is then:',
         `  V_out = I × R₂ = ${fmtNum(current)} × ${fmtNum(r2)} = ${fmtNum(Vout)} V`,
         '',
-        `Alternatively, using the voltage divider formula directly:`,
-        `  V_out = V_in × R₂ / (R₁ + R₂)`,
+        'Alternatively, using the voltage divider formula directly:',
+        '  V_out = V_in × R₂ / (R₁ + R₂)',
         `  V_out = ${Vin} × ${fmtNum(r2)} / ${fmtNum(Rtotal)}`,
         `  V_out = ${fmtNum(Vout)} V`,
         '',
@@ -1006,7 +2344,7 @@ export function solveFromModel(model: CircuitModel): SolveResult {
 
       return {
         answer: `V_out = ${fmtNum(Vout)} V  (${ratio}% of V_in)`,
-        interpretation: `Voltage divider — resistive potential division`,
+        interpretation: 'Voltage divider — resistive potential division',
         formula: 'V_out = V_in × R₂ / (R₁ + R₂)',
         steps,
         insight: `A voltage divider is a passive circuit — it produces ${ratio}% of V_in across R₂ without any active components. Load it, however, and the drawn current changes the ratio, so dividers are best used for reference voltages feeding high-impedance inputs.`,
@@ -1027,34 +2365,61 @@ export function solveFromModel(model: CircuitModel): SolveResult {
     if (V !== null && Rtotal !== null) {
       const current = V / Rtotal;
       const power = V * current;
+      const voltageDrops = res.map(r => ({
+        id: r.id,
+        resistance: r.value,
+        voltage: current * r.value,
+        power: current * current * r.value,
+      }));
+      const voltageDropSum = voltageDrops.reduce((sum, drop) => sum + drop.voltage, 0);
+      const resistorPowerSum = voltageDrops.reduce((sum, drop) => sum + drop.power, 0);
 
       const steps: string[] = [
-        `We are given ${V} V applied across ${res.length > 1 ? `a series combination of ${res.map(r => `${r.id} = ${fmtNum(r.value)} Ω`).join(', ')}` : `a single resistor of ${fmtNum(res[0].value)} Ω`}. The voltage and resistance are known, and we are asked for the current. Ohm's Law relates the three, so the current can be found directly.`,
+        `We are given a ${V} V source and ${res.length > 1 ? `series resistors ${res.map(r => `${r.id} = ${fmtNum(r.value)} Ω`).join(', ')}` : `a resistor of ${fmtNum(res[0].value)} Ω`}. In a series circuit, the same current flows through every resistor. First find the equivalent resistance, then use Ohm's Law to calculate the current and each voltage drop.`,
       ];
 
       if (res.length > 1) {
         steps.push('');
-        steps.push(`Series elements share the same current, so their resistances add together into one equivalent resistance:`);
+        steps.push('For series resistors, the equivalent resistance is the sum of the individual resistances:');
         steps.push(`  R_total = ${res.map(r => fmtNum(r.value)).join(' + ')} = ${fmtNum(Rtotal)} Ω`);
+      } else {
+        steps.push(`  R_total = ${fmtNum(Rtotal)} Ω`);
       }
 
       steps.push('');
-      steps.push(`With V and R_total known, the current is:`);
-      steps.push(`  I = V / R`);
-      steps.push(`  I = ${V} / ${fmtNum(Rtotal)}`);
-      steps.push(`  I = ${fmtNum(current)} A`);
+      steps.push("Using Ohm's Law, the circuit current is:");
+      steps.push('  I = V / R_total');
+      steps.push(`  I = ${V} / ${fmtNum(Rtotal)} = ${fmtNum(current)} A`);
+
+      if (res.length > 0) {
+        steps.push('');
+        steps.push('The same current flows through each series resistor. Calculate each voltage drop using V_R = I × R:');
+        for (const drop of voltageDrops) {
+          steps.push(`  V_${drop.id} = I × ${drop.id} = ${fmtNum(current)} × ${fmtNum(drop.resistance)} = ${fmtNum(drop.voltage)} V`);
+        }
+        if (res.length > 1) {
+          steps.push(`  Check (Kirchhoff's Voltage Law): ${voltageDrops.map(drop => fmtNum(drop.voltage)).join(' + ')} = ${fmtNum(voltageDropSum)} V, matching the ${fmtNum(V)} V source.`);
+        }
+      }
+
       steps.push('');
-      steps.push(`The power the source delivers to the circuit is:`);
-      steps.push(`  P = V × I = ${V} × ${fmtNum(current)} = ${fmtNum(power)} W`);
+      steps.push('The source power is P = V × I. The power dissipated by each resistor is P_R = I² × R:');
+      for (const drop of voltageDrops) {
+        steps.push(`  P_${drop.id} = I² × ${drop.id} = (${fmtNum(current)})² × ${fmtNum(drop.resistance)} = ${fmtNum(drop.power)} W`);
+      }
+      steps.push(`  P_total = V × I = ${V} × ${fmtNum(current)} = ${fmtNum(power)} W`);
+      if (res.length > 1) {
+        steps.push(`  Check: sum of resistor powers = ${fmtNum(resistorPowerSum)} W.`);
+      }
       steps.push('');
-      steps.push(`Therefore, ${fmtNum(current)} A flows through the circuit, meaning the source must supply ${fmtNum(current)} amperes and dissipate ${fmtNum(power)} W as heat in the resistors.`);
+      steps.push(`Therefore, R_total = ${fmtNum(Rtotal)} Ω and I = ${fmtNum(current)} A${voltageDrops.length ? `, with voltage drops of ${voltageDrops.map(drop => `${drop.id}: ${fmtNum(drop.voltage)} V`).join(', ')}` : ''}. The source delivers ${fmtNum(power)} W, which is dissipated by the resistors.`);
 
       return {
-        answer: `I = ${fmtNum(current)} A  |  P = ${fmtNum(power)} W`,
-        interpretation: `DC series circuit — Ohm's Law analysis`,
-        formula: "I = V / R    |    P = V × I",
+        answer: `R_total = ${fmtNum(Rtotal)} Ω  |  I = ${fmtNum(current)} A${voltageDrops.length ? `  |  ${voltageDrops.map(drop => `V_${drop.id} = ${fmtNum(drop.voltage)} V`).join('  |  ')}` : ''}${voltageDrops.length ? `  |  ${voltageDrops.map(drop => `P_${drop.id} = ${fmtNum(drop.power)} W`).join('  |  ')}` : ''}  |  P_total = ${fmtNum(power)} W`,
+        interpretation: "DC series circuit — Ohm's Law analysis",
+        formula: 'R_total = ΣR_i    |    I = V / R_total    |    V_R = I × R    |    P = V × I',
         steps,
-        insight: `A ${V}V source across ${fmtNum(Rtotal)}Ω draws ${fmtNum(current)} A (or ${fmtNum(current * 1000)} mA) and dissipates ${fmtNum(power)} W as heat — a figure that sets the minimum power rating the resistor(s) must meet.`,
+        insight: `In a series circuit, current is the same through every resistor and the voltage drops add to the source voltage. The total resistor dissipation is ${fmtNum(resistorPowerSum)} W, equal to the ${fmtNum(power)} W supplied by the source (up to rounding).`,
         circuit_type: "Ohm's Law",
       };
     }
@@ -1066,12 +2431,12 @@ export function solveFromModel(model: CircuitModel): SolveResult {
       const steps: string[] = [
         `We are given a current of ${I} A flowing through a total resistance of ${fmtNum(Rtotal)} Ω. Current and resistance are known, and we need the voltage. Ohm's Law again provides the link.`,
         '',
-        `The voltage across the resistance is:`,
-        `  V = I × R`,
+        'The voltage across the resistance is:',
+        '  V = I × R',
         `  V = ${I} × ${fmtNum(Rtotal)}`,
         `  V = ${fmtNum(voltage)} V`,
         '',
-        `The power delivered to the resistance is:`,
+        'The power delivered to the resistance is:',
         `  P = V × I = ${fmtNum(voltage)} × ${I} = ${fmtNum(power)} W`,
         '',
         `Therefore, a current of ${I} A through ${fmtNum(Rtotal)} Ω produces a ${fmtNum(voltage)} V drop and dissipates ${fmtNum(power)} W as heat.`,
@@ -1079,7 +2444,7 @@ export function solveFromModel(model: CircuitModel): SolveResult {
 
       return {
         answer: `V = ${fmtNum(voltage)} V  |  P = ${fmtNum(power)} W`,
-        interpretation: `DC circuit — voltage and power from current`,
+        interpretation: 'DC circuit — voltage and power from current',
         formula: 'V = I × R    |    P = I² × R',
         steps,
         insight: `A current of ${I}A through ${fmtNum(Rtotal)}Ω produces a ${fmtNum(voltage)}V drop and dissipates ${fmtNum(power)}W.`,
@@ -1094,12 +2459,12 @@ export function solveFromModel(model: CircuitModel): SolveResult {
       const steps: string[] = [
         `We are given ${V} V and ${I} A and need to find the resistance of the load. Ohm's Law rearranges to give R in terms of V and I.`,
         '',
-        `Rearranging V = I × R for R:`,
-        `  R = V / I`,
+        'Rearranging V = I × R for R:',
+        '  R = V / I',
         `  R = ${V} / ${I}`,
         `  R = ${fmtNum(R2)} Ω`,
         '',
-        `The power the load consumes is:`,
+        'The power the load consumes is:',
         `  P = V × I = ${V} × ${I} = ${fmtNum(power)} W`,
         '',
         `Therefore, the load presents ${fmtNum(R2)} Ω to the ${V} V source and draws ${fmtNum(power)} W.`,
@@ -1107,7 +2472,7 @@ export function solveFromModel(model: CircuitModel): SolveResult {
 
       return {
         answer: `R = ${fmtNum(R2)} Ω  |  P = ${fmtNum(power)} W`,
-        interpretation: `DC circuit — resistance and power`,
+        interpretation: 'DC circuit — resistance and power',
         formula: 'R = V / I    |    P = V × I',
         steps,
         insight: `The load presents ${fmtNum(R2)}Ω to the ${V}V source, consuming ${fmtNum(power)}W.`,
@@ -1118,33 +2483,38 @@ export function solveFromModel(model: CircuitModel): SolveResult {
 
   // ── Power Analysis ─────────────────────────────────────────────────────────
   if (type === 'power_analysis') {
-    const pMatch = model.rawQuery.match(/(?:P|power|watt|W)\s*[=:]?\s*(\d+\.?\d*)\s*(mw|kw|w|m|k)?/i);
-    const P = pMatch ? parseFloat(pMatch[1]) * (pMatch[2]?.toLowerCase() === 'kw' ? 1e3 : pMatch[2]?.toLowerCase() === 'mw' ? 1e-3 : 1) : null;
+    // Word boundaries matter: without them "show 3" would read as "w 3".
+    const pm =
+      raw.match(/(\d+\.?\d*)\s*(mw|kw|w|watts?)\b/i) ||
+      raw.match(/\b(?:power|p)\s*(?:=|:|of)?\s*(\d+\.?\d*)\s*(mw|kw|w|watts?)?\b/i);
+    const unit = (pm?.[2] ?? 'w').toLowerCase();
+    const P = pm ? parseFloat(pm[1]) * (unit === 'kw' ? 1e3 : unit === 'mw' ? 1e-3 : 1) : null;
     const res = comps.find(c => c.type === 'resistor');
-    if (P !== null && res) {
+
+    if (P !== null && res && res.value > 0) {
       const current = Math.sqrt(P / res.value);
       const voltage = current * res.value;
 
       const steps: string[] = [
-        `We are given a resistor of ${fmtNum(res.value)} Ω that must dissipate ${P} W and need to find the current and voltage across it. The power equation links P to I and R, and Ohm's Law then closes the loop for V.`,
+        `We are given a resistor of ${fmtNum(res.value)} Ω that must dissipate ${fmtNum(P)} W and need to find the current and voltage across it. The power equation links P to I and R, and Ohm's Law then closes the loop for V.`,
         '',
-        `The power in a resistor can be written two ways:`,
-        `  P = I²R    or equivalently    P = V²/R`,
+        'The power in a resistor can be written two ways:',
+        '  P = I²R    or equivalently    P = V²/R',
         '',
-        `With P and R known, solve for current from P = I²R:`,
-        `  I² = P/R`,
-        `  I = √(P/R)`,
-        `  I = √(${P}/${fmtNum(res.value)})`,
+        'With P and R known, solve for current from P = I²R:',
+        '  I² = P/R',
+        '  I = √(P/R)',
+        `  I = √(${fmtNum(P)}/${fmtNum(res.value)})`,
         `  I = ${fmtNum(current)} A`,
         '',
-        `Now find the voltage using Ohm's Law:`,
-        `  V = I × R`,
+        "Now find the voltage using Ohm's Law:",
+        '  V = I × R',
         `  V = ${fmtNum(current)} × ${fmtNum(res.value)}`,
         `  V = ${fmtNum(voltage)} V`,
         '',
-        `Verification: P = V²/R = ${fmtNum(voltage)}²/${fmtNum(res.value)} ≈ ${fmtNum(voltage*voltage/res.value)} W ✓`,
+        `Verification: P = V²/R = ${fmtNum(voltage)}²/${fmtNum(res.value)} ≈ ${fmtNum((voltage * voltage) / res.value)} W ✓`,
         '',
-        `Therefore, dissipating ${P} W in ${fmtNum(res.value)} Ω requires ${fmtNum(current)} A to flow, producing a ${fmtNum(voltage)} V drop — the resistor's rating must safely exceed both.`,
+        `Therefore, dissipating ${fmtNum(P)} W in ${fmtNum(res.value)} Ω requires ${fmtNum(current)} A to flow, producing a ${fmtNum(voltage)} V drop — the resistor's rating must safely exceed both.`,
       ];
 
       return {
@@ -1152,26 +2522,17 @@ export function solveFromModel(model: CircuitModel): SolveResult {
         interpretation: 'Power analysis — solving for current and voltage',
         formula: 'I = √(P/R)    |    V = I × R',
         steps,
-        insight: `To dissipate ${P}W in ${fmtNum(res.value)}Ω requires ${fmtNum(current)}A flowing through, producing a ${fmtNum(voltage)}V drop across the resistor.`,
+        insight: `To dissipate ${fmtNum(P)}W in ${fmtNum(res.value)}Ω requires ${fmtNum(current)}A flowing through, producing a ${fmtNum(voltage)}V drop across the resistor.`,
         circuit_type: 'Power Analysis',
       };
     }
   }
 
   // ── Fallback ───────────────────────────────────────────────────────────────
-  return {
-    answer: 'Unable to determine circuit configuration.',
-    interpretation: '',
-    formula: '',
-    steps: [],
-    insight: '',
-    circuit_type: 'Unknown',
-  };
+  return unsolved('Unable to determine circuit configuration.');
 }
 
 // ── Legacy shim ──────────────────────────────────────────────────────────────
-import { buildCircuitModel } from './circuitModel';
-
 export function solve(query: string): ReturnType<typeof solveFromModel> {
   return solveFromModel(buildCircuitModel(query, 'text'));
 }
