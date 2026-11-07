@@ -378,7 +378,7 @@ function escapeCSVValue(value: unknown): string {
   let text = String(value ?? '');
 
   // Prevent spreadsheet formula execution for text fields.
-  if (/^[\s]*[=+@]/.test(text)) {
+  if (!Number.isFinite(Number(text)) && /^[\s]*[=+@-]/.test(text)) {
     text = `'${text}`;
   }
 
