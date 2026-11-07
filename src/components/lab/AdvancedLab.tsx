@@ -10,7 +10,7 @@ type Row = { id: string; x: number; [key: string]: string | number };
 
 const makeConfig = (title: string, xLabel: string, xUnit: string, yLabel: string, yUnit: string, rows: Row[], label: string): TableGraphConfig => ({
   title, xLabel, xUnit, xScale: 'linear', yLeftLabel: yLabel, yLeftUnit: yUnit,
-  series: [{ id: 'value', label, unit: yUnit, color: '#55C7D8', yAxis: 'left', style: 'solid' }],
+  series: [{ id: 'value', label, unit: yUnit, color: '#D8AD58', yAxis: 'left', style: 'solid' }],
   rows,
 });
 
@@ -70,8 +70,8 @@ export const AdvancedLab: React.FC = () => {
           title: 'Series RLC · step response', xLabel: 'Time', xUnit: 'ms', xScale: 'linear' as const,
           yLeftLabel: 'Response', yLeftUnit: 'V / mA',
           series: [
-            { id: 'capacitor', label: 'Capacitor voltage', unit: 'V', color: '#55C7D8', yAxis: 'left' as const, style: 'solid' as const },
-            { id: 'current', label: 'Circuit current', unit: 'mA', color: '#E7B85C', yAxis: 'right' as const, style: 'solid' as const },
+            { id: 'capacitor', label: 'Capacitor voltage', unit: 'V', color: '#D8AD58', yAxis: 'left' as const, style: 'solid' as const },
+            { id: 'current', label: 'Circuit current', unit: 'mA', color: '#8FA6C4', yAxis: 'right' as const, style: 'solid' as const },
           ], rows,
         },
         metrics: [
