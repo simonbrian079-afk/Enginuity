@@ -389,22 +389,22 @@
   flex-direction: column;
   gap: 1.15rem;
 }
-.eng-lab-shell .eng-lab-studio .eng-lab-inspector {
-  order: 0;
-}
-.eng-lab-shell .eng-lab-studio .eng-lab-view-switch {
-  order: 1;
-  margin-top: .15rem;
-}
 .eng-lab-shell .eng-lab-studio .eng-lab-data-layout {
-  order: 2;
+  order: 1;
 }
 .eng-lab-shell .eng-lab-studio .eng-lab-primary-graph {
+  order: 2;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-view-switch {
   order: 3;
+  margin-top: .15rem;
 }
 .eng-lab-shell .eng-lab-studio > .hidden,
 .eng-lab-shell .eng-lab-studio > div:not(.eng-lab-inspector):not(.eng-lab-primary-graph):not(.eng-lab-view-switch):not(.eng-lab-data-layout) {
   order: 4;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector {
+  order: 5;
 }
 .eng-lab-chart-type-control {
   display: inline-flex;
