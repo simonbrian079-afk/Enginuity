@@ -9,7 +9,7 @@ import type { TableGraphConfig } from '../../types/lab';
 import { evaluateMathExpression, exportSVGToPNG } from '../../lib/graphUtils';
 import { useTheme } from '../../lib/theme';
 
-type GraphKind = 'line' | 'curve' | 'step' | 'area' | 'bar' | 'stacked-bar' | 'scatter' | 'histogram' | 'pie' | 'radar';
+type GraphKind = 'line' | 'curve' | 'step' | 'area' | 'bar' | 'stacked-bar' | 'scatter' | 'histogram' | 'pie' | 'radar' | 'spectrum';
 
 interface Props { config: TableGraphConfig; }
 
@@ -93,8 +93,50 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     }
   };
 
+  const spectrumRows = useMemo<Record<string, string | number | null>[]>(() => {
+    const source = cleanRows.map(row => ({ x: Number(row.x), y: numberOrNull(row[histogramSeries]) }))
+      .filter((point): point is { x: number; y: number } => point.y !== null)
+      .sort((a, b) => a.x - b.x);
+    if (source.length < 8) return [];
+    const count = Math.min(512, source.length);
+    const start = source[0].x;
+    const end = source[source.length - 1].x;
+    if (end <= start) return [];
+    const step = (end - start) / (count - 1);
+    const timeUnit = config.xUnit.toLowerCase();
+    const secondsPerUnit = timeUnit === 'ms' ? 1e-3 : timeUnit === 'us' || timeUnit === 'µs' ? 1e-6 : timeUnit === 'ns' ? 1e-9 : 1;
+    let cursor = 0;
+    const values = Array.from({ length: count }, (_, index) => {
+      const x = start + index * step;
+      while (cursor < source.length - 2 && source[cursor + 1].x < x) cursor += 1;
+      const left = source[cursor];
+      const right = source[Math.min(cursor + 1, source.length - 1)];
+      const ratio = right.x === left.x ? 0 : (x - left.x) / (right.x - left.x);
+      return left.y + (right.y - left.y) * ratio;
+    });
+    const mean = values.reduce((sum, value) => sum + value, 0) / count;
+    const windowed = values.map((value, index) => (value - mean) * (0.5 - 0.5 * Math.cos(2 * Math.PI * index / (count - 1))));
+    const windowSum = windowed.reduce((sum, value) => sum + (0.5 - 0.5 * Math.cos(2 * Math.PI * windowed.indexOf(value) / (count - 1))), 0);
+    const sampleRate = 1 / (step * secondsPerUnit);
+    return Array.from({ length: Math.floor(count / 2) + 1 }, (_, bin) => {
+      let real = 0;
+      let imaginary = 0;
+      for (let index = 0; index < count; index += 1) {
+        const angle = 2 * Math.PI * bin * index / count;
+        real += windowed[index] * Math.cos(angle);
+        imaginary -= windowed[index] * Math.sin(angle);
+      }
+      const scale = bin === 0 || bin === Math.floor(count / 2) ? 1 : 2;
+      const magnitude = windowSum > 0 ? scale * Math.hypot(real, imaginary) / windowSum : 0;
+      return { id: `spectrum-${bin}`, x: bin * sampleRate / count, __spectrum: magnitude };
+    }).filter(row => Number(row.x) > 0);
+  }, [cleanRows, histogramSeries, config.xUnit]);
+  const spectrumSource = config.series.find(series => series.id === histogramSeries);
+  const activeSeries = kind === 'spectrum'
+    ? (spectrumSource ? [{ id: '__spectrum', label: `${spectrumSource.label} spectrum`, unit: spectrumSource.unit, color: spectrumSource.color, yAxis: 'left' as const, style: 'solid' as const }] : [])
+    : plottedSeries;
   const pieData = cleanRows.map(row => ({ name: String(row.x), value: numberOrNull(row[histogramSeries]) ?? 0 })).filter(item => item.value > 0);
-  const chartData = kind === 'histogram' ? histogram : plottedRows;
+  const chartData = kind === 'histogram' ? histogram : kind === 'spectrum' ? spectrumRows : plottedRows;
   const chartMargin = { top: 12, right: 24, bottom: 12, left: 8 };
   const shared = {
     data: chartData,
@@ -102,10 +144,10 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   };
   const xAxis = kind === 'histogram'
     ? <XAxis dataKey="bin" tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} />
-    : <XAxis dataKey="x" type={kind === 'bar' || kind === 'stacked-bar' ? 'category' : 'number'} scale={config.xScale === 'logarithmic' && !['bar', 'stacked-bar', 'histogram'].includes(kind) ? 'log' : 'auto'} domain={config.xScale === 'logarithmic' && !['bar', 'stacked-bar', 'histogram'].includes(kind) ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
-  const hasRightAxis = kind !== 'histogram' && plottedSeries.some(series => series.yAxis === 'right');
+    : <XAxis dataKey="x" type={kind === 'bar' || kind === 'stacked-bar' ? 'category' : 'number'} scale={config.xScale === 'logarithmic' && !['bar', 'stacked-bar', 'histogram'].includes(kind) ? 'log' : 'auto'} domain={config.xScale === 'logarithmic' && !['bar', 'stacked-bar', 'histogram'].includes(kind) ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: kind === 'spectrum' ? 'Frequency (Hz)' : `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
+  const hasRightAxis = kind !== 'histogram' && activeSeries.some(series => series.yAxis === 'right');
   const yAxis = <>
-    <YAxis yAxisId="left" orientation="left" tick={{ fill: axis, fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: kind === 'histogram' ? 'Frequency' : `${config.yLeftLabel} ${config.yLeftUnit ? `(${config.yLeftUnit})` : ''}`, angle: -90, position: 'insideLeft', fill: axis, fontSize: 11 }} />
+    <YAxis yAxisId="left" orientation="left" tick={{ fill: axis, fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: kind === 'histogram' ? 'Frequency' : kind === 'spectrum' ? `Amplitude ${spectrumSource?.unit ? `(${spectrumSource.unit})` : ''}` : `${config.yLeftLabel} ${config.yLeftUnit ? `(${config.yLeftUnit})` : ''}`, angle: -90, position: 'insideLeft', fill: axis, fontSize: 11 }} />
     {hasRightAxis && <YAxis yAxisId="right" orientation="right" tick={{ fill: '#55C7D8', fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: `${config.yRightLabel || 'Secondary axis'} ${config.yRightUnit ? `(${config.yRightUnit})` : ''}`, angle: 90, position: 'insideRight', fill: '#55C7D8', fontSize: 11 }} />}
   </>;
   const commonChildren = <>
@@ -120,15 +162,15 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
       return <Bar yAxisId="left" dataKey="frequency" name="Frequency" fill="#55C7D8" radius={[5, 5, 0, 0]} />;
     }
     if (kind === 'bar' || kind === 'stacked-bar') {
-      return plottedSeries.map((series, index) => <Bar key={series.id} dataKey={series.id} yAxisId={series.yAxis} stackId={kind === 'stacked-bar' ? 'stack' : undefined} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} radius={[4, 4, 0, 0]} />);
+      return activeSeries.map((series, index) => <Bar key={series.id} dataKey={series.id} yAxisId={series.yAxis} stackId={kind === 'stacked-bar' ? 'stack' : undefined} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} radius={[4, 4, 0, 0]} />);
     }
     if (kind === 'area') {
-      return plottedSeries.map((series, index) => <Area key={series.id} type="monotone" dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} fill={series.color || PALETTE[index % PALETTE.length]} fillOpacity={0.16} connectNulls={false} />);
+      return activeSeries.map((series, index) => <Area key={series.id} type="monotone" dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} fill={series.color || PALETTE[index % PALETTE.length]} fillOpacity={0.16} connectNulls={false} />);
     }
     if (kind === 'scatter') {
-      return plottedSeries.map((series, index) => <Scatter key={series.id} data={plottedRows.filter(row => numberOrNull(row[series.id]) !== null)} dataKey={series.id} yAxisId={series.yAxis} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} />);
+      return activeSeries.map((series, index) => <Scatter key={series.id} data={plottedRows.filter(row => numberOrNull(row[series.id]) !== null)} dataKey={series.id} yAxisId={series.yAxis} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} />);
     }
-    return plottedSeries.map((series, index) => <Line key={series.id} type={kind === 'step' ? 'stepAfter' : kind === 'curve' ? 'monotone' : 'linear'} dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} strokeWidth={2.4} dot={kind === 'line'} activeDot={{ r: 5 }} connectNulls={false} isAnimationActive={false} />);
+    return activeSeries.map((series, index) => <Line key={series.id} type={kind === 'step' ? 'stepAfter' : kind === 'curve' ? 'monotone' : 'linear'} dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} strokeWidth={2.4} dot={kind === 'line'} activeDot={{ r: 5 }} connectNulls={false} isAnimationActive={false} />);
   };
 
   return (
@@ -140,9 +182,9 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Graph type" value={kind} onChange={event => setKind(event.target.value as GraphKind)} className={selectClass}>
-            <option value="line">Line</option><option value="curve">Smooth curve</option><option value="step">Step</option><option value="area">Area</option><option value="bar">Grouped bar</option><option value="scatter">Scatter</option><option value="stacked-bar">Stacked bar</option><option value="histogram">Histogram</option><option value="pie">Pie / proportion</option><option value="radar">Radar</option>
+            <option value="line">Line</option><option value="curve">Smooth curve</option><option value="step">Step</option><option value="area">Area</option><option value="bar">Grouped bar</option><option value="scatter">Scatter</option><option value="stacked-bar">Stacked bar</option><option value="histogram">Histogram</option><option value="pie">Pie / proportion</option><option value="radar">Radar</option><option value="spectrum">FFT spectrum</option>
           </select>
-          {(kind === 'histogram' || kind === 'pie') && <select aria-label="Value series" value={histogramSeries} onChange={event => setHistogramSeries(event.target.value)} className={selectClass}>
+          {(kind === 'histogram' || kind === 'pie' || kind === 'spectrum') && <select aria-label="Value series" value={histogramSeries} onChange={event => setHistogramSeries(event.target.value)} className={selectClass}>
             {config.series.map(series => <option key={series.id} value={series.id}>{series.label}</option>)}
           </select>}
           {kind === 'histogram' && <label className={`flex items-center gap-2 text-xs ${dark ? 'text-slate-400' : 'text-slate-600'}`}>Bins <input aria-label="Histogram bins" type="number" min={2} max={40} value={bins} onChange={event => setBins(Math.max(2, Math.min(40, Number(event.target.value) || 2)))} className={`w-14 rounded-md px-2 py-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-100 text-slate-900'}`} /></label>}
@@ -178,7 +220,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         )}
       </div>
       <div className={`px-5 py-3 border-t text-[11px] ${dark ? 'border-white/[0.06] text-slate-500' : 'border-slate-100 text-slate-500'}`}>
-        {kind === 'histogram' ? 'Distribution of the selected Y-series values.' : kind === 'pie' ? 'Proportions of positive values in the selected series.' : 'Select another plot type at any time; the source dataset remains unchanged.'}
+        {kind === 'histogram' ? 'Distribution of the selected Y-series values.' : kind === 'pie' ? 'Proportions of positive values in the selected series.' : kind === 'spectrum' ? 'One-sided discrete Fourier transform of the selected, uniformly resampled signal.' : 'Select another plot type at any time; the source dataset remains unchanged.'}
       </div>
     </section>
   );
