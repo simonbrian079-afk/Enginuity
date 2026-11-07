@@ -9,6 +9,8 @@ import {
   BookOpen,
   Sliders,
   Table,
+  RotateCcw,
+  Database,
 } from 'lucide-react';
 
 import { useTheme } from '../lib/theme';
@@ -44,8 +46,8 @@ interface CustomSeriesConfig {
 
 interface CustomTableRow {
   id: string;
-  x: number;
-  [seriesId: string]: any;
+  x: number | string;
+  [seriesId: string]: string | number;
 }
 
 // ── Helper Functions ──────────────────────────────────────────────────────
@@ -219,8 +221,8 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
         : 0;
 
     const newRow: CustomTableRow = {
-      id: `row-${Date.now()}`,
-      x: lastX + 1,
+      id: `row-${Date.now()}-${rows.length}`,
+      x: rows.length ? lastX + 1 : 0,
     };
 
     seriesList.forEach((series) => {
@@ -231,15 +233,15 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
   };
 
   const removeRow = (index: number) => {
-    if (rows.length <= 1) return;
-
     setRows(rows.filter((_, i) => i !== index));
   };
 
   // ── Series Operations ───────────────────────────────────────────────────
 
   const addSeries = () => {
-    const newId = `y${seriesList.length + 1}`;
+    let suffix = seriesList.length + 1;
+    while (seriesList.some((series) => series.id === `y${suffix}`)) suffix += 1;
+    const newId = `y${suffix}`;
 
     const colors = [
       '#f43f5e',
@@ -330,16 +332,10 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
       })),
 
       rows: rows.map((row) => {
-        const parsedRow: DataRow = {
-          id: row.id,
-          x: Number(row.x) || 0,
-        };
-
+        const parsedRow: DataRow = { id: row.id, x: row.x };
         seriesList.forEach((series) => {
-          parsedRow[series.id] =
-            Number(row[series.id]) || 0;
+          parsedRow[series.id] = row[series.id] ?? '';
         });
-
         return parsedRow;
       }),
     }),
@@ -729,7 +725,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-        {/* Interactive Data Table */}
+        {/* Editable measurement table */}
 
         <div className="lg:col-span-5 space-y-4">
           <div
@@ -753,6 +749,23 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 </h4>
               </div>
 
+              <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setRows(INITIAL_ROWS.map((row) => ({ ...row })))}
+                className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-500/20 text-slate-400 hover:text-primary-400 transition-all"
+                title="Restore the illustrative sample dataset"
+              >
+                <RotateCcw size={12} /> Reset sample
+              </button>
+              <button
+                type="button"
+                onClick={() => setRows([])}
+                className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-500/20 text-slate-400 hover:text-rose-400 transition-all"
+                title="Clear all measurement rows"
+              >
+                <Trash2 size={12} /> Clear
+              </button>
               <button
                 type="button"
                 onClick={addRow}
@@ -761,8 +774,12 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 <Plus size={13} />
                 Add Row
               </button>
+              </div>
             </div>
 
+            <div className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+              <Database size={12} /> Illustrative sample values — replace them with measured data or import a CSV.
+            </div>
             <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-white/5">
               <table className="w-full text-left text-xs font-mono">
 
@@ -836,7 +853,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                           <input
                             type="number"
                             step="any"
-                            value={row[series.id] ?? 0}
+                            value={row[series.id] ?? ''}
                             onChange={(e) =>
                               handleCellChange(
                                 rowIndex,
@@ -878,7 +895,14 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
         </div>
       </div>
 
-      <DataAnalysisPanel config={graphConfig} onImport={(importedRows) => setRows(importedRows.map((row) => ({ id: row.id, x: row.x, ...Object.fromEntries(seriesList.map((series) => [series.id, Number(row[series.id])])) })))} />
+      <DataAnalysisPanel
+        config={graphConfig}
+        onImport={(importedRows) => setRows(importedRows.map((row) => ({
+          id: row.id,
+          x: row.x,
+          ...Object.fromEntries(seriesList.map((series) => [series.id, row[series.id] ?? ''])),
+        })))}
+      />
     </div>
   );
 }
