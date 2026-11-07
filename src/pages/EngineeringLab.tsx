@@ -217,7 +217,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
     const newRow: CustomTableRow = {
       id: `row-${Date.now()}-${rows.length}`,
-      x: rows.length ? lastX + 1 : 0,
+      x: rows.length ? lastX + 1 : xScale === 'log' ? 1 : 0,
     };
 
     seriesList.forEach((series) => {
