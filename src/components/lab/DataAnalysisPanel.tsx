@@ -19,12 +19,13 @@ interface Stats {
   r2: number;
 }
 
-function calculate(rows: DataRow[], key: string): Stats | null {
+function calculate(rows: DataRow[], key: string, xScale: TableGraphConfig['xScale']): Stats | null {
   const points = rows
     .map((row) => {
       const rawY = row[key];
       const y = typeof rawY === 'string' && rawY.trim() === '' ? NaN : Number(rawY);
-      const x = typeof row.x === 'string' && row.x.trim() === '' ? NaN : Number(row.x);
+      const rawX = typeof row.x === 'string' && row.x.trim() === '' ? NaN : Number(row.x);
+      const x = xScale === 'logarithmic' ? (rawX > 0 ? Math.log10(rawX) : NaN) : rawX;
       return { x, y };
     })
     .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y));
@@ -171,8 +172,8 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
   const [selected, setSelected] = useState(config.series[0]?.id ?? '');
   const active = config.series.find((series) => series.id === selected) ?? config.series[0];
   const stats = useMemo(
-    () => (active ? calculate(config.rows, active.id) : null),
-    [config.rows, active]
+    () => (active ? calculate(config.rows, active.id, config.xScale) : null),
+    [config.rows, active, config.xScale]
   );
   const surface = dark ? 'bg-dark-800/60 border-white/10 text-slate-200' : 'bg-white border-slate-200 text-slate-800';
 
@@ -247,10 +248,10 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
             ))}
           </div>
           <p className="text-[11px] text-slate-500">
-            Population standard deviation. Linear regression uses X as the independent variable and the selected series as Y. Results use {stats.count} valid paired samples.
+            Population standard deviation. Linear regression uses X as the independent variable and the selected series as Y{config.xScale === 'logarithmic' ? ', with log₁₀(X) for the logarithmic axis' : ''}. Results use {stats.count} valid paired samples.
           </p>
           <p className="text-xs font-mono text-slate-400">
-            Best-fit model: y = {format(stats.slope)}x {stats.intercept < 0 ? '−' : '+'} {format(Math.abs(stats.intercept))}
+            Best-fit model: y = {format(stats.slope)}{config.xScale === 'logarithmic' ? 'log₁₀(x)' : 'x'} {stats.intercept < 0 ? '−' : '+'} {format(Math.abs(stats.intercept))}
           </p>
           <div className={`overflow-x-auto rounded-xl border ${dark ? 'border-white/10' : 'border-slate-200'}`}>
             <table className="w-full text-xs">
@@ -264,7 +265,7 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
               </thead>
               <tbody>
                 {config.series.map((series) => {
-                  const comparison = calculate(config.rows, series.id);
+                  const comparison = calculate(config.rows, series.id, config.xScale);
                   return (
                     <tr key={series.id} className={dark ? 'border-t border-white/5' : 'border-t border-slate-100'}>
                       <td className="px-3 py-2 font-medium" style={{ color: series.color }}>{series.label}{series.unit ? ` (${series.unit})` : ''}</td>
