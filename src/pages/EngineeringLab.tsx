@@ -197,6 +197,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
   const [rows, setRows] =
     useState<CustomTableRow[]>(INITIAL_ROWS);
+  const [dataSource, setDataSource] = useState<'sample' | 'user'>('sample');
 
   // ── Table Row Operations ────────────────────────────────────────────────
 
@@ -205,6 +206,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
     key: string,
     value: string
   ) => {
+    setDataSource('user');
     const updated = [...rows];
 
     const numVal = value === '' ? '' : Number(value);
@@ -218,6 +220,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
   };
 
   const addRow = () => {
+    setDataSource('user');
     const lastX =
       rows.length > 0
         ? Number(rows[rows.length - 1].x) || 0
@@ -236,12 +239,14 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
   };
 
   const removeRow = (index: number) => {
+    setDataSource('user');
     setRows(rows.filter((_, i) => i !== index));
   };
 
   // ── Series Operations ───────────────────────────────────────────────────
 
   const addSeries = () => {
+    setDataSource('user');
     let suffix = seriesList.length + 1;
     while (seriesList.some((series) => series.id === `y${suffix}`)) suffix += 1;
     const newId = `y${suffix}`;
@@ -278,6 +283,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
   const removeSeries = (id: string) => {
     if (seriesList.length <= 1) return;
+    setDataSource('user');
 
     setSeriesList(
       seriesList.filter((series) => series.id !== id)
@@ -295,7 +301,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
   const updateSeries = (
     id: string,
     key: keyof CustomSeriesConfig,
-    value: string | GraphStyle | 'left' | 'right'
+    value: string | GraphStyle | 'left' | 'right' | boolean
   ) => {
     setSeriesList(
       seriesList.map((series) =>
@@ -728,7 +734,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                   <input
                     type="checkbox"
                     checked={series.showTrendline}
-                    onChange={(event) => updateSeries(series.id, 'showTrendline', event.target.checked as unknown as string)}
+                    onChange={(event) => updateSeries(series.id, 'showTrendline', event.target.checked)}
                     className="accent-primary-500"
                   />
                   Show linear trendline
@@ -770,7 +776,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
               <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setRows(INITIAL_ROWS.map((row) => ({ ...row })))}
+                onClick={() => { setRows(INITIAL_ROWS.map((row) => ({ ...row }))); setDataSource('sample'); }}
                 className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-500/20 text-slate-400 hover:text-primary-400 transition-all"
                 title="Restore the illustrative sample dataset"
               >
@@ -778,7 +784,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
               </button>
               <button
                 type="button"
-                onClick={() => setRows([])}
+                onClick={() => { setRows([]); setDataSource('user'); }}
                 className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-500/20 text-slate-400 hover:text-rose-400 transition-all"
                 title="Clear all measurement rows"
               >
@@ -796,7 +802,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             </div>
 
             <div className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-              <Database size={12} /> Illustrative sample values — replace them with measured data or import a CSV.
+              <Database size={12} /> {dataSource === 'sample' ? 'Illustrative sample dataset — replace it with measured data or import a CSV.' : 'User-entered or imported dataset.'}
             </div>
             <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-white/5">
               <table className="w-full text-left text-xs font-mono">
@@ -915,11 +921,11 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
       <DataAnalysisPanel
         config={graphConfig}
-        onImport={(importedRows) => setRows(importedRows.map((row) => ({
+        onImport={(importedRows) => { setRows(importedRows.map((row) => ({
           id: row.id,
           x: row.x,
           ...Object.fromEntries(seriesList.map((series) => [series.id, row[series.id] ?? ''])),
-        })))}
+        }))); setDataSource('user'); }}
       />
     </div>
   );
