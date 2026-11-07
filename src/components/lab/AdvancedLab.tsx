@@ -21,15 +21,16 @@ export const AdvancedLab: React.FC = () => {
   const [resistance, setResistance] = useState(100);
   const [inductance, setInductance] = useState(0.01);
   const [capacitance, setCapacitance] = useState(100e-6);
-  const [frequency, setFrequency] = useState(1000);
+  const [frequency, setFrequency] = useState(50);
+  const [smoothing, setSmoothing] = useState(true);
   const [rectifier, setRectifier] = useState<'half' | 'full'>('full');
   const [filter, setFilter] = useState<'low' | 'high'>('low');
-  const [measured, setMeasured] = useState('11.4');
-  const [theoretical, setTheoretical] = useState(12);
+  const [measured, setMeasured] = useState('');
+  const [theoretical, setTheoretical] = useState(0);
 
   const result = useMemo(() => {
     if (module === 'rlc') {
-      const duration = Math.max(0.02, Math.min(0.2, 12 * resistance * capacitance));
+      const duration = Math.max(0.01, Math.min(0.2, 10 * Math.sqrt(inductance * capacitance), 12 * inductance / resistance));
       const count = 500;
       const dt = duration / count;
       let current = 0;
@@ -80,17 +81,22 @@ export const AdvancedLab: React.FC = () => {
     }
     if (module === 'rectifier') {
       const peak = vs * Math.SQRT2;
+      let capacitorVoltage = 0;
       const rows = Array.from({ length: 501 }, (_, index) => {
         const time = index / 500 / frequency * (rectifier === 'full' ? 2 : 1);
         const raw = peak * Math.sin(2 * Math.PI * frequency * time);
-        const output = Math.max(0, (rectifier === 'full' ? Math.abs(raw) : raw) - 1.4);
+        const rectified = Math.max(0, (rectifier === 'full' ? Math.abs(raw) : raw) - (rectifier === 'full' ? 1.4 : 0.7));
+        const dt = index === 0 ? 0 : 1 / (500 * frequency);
+        const discharged = capacitorVoltage * Math.exp(-dt / (resistance * capacitance));
+        const output = smoothing ? Math.max(rectified, discharged) : rectified;
+        capacitorVoltage = output;
         return { id: `rect-${index}`, x: time * 1000, value: output };
       });
       const average = rows.reduce((sum, row) => sum + Number(row.value), 0) / rows.length;
       return {
         config: makeConfig(`${rectifier === 'full' ? 'Full-wave' : 'Half-wave'} rectifier · output waveform`, 'Time', 'ms', 'Output voltage', 'V', rows, 'Rectified output'),
-        metrics: [['Input RMS', `${vs.toFixed(2)} V`], ['Input peak', `${peak.toFixed(2)} V`], ['Diode drop model', '1.4 V path'], ['Window mean', `${average.toFixed(2)} V`]],
-        theory: 'The waveform models a bridge or single-diode rectifier with a constant forward-drop approximation. A reservoir capacitor and load can be added for ripple analysis.',
+        metrics: [['Input RMS', `${vs.toFixed(2)} V`], ['Input peak', `${peak.toFixed(2)} V`], ['Diode drop model', rectifier === 'full' ? '1.4 V path' : '0.7 V path'], ['Smoothing', smoothing ? 'Capacitor enabled' : 'Disabled'], ['Window mean', `${average.toFixed(2)} V`]],
+        theory: smoothing ? 'The rectifier uses a constant diode-drop model. The reservoir capacitor charges near waveform peaks and discharges through the load between peaks, producing an approximate ripple response.' : 'The waveform models a bridge or single-diode rectifier with a constant forward-drop approximation and no smoothing capacitor.',
       };
     }
     if (module === 'filters') {
@@ -115,7 +121,7 @@ export const AdvancedLab: React.FC = () => {
     const rms = vs / Math.sqrt(2);
     return {
       config: makeConfig('Oscilloscope · live reference signal', 'Time', 'ms', 'Voltage', 'V', rows, 'Channel A'),
-      metrics: [['Waveform', 'Sine'], ['Frequency', `${frequency} Hz`], ['Peak', `${vs.toFixed(2)} V`], ['RMS', `${rms.toFixed(2)} V`], ['Peak-to-peak', `${(2 * vs).toFixed(2)} V`]],
+      metrics: [['Waveform', 'Sine'], ['Frequency', `${frequency} Hz`], ['AC voltage RMS', `${rms.toFixed(2)} V`], ['Peak-to-peak', `${(2 * vs).toFixed(2)} V`], ['Load current RMS', `${(rms / resistance * 1000).toFixed(3)} mA`], ['Load resistance', `${resistance} Ω`]],
       theory: 'The scope displays a generated reference signal. RMS, peak and peak-to-peak readings are calculated from the configured sine wave; this is a software instrument model, not a physical hardware connection.',
     };
   }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter]);
@@ -153,7 +159,12 @@ export const AdvancedLab: React.FC = () => {
             {(module === 'rlc' || module === 'filters') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
             {(module === 'rlc' || module === 'filters') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
             {module === 'rlc' && control('Inductance', inductance * 1000, value => setInductance(value / 1000), 1, 500, 1, 'mH')}
-            {(module === 'filters' || module === 'instruments') && control('Frequency', frequency, setFrequency, 10, 20000, 10, 'Hz')}
+            {(module === 'rectifier' || module === 'instruments') && control('Frequency', frequency, setFrequency, module === 'rectifier' ? 20 : 10, module === 'rectifier' ? 100 : 20000, module === 'rectifier' ? 1 : 10, 'Hz')}
+            {(module === 'rectifier' || module === 'instruments') && control('Load resistance', resistance, setResistance, 100, 10000, 100, 'Ω')}
+            {module === 'rectifier' && <>
+              {control('Smoothing capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 10, 2200, 10, 'µF')}
+              <label className={`flex items-center justify-between text-xs ${label}`}><span>Reservoir capacitor</span><input type="checkbox" checked={smoothing} onChange={event => setSmoothing(event.target.checked)} className="accent-cyan-400" /></label>
+            </>}
             {module === 'rectifier' && <div className="space-y-2"><span className={`text-xs ${label}`}>Rectifier topology</span><div className="flex gap-2">{(['half', 'full'] as const).map(value => <button key={value} onClick={() => setRectifier(value)} className={`flex-1 rounded-lg py-2 text-xs ${rectifier === value ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'half' ? 'Half-wave' : 'Full-wave'}</button>)}</div></div>}
             {module === 'filters' && <div className="space-y-2"><span className={`text-xs ${label}`}>Filter response</span><div className="flex gap-2">{(['low', 'high'] as const).map(value => <button key={value} onClick={() => setFilter(value)} className={`flex-1 rounded-lg py-2 text-xs ${filter === value ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'low' ? 'Low-pass' : 'High-pass'}</button>)}</div></div>}
             <p className="text-[11px] leading-relaxed text-slate-500">Adjust the controls to recalculate the model and refresh the plotted response.</p>
@@ -174,6 +185,7 @@ export const AdvancedLab: React.FC = () => {
             <div className="flex items-center gap-2 text-sm font-semibold"><AudioWaveform size={16} className="text-cyan-400" /> Instrument setup</div>
             {control('Signal peak', vs, setVs, 1, 48, 0.5, 'V')}
             {control('Signal frequency', frequency, setFrequency, 10, 20000, 10, 'Hz')}
+            {control('Load resistance', resistance, setResistance, 100, 10000, 100, 'Ω')}
             <p className="text-[11px] text-slate-500">Software reference source · sine waveform</p>
           </section>
           <div className="space-y-4">
@@ -190,8 +202,8 @@ export const AdvancedLab: React.FC = () => {
       <section className={`rounded-2xl p-5 ${panel}`}>
         <div className="flex items-center gap-2 text-sm font-semibold mb-3"><Activity size={16} className="text-amber-400" /> Theory versus measured value</div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-          <label className="space-y-1 text-xs text-slate-500">Theoretical value<input type="number" value={theoretical} onChange={event => setTheoretical(Number(event.target.value))} className={`block w-full rounded-lg px-3 py-2 mt-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-50 text-slate-900'}`} /></label>
-          <label className="space-y-1 text-xs text-slate-500">Measured value<input type="number" value={measured} onChange={event => setMeasured(event.target.value)} className={`block w-full rounded-lg px-3 py-2 mt-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-50 text-slate-900'}`} /></label>
+          <label className="space-y-1 text-xs text-slate-500">Theoretical reference<input type="number" value={theoretical} onChange={event => setTheoretical(Number(event.target.value))} className={`block w-full rounded-lg px-3 py-2 mt-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-50 text-slate-900'}`} /></label>
+          <label className="space-y-1 text-xs text-slate-500">Measured bench value<input type="number" value={measured} onChange={event => setMeasured(event.target.value)} className={`block w-full rounded-lg px-3 py-2 mt-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-50 text-slate-900'}`} /></label>
           <div><p className="text-xs text-slate-500">Percentage deviation</p><p className="text-lg font-semibold text-cyan-400">{theoretical !== 0 && measured.trim() && Number.isFinite(Number(measured)) ? `${(Math.abs((Number(measured) - theoretical) / theoretical) * 100).toFixed(3)}%` : '—'}</p></div>
         </div>
         <p className="mt-3 text-[11px] text-slate-500">Enter a measured bench value to compare it with a theoretical reference. No simulated value is presented as a physical measurement.</p>
