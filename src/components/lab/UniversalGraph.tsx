@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import { Activity, Download } from 'lucide-react';
 import type { TableGraphConfig } from '../../types/lab';
-import { exportSVGToPNG } from '../../lib/graphUtils';
+import { evaluateMathExpression, exportSVGToPNG } from '../../lib/graphUtils';
 import { useTheme } from '../../lib/theme';
 
 type GraphKind = 'line' | 'curve' | 'step' | 'area' | 'bar' | 'scatter' | 'histogram';
@@ -25,6 +25,10 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   const [kind, setKind] = useState<GraphKind>('line');
   const [bins, setBins] = useState(10);
   const [histogramSeries, setHistogramSeries] = useState(config.series[0]?.id ?? '');
+  const [equation, setEquation] = useState('sin(x)');
+  const [showEquation, setShowEquation] = useState(false);
+  const [equationMin, setEquationMin] = useState(-10);
+  const [equationMax, setEquationMax] = useState(10);
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const svgId = `universal-graph-${id}`;
 
@@ -33,6 +37,24 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     config.series.forEach(series => { output[series.id] = numberOrNull(row[series.id]); });
     return output;
   }).filter(row => row.x !== null && (config.xScale !== 'logarithmic' || Number(row.x) > 0)), [config.rows, config.series, config.xScale]);
+
+  const equationRows = useMemo(() => {
+    if (!showEquation || !['line', 'curve', 'step', 'scatter'].includes(kind) || !equation.trim() || equationMax <= equationMin) return [];
+    return Array.from({ length: 301 }, (_, index) => {
+      const x = equationMin + (equationMax - equationMin) * index / 300;
+      try {
+        return { id: `equation-${index}`, x, __equation: evaluateMathExpression(equation, { x }) };
+      } catch {
+        return { id: `equation-${index}`, x, __equation: null };
+      }
+    });
+  }, [showEquation, kind, equation, equationMin, equationMax]);
+  const plottedSeries = useMemo(() => showEquation && equationRows.length
+    ? [...config.series, { id: '__equation', label: `f(x) = ${equation}`, unit: '', color: '#F0C46E', yAxis: 'left' as const, style: 'solid' as const }]
+    : config.series, [config.series, showEquation, equationRows.length, equation]);
+  const plottedRows = useMemo(() => equationRows.length
+    ? [...cleanRows, ...equationRows].sort((a, b) => Number(a.x) - Number(b.x))
+    : cleanRows, [cleanRows, equationRows]);
 
   const histogram = useMemo(() => {
     const values = cleanRows.map(row => numberOrNull(row[histogramSeries])).filter((v): v is number => v !== null);
@@ -70,7 +92,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     }
   };
 
-  const chartData = kind === 'histogram' ? histogram : cleanRows;
+  const chartData = kind === 'histogram' ? histogram : plottedRows;
   const chartMargin = { top: 12, right: 24, bottom: 12, left: 8 };
   const shared = {
     data: chartData,
@@ -79,7 +101,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   const xAxis = kind === 'histogram'
     ? <XAxis dataKey="bin" tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} />
     : <XAxis dataKey="x" type={kind === 'bar' ? 'category' : 'number'} scale={config.xScale === 'logarithmic' && kind !== 'bar' ? 'log' : 'auto'} domain={config.xScale === 'logarithmic' && kind !== 'bar' ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
-  const hasRightAxis = kind !== 'histogram' && config.series.some(series => series.yAxis === 'right');
+  const hasRightAxis = kind !== 'histogram' && plottedSeries.some(series => series.yAxis === 'right');
   const yAxis = <>
     <YAxis yAxisId="left" orientation="left" tick={{ fill: axis, fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: kind === 'histogram' ? 'Frequency' : `${config.yLeftLabel} ${config.yLeftUnit ? `(${config.yLeftUnit})` : ''}`, angle: -90, position: 'insideLeft', fill: axis, fontSize: 11 }} />
     {hasRightAxis && <YAxis yAxisId="right" orientation="right" tick={{ fill: '#55C7D8', fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: `${config.yRightLabel || 'Secondary axis'} ${config.yRightUnit ? `(${config.yRightUnit})` : ''}`, angle: 90, position: 'insideRight', fill: '#55C7D8', fontSize: 11 }} />}
@@ -96,15 +118,15 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
       return <Bar dataKey="frequency" name="Frequency" fill="#55C7D8" radius={[5, 5, 0, 0]} />;
     }
     if (kind === 'bar') {
-      return config.series.map((series, index) => <Bar key={series.id} dataKey={series.id} yAxisId={series.yAxis} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} radius={[4, 4, 0, 0]} />);
+      return plottedSeries.map((series, index) => <Bar key={series.id} dataKey={series.id} yAxisId={series.yAxis} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} radius={[4, 4, 0, 0]} />);
     }
     if (kind === 'area') {
-      return config.series.map((series, index) => <Area key={series.id} type="monotone" dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} fill={series.color || PALETTE[index % PALETTE.length]} fillOpacity={0.16} connectNulls={false} />);
+      return plottedSeries.map((series, index) => <Area key={series.id} type="monotone" dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} fill={series.color || PALETTE[index % PALETTE.length]} fillOpacity={0.16} connectNulls={false} />);
     }
     if (kind === 'scatter') {
-      return config.series.map((series, index) => <Scatter key={series.id} data={cleanRows.filter(row => numberOrNull(row[series.id]) !== null)} dataKey={series.id} yAxisId={series.yAxis} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} />);
+      return plottedSeries.map((series, index) => <Scatter key={series.id} data={plottedRows.filter(row => numberOrNull(row[series.id]) !== null)} dataKey={series.id} yAxisId={series.yAxis} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} />);
     }
-    return config.series.map((series, index) => <Line key={series.id} type={kind === 'step' ? 'stepAfter' : kind === 'curve' ? 'monotone' : 'linear'} dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} strokeWidth={2.4} dot={kind === 'line'} activeDot={{ r: 5 }} connectNulls={false} isAnimationActive={false} />);
+    return plottedSeries.map((series, index) => <Line key={series.id} type={kind === 'step' ? 'stepAfter' : kind === 'curve' ? 'monotone' : 'linear'} dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} strokeWidth={2.4} dot={kind === 'line'} activeDot={{ r: 5 }} connectNulls={false} isAnimationActive={false} />);
   };
 
   return (
@@ -123,6 +145,11 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
               {config.series.map(series => <option key={series.id} value={series.id}>{series.label}</option>)}
             </select>
             <label className={`flex items-center gap-2 text-xs ${dark ? 'text-slate-400' : 'text-slate-600'}`}>Bins <input aria-label="Histogram bins" type="number" min={2} max={40} value={bins} onChange={event => setBins(Math.max(2, Math.min(40, Number(event.target.value) || 2)))} className={`w-14 rounded-md px-2 py-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-100 text-slate-900'}`} /></label>
+          </>}
+          {['line', 'curve', 'step', 'scatter'].includes(kind) && <>
+            <label className="flex items-center gap-2 text-xs text-slate-500"><input type="checkbox" checked={showEquation} onChange={event => setShowEquation(event.target.checked)} className="accent-amber-400" /> Plot f(x)</label>
+            {showEquation && <input aria-label="Function equation" value={equation} onChange={event => setEquation(event.target.value)} placeholder="e.g. sin(x), x^2, exp(-x)" className={selectClass + ' w-36'} />}
+            {showEquation && <div className="flex items-center gap-1"><input aria-label="Function minimum x" type="number" value={equationMin} onChange={event => setEquationMin(Number(event.target.value))} className={selectClass + ' w-16'} /><span className="text-slate-500">to</span><input aria-label="Function maximum x" type="number" value={equationMax} onChange={event => setEquationMax(Number(event.target.value))} className={selectClass + ' w-16'} /></div>}
           </>}
           <button type="button" onClick={exportGraph} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-primary-400 hover:bg-primary-500/10 transition-colors"><Download size={14} /> PNG</button>
         </div>
