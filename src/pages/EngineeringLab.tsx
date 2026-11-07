@@ -332,7 +332,10 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
       })),
 
       rows: rows.map((row) => {
-        const parsedRow: DataRow = { id: row.id, x: row.x };
+        const parsedRow: DataRow = {
+          id: row.id,
+          x: typeof row.x === 'string' && row.x.trim() === '' ? NaN : Number(row.x),
+        };
         seriesList.forEach((series) => {
           parsedRow[series.id] = row[series.id] ?? '';
         });
