@@ -158,3 +158,64 @@
   .eng-lab-primary-graph > section > div:nth-child(2) { height: 320px; }
   .eng-lab-data-table { overflow-x: auto; }
 }
+
+/* Advanced experiments share the same navigation and measurement language. */
+.eng-lab-advanced > :first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+  border-color: var(--lab-line);
+}
+.eng-lab-advanced > :first-child button {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: .8rem .95rem;
+  background: transparent;
+  color: var(--lab-muted);
+  font-size: .78rem;
+  font-weight: 600;
+}
+.eng-lab-advanced > :first-child button:hover { color: inherit; background: rgba(100,116,139,.07); }
+.eng-lab-advanced > :first-child button[class*="bg-cyan"] {
+  color: var(--lab-accent);
+  border-bottom-color: var(--lab-accent);
+  background: transparent;
+}
+.eng-lab-advanced section {
+  box-shadow: 0 8px 28px rgba(0,0,0,.045);
+}
+.eng-lab-advanced section.rounded-2xl {
+  border: 1px solid var(--lab-line);
+  border-radius: 12px;
+}
+.eng-lab-advanced input[type="range"] { cursor: pointer; }
+.eng-lab-advanced input:not([type="range"]):focus,
+.eng-lab-advanced select:focus {
+  outline: 1px solid rgba(54,196,210,.65);
+  outline-offset: 1px;
+}
+.eng-lab-advanced .eng-lab-primary-graph > section { box-shadow: none; }
+.eng-lab-shell .eng-lab-studio [class*="grid-cols-"] { min-width: 0; }
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector > div > div {
+  border-color: var(--lab-line);
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector input:not([type="color"]),
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector select {
+  border: 1px solid var(--lab-line);
+  padding-left: .65rem;
+  padding-right: .65rem;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector input[type="color"] {
+  border-radius: 6px;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-view-switch + .eng-lab-data-layout {
+  padding-top: .35rem;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table > div:first-child > div:first-child {
+  padding: .35rem 0 .7rem;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table table tbody tr:last-child {
+  border-bottom: 0;
+}
