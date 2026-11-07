@@ -32,7 +32,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     const output: Record<string, string | number | null> = { x: numberOrNull(row.x) };
     config.series.forEach(series => { output[series.id] = numberOrNull(row[series.id]); });
     return output;
-  }).filter(row => row.x !== null), [config.rows, config.series]);
+  }).filter(row => row.x !== null && (config.xScale !== 'logarithmic' || Number(row.x) > 0)), [config.rows, config.series, config.xScale]);
 
   const histogram = useMemo(() => {
     const values = cleanRows.map(row => numberOrNull(row[histogramSeries])).filter((v): v is number => v !== null);
@@ -78,8 +78,12 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   };
   const xAxis = kind === 'histogram'
     ? <XAxis dataKey="bin" tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} />
-    : <XAxis dataKey="x" type={kind === 'scatter' ? 'number' : 'number'} domain={['auto', 'auto']} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
-  const yAxis = <YAxis yAxisId="left" tick={{ fill: axis, fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: kind === 'histogram' ? 'Frequency' : `${config.yLeftLabel} ${config.yLeftUnit ? `(${config.yLeftUnit})` : ''}`, angle: -90, position: 'insideLeft', fill: axis, fontSize: 11 }} />;
+    : <XAxis dataKey="x" type={kind === 'bar' ? 'category' : 'number'} scale={config.xScale === 'logarithmic' && kind !== 'bar' ? 'log' : 'auto'} domain={config.xScale === 'logarithmic' && kind !== 'bar' ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
+  const hasRightAxis = kind !== 'histogram' && config.series.some(series => series.yAxis === 'right');
+  const yAxis = <>
+    <YAxis yAxisId="left" orientation="left" tick={{ fill: axis, fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: kind === 'histogram' ? 'Frequency' : `${config.yLeftLabel} ${config.yLeftUnit ? `(${config.yLeftUnit})` : ''}`, angle: -90, position: 'insideLeft', fill: axis, fontSize: 11 }} />
+    {hasRightAxis && <YAxis yAxisId="right" orientation="right" tick={{ fill: '#55C7D8', fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: `${config.yRightLabel || 'Secondary axis'} ${config.yRightUnit ? `(${config.yRightUnit})` : ''}`, angle: 90, position: 'insideRight', fill: '#55C7D8', fontSize: 11 }} />}
+  </>;
   const commonChildren = <>
     <CartesianGrid stroke={grid} strokeDasharray="3 5" vertical={false} />
     {xAxis}{yAxis}
@@ -92,15 +96,15 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
       return <Bar dataKey="frequency" name="Frequency" fill="#55C7D8" radius={[5, 5, 0, 0]} />;
     }
     if (kind === 'bar') {
-      return config.series.map((series, index) => <Bar key={series.id} dataKey={series.id} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} radius={[4, 4, 0, 0]} />);
+      return config.series.map((series, index) => <Bar key={series.id} dataKey={series.id} yAxisId={series.yAxis} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} radius={[4, 4, 0, 0]} />);
     }
     if (kind === 'area') {
-      return config.series.map((series, index) => <Area key={series.id} type="monotone" dataKey={series.id} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} fill={series.color || PALETTE[index % PALETTE.length]} fillOpacity={0.16} connectNulls={false} />);
+      return config.series.map((series, index) => <Area key={series.id} type="monotone" dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} fill={series.color || PALETTE[index % PALETTE.length]} fillOpacity={0.16} connectNulls={false} />);
     }
     if (kind === 'scatter') {
-      return config.series.map((series, index) => <Scatter key={series.id} data={cleanRows.filter(row => numberOrNull(row[series.id]) !== null)} dataKey={series.id} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} />);
+      return config.series.map((series, index) => <Scatter key={series.id} data={cleanRows.filter(row => numberOrNull(row[series.id]) !== null)} dataKey={series.id} yAxisId={series.yAxis} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} />);
     }
-    return config.series.map((series, index) => <Line key={series.id} type={kind === 'step' ? 'stepAfter' : kind === 'curve' ? 'monotone' : 'linear'} dataKey={series.id} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} strokeWidth={2.4} dot={kind === 'line'} activeDot={{ r: 5 }} connectNulls={false} isAnimationActive={false} />);
+    return config.series.map((series, index) => <Line key={series.id} type={kind === 'step' ? 'stepAfter' : kind === 'curve' ? 'monotone' : 'linear'} dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} strokeWidth={2.4} dot={kind === 'line'} activeDot={{ r: 5 }} connectNulls={false} isAnimationActive={false} />);
   };
 
   return (
