@@ -60,7 +60,14 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   const selectClass = `rounded-lg px-3 py-2 text-xs outline-none border ${dark ? 'bg-[#17212b] border-white/10 text-slate-200' : 'bg-white border-slate-200 text-slate-700'}`;
 
   const exportGraph = async () => {
-    await exportSVGToPNG(svgId, (config.title || 'engineering-graph').toLowerCase().replace(/[^a-z0-9]+/g, '_'), surface);
+    const svg = document.querySelector(`#${svgId} svg`);
+    if (!(svg instanceof SVGElement)) return;
+    svg.id = svgId;
+    try {
+      await exportSVGToPNG(svgId, (config.title || 'engineering-graph').toLowerCase().replace(/[^a-z0-9]+/g, '_'), surface);
+    } finally {
+      svg.removeAttribute('id');
+    }
   };
 
   const chartData = kind === 'histogram' ? histogram : cleanRows;
