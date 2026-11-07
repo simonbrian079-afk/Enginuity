@@ -151,9 +151,13 @@ function parseCsvForSeries(text: string, config: TableGraphConfig): DataRow[] {
     const row: DataRow = { id: 'import-' + (rowIndex + 1), x };
     mappings.forEach((mapping) => {
       const rawValue = cells[mapping.index] ?? '';
-      const value = rawValue.trim() === '' ? NaN : Number(rawValue);
+      if (rawValue.trim() === '') {
+        row[mapping.id] = '';
+        return;
+      }
+      const value = Number(rawValue);
       if (!Number.isFinite(value)) {
-        throw new Error('Invalid or missing value for ' + mapping.id + ' on CSV row ' + (rowIndex + 2) + '.');
+        throw new Error('Invalid value for ' + mapping.id + ' on CSV row ' + (rowIndex + 2) + '.');
       }
       row[mapping.id] = value;
     });
