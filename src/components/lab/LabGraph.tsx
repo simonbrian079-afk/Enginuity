@@ -59,7 +59,10 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
   );
 
   const hasInvalidLogValues =
-    xScale === 'logarithmic' && validRows.length !== rows.length;
+    xScale === 'logarithmic' && rows.some((row) => {
+      const x = finiteNumber(row.x);
+      return x !== null && x <= 0;
+    });
 
   const hasPlottableData = series.some((item) =>
     validRows.some((row) => finiteNumber(row[item.id]) !== null)
