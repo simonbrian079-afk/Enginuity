@@ -537,9 +537,8 @@ export function exportLabReport(
   metrics: Array<Array<string>>,
   method: string
 ): void {
-  const escapeHTML = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[character] || character));
+  const htmlEntities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const escapeHTML = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, character => htmlEntities[character] ?? character);
   const headers = [`${config.xLabel || 'X'} ${config.xUnit ? `(${config.xUnit})` : ''}`, ...config.series.map(series => `${series.label} ${series.unit ? `(${series.unit})` : ''}`)];
   const tableHead = headers.map(header => `<th>${escapeHTML(header)}</th>`).join('');
   const tableRows = config.rows.map(row => `<tr>${[row.x, ...config.series.map(series => row[series.id] ?? '')].map(value => `<td>${escapeHTML(value)}</td>`).join('')}</tr>`).join('');
