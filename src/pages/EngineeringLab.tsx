@@ -235,6 +235,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
   // ── Series Operations ───────────────────────────────────────────────────
 
   const addSeries = () => {
+    if (seriesList.length >= 8) return;
     setDataSource('user');
     let suffix = seriesList.length + 1;
     while (seriesList.some((series) => series.id === `y${suffix}`)) suffix += 1;
@@ -295,7 +296,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
     setSeriesList(
       seriesList.map((series) =>
         series.id === id
-          ? { ...series, [key]: value }
+          ? ({ ...series, [key]: value } as CustomSeriesConfig)
           : series
       )
     );
@@ -545,7 +546,9 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             <button
               type="button"
               onClick={addSeries}
-              className="flex items-center gap-1 text-xs font-semibold text-primary-400 hover:text-primary-300 transition-colors"
+              disabled={seriesList.length >= 8}
+              title={seriesList.length >= 8 ? 'Maximum of 8 plotted series' : 'Add a plotted series'}
+              className="flex items-center gap-1 text-xs font-semibold text-primary-400 hover:text-primary-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <Plus size={14} />
               Add Y-Series
