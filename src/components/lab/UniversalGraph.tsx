@@ -109,7 +109,6 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   const grid = dark ? '#293744' : '#e7edf2';
   const axis = dark ? '#91a2b2' : '#64748b';
   const text = dark ? '#e7eef5' : '#172536';
-  const selectClass = `rounded-lg px-3 py-2 text-xs outline-none border ${dark ? 'bg-[#17212b] border-white/10 text-slate-200' : 'bg-white border-slate-200 text-slate-700'}`;
 
   const exportGraph = async () => {
     const svg = document.querySelector(`#${svgId}-container svg`);
