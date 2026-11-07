@@ -81,7 +81,7 @@ export const AdvancedLab: React.FC = () => {
           ['Final capacitor voltage', `${vs.toFixed(3)} V`],
           ['Damping condition', underdamped ? 'Underdamped' : overdamped ? 'Overdamped' : 'Critically damped'],
         ],
-        theory: 'The series RLC circuit is integrated from L·di/dt + R·i + Vc = Vs and C·dVc/dt = i using a fourth-order Runge–Kutta method.',
+        theory: 'The series RLC step response is evaluated from the closed-form second-order characteristic equation. The damping factor α = R/(2L) is compared with the undamped natural frequency ω₀ = 1/√(LC) to select the underdamped, critically damped or overdamped response.',
       };
     }
     if (module === 'diode') {
@@ -128,12 +128,36 @@ export const AdvancedLab: React.FC = () => {
         const f = 10 ** (1 + index / 239 * 5);
         const ratio = f / cutoff;
         const gain = filter === 'low' ? 1 / Math.sqrt(1 + ratio ** 2) : ratio / Math.sqrt(1 + ratio ** 2);
-        return { id: `filter-${index}`, x: f, value: 20 * Math.log10(Math.max(gain, 1e-8)) };
+        const phase = filter === 'low'
+          ? -Math.atan(ratio) * 180 / Math.PI
+          : 90 - Math.atan(ratio) * 180 / Math.PI;
+        return {
+          id: `filter-${index}`,
+          x: f,
+          magnitude: 20 * Math.log10(Math.max(gain, 1e-8)),
+          phase,
+        };
       });
       return {
-        config: { ...makeConfig(`RC ${filter === 'low' ? 'low-pass' : 'high-pass'} · Bode magnitude`, 'Frequency', 'Hz', 'Magnitude', 'dB', rows, 'Gain'), xScale: 'logarithmic' as const },
-        metrics: [['Cutoff frequency', `${cutoff.toFixed(2)} Hz`], ['Resistance', `${resistance} Ω`], ['Capacitance', `${(capacitance * 1e6).toFixed(2)} µF`], ['Cutoff gain', '−3.01 dB']],
-        theory: 'The first-order RC filter magnitude is evaluated over a logarithmic frequency sweep. The cutoff frequency is fc = 1/(2πRC).',
+        config: {
+          title: `RC ${filter === 'low' ? 'low-pass' : 'high-pass'} · Bode response`,
+          xLabel: 'Frequency', xUnit: 'Hz', xScale: 'logarithmic' as const,
+          yLeftLabel: 'Magnitude', yLeftUnit: 'dB',
+          yRightLabel: 'Phase', yRightUnit: '°',
+          series: [
+            { id: 'magnitude', label: 'Magnitude', unit: 'dB', color: '#D8AD58', yAxis: 'left' as const, style: 'solid' as const },
+            { id: 'phase', label: 'Phase', unit: '°', color: '#8FA6C4', yAxis: 'right' as const, style: 'solid' as const },
+          ],
+          rows,
+        },
+        metrics: [
+          ['Cutoff frequency', `${cutoff.toFixed(2)} Hz`],
+          ['Resistance', `${resistance} Ω`],
+          ['Capacitance', `${(capacitance * 1e6).toFixed(2)} µF`],
+          ['Magnitude at cutoff', '−3.01 dB'],
+          ['Phase at cutoff', filter === 'low' ? '−45°' : '+45°'],
+        ],
+        theory: 'The first-order RC Bode response is evaluated over a logarithmic frequency sweep. The cutoff frequency is fc = 1/(2πRC). Both magnitude and phase are plotted: a low-pass stage approaches −90° phase at high frequency, while a high-pass stage approaches +90° at low frequency and 0° at high frequency.',
       };
     }
     const rows = Array.from({ length: 401 }, (_, index) => {
