@@ -26,6 +26,10 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   const [kind, setKind] = useState<GraphKind>('line');
   const [bins, setBins] = useState(10);
   const [histogramSeries, setHistogramSeries] = useState(config.series[0]?.id ?? '');
+  // Keep the selected signal valid when a user removes or renames plotted series.
+  const activeHistogramSeries = config.series.some(series => series.id === activeHistogramSeries)
+    ? histogramSeries
+    : config.series[0]?.id ?? '';
   const [equation, setEquation] = useState('sin(x)');
   const [showEquation, setShowEquation] = useState(false);
   const [equationMin, setEquationMin] = useState(-10);
@@ -83,7 +87,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   }, [cleanRows, equationRows, config.series, kind]);
 
   const histogram = useMemo(() => {
-    const values = cleanRows.map(row => numberOrNull(row[histogramSeries])).filter((v): v is number => v !== null);
+    const values = cleanRows.map(row => numberOrNull(row[activeHistogramSeries])).filter((v): v is number => v !== null);
     if (!values.length) return [];
     const min = Math.min(...values);
     const max = Math.max(...values);
@@ -99,7 +103,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
       buckets[index].frequency += 1;
     });
     return buckets;
-  }, [cleanRows, histogramSeries, bins]);
+  }, [cleanRows, activeHistogramSeries, bins]);
 
   const surface = dark ? '#111820' : '#ffffff';
   const grid = dark ? '#293744' : '#e7edf2';
@@ -119,7 +123,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   };
 
   const spectrumRows = useMemo<Record<string, string | number | null>[]>(() => {
-    const source = cleanRows.map(row => ({ x: Number(row.x), y: numberOrNull(row[histogramSeries]) }))
+    const source = cleanRows.map(row => ({ x: Number(row.x), y: numberOrNull(row[activeHistogramSeries]) }))
       .filter((point): point is { x: number; y: number } => point.y !== null)
       .sort((a, b) => a.x - b.x);
     if (source.length < 8) return [];
@@ -156,12 +160,12 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
       const magnitude = windowSum > 0 ? scale * Math.hypot(real, imaginary) / windowSum : 0;
       return { id: `spectrum-${bin}`, x: bin * sampleRate / count, __spectrum: magnitude };
     }).filter(row => Number(row.x) > 0);
-  }, [cleanRows, histogramSeries, config.xUnit]);
-  const spectrumSource = config.series.find(series => series.id === histogramSeries);
+  }, [cleanRows, activeHistogramSeries, config.xUnit]);
+  const spectrumSource = config.series.find(series => series.id === activeHistogramSeries);
   const activeSeries = kind === 'spectrum'
     ? (spectrumSource ? [{ id: '__spectrum', label: `${spectrumSource.label} spectrum`, unit: spectrumSource.unit, color: spectrumSource.color, yAxis: 'left' as const, style: 'solid' as const }] : [])
     : plottedSeries;
-  const pieData = cleanRows.map(row => ({ name: String(row.x), value: numberOrNull(row[histogramSeries]) ?? 0 })).filter(item => item.value > 0);
+  const pieData = cleanRows.map(row => ({ name: String(row.x), value: numberOrNull(row[activeHistogramSeries]) ?? 0 })).filter(item => item.value > 0);
   const chartData = kind === 'histogram' ? histogram : kind === 'spectrum' ? spectrumRows : plottedRows;
   const chartMargin = { top: 12, right: 24, bottom: 12, left: 8 };
   const shared = {
@@ -210,7 +214,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
           <select aria-label="Graph type" value={kind} onChange={event => setKind(event.target.value as GraphKind)} className={selectClass}>
             <option value="line">Line</option><option value="curve">Smooth curve</option><option value="step">Step</option><option value="area">Area</option><option value="bar">Grouped bar</option><option value="scatter">Scatter</option><option value="stacked-bar">Stacked bar</option><option value="histogram">Histogram</option><option value="pie">Pie / proportion</option><option value="radar">Radar</option><option value="spectrum">FFT spectrum</option>
           </select>
-          {(kind === 'histogram' || kind === 'pie' || kind === 'spectrum') && <select aria-label="Value series" value={histogramSeries} onChange={event => setHistogramSeries(event.target.value)} className={selectClass}>
+          {(kind === 'histogram' || kind === 'pie' || kind === 'spectrum') && <select aria-label="Value series" value={activeHistogramSeries} onChange={event => setHistogramSeries(event.target.value)} className={selectClass}>
             {config.series.map(series => <option key={series.id} value={series.id}>{series.label}</option>)}
           </select>}
           {kind === 'histogram' && <label className={`flex items-center gap-2 text-xs ${dark ? 'text-slate-400' : 'text-slate-600'}`}>Bins <input aria-label="Histogram bins" type="number" min={2} max={40} value={bins} onChange={event => setBins(Math.max(2, Math.min(40, Number(event.target.value) || 2)))} className={`w-14 rounded-md px-2 py-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-100 text-slate-900'}`} /></label>}
