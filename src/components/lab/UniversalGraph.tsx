@@ -264,19 +264,20 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
 
   return (
     <section className={`overflow-hidden rounded-2xl border ${dark ? 'border-white/[0.08] bg-[#101820]' : 'border-slate-200 bg-white'}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-500/15">
-        <div className="min-w-0">
+      <div className="eng-lab-graph-header">
+        <div className="eng-lab-graph-heading">
           <div className={`flex items-center gap-2 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}><Activity size={16} className="text-primary-400" /> {config.title || 'Graph workspace'}</div>
-          <p className="mt-1 text-[11px] text-slate-500">Your chart updates instantly when you change the type or edit measurements.</p>
+          <p className="mt-1 text-[11px] text-slate-500">Choose a visualisation below. The graph updates as soon as you select it.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="eng-lab-chart-type-control">
-            <span>CHART TYPE</span>
+        <div className="eng-lab-graph-toolbar">
+          <div className="eng-lab-chart-type-control">
+            <label htmlFor={`chart-kind-${id}`}>VISUALISATION</label>
             <select
+              id={`chart-kind-${id}`}
               aria-label="Choose chart type"
               value={kind}
               onChange={event => setKind(event.target.value as GraphKind)}
-              className={selectClass}
+              className="eng-lab-chart-type-select"
             >
               <option value="line">Line graph</option>
               <option value="curve">Smooth curve</option>
@@ -290,17 +291,17 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
               <option value="radar">Radar chart</option>
               <option value="spectrum">FFT frequency spectrum</option>
             </select>
-          </label>
-          {(kind === 'histogram' || kind === 'pie' || kind === 'spectrum') && <select aria-label="Value series" value={activeHistogramSeries} onChange={event => setHistogramSeries(event.target.value)} className={selectClass}>
+          </div>
+          {(kind === 'histogram' || kind === 'pie' || kind === 'spectrum') && <label className="eng-lab-graph-option"><span>DATA SERIES</span><select aria-label="Value series" value={activeHistogramSeries} onChange={event => setHistogramSeries(event.target.value)} className="eng-lab-graph-option-select">
             {config.series.map(series => <option key={series.id} value={series.id}>{series.label}</option>)}
-          </select>}
-          {kind === 'histogram' && <label className={`flex items-center gap-2 text-xs ${dark ? 'text-slate-400' : 'text-slate-600'}`}>Bins <input aria-label="Histogram bins" type="number" min={2} max={40} value={bins} onChange={event => setBins(Math.max(2, Math.min(40, Number(event.target.value) || 2)))} className={`w-14 rounded-md px-2 py-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-100 text-slate-900'}`} /></label>}
-          {['line', 'curve', 'step', 'scatter'].includes(kind) && <>
-            <label className="flex items-center gap-2 text-xs text-slate-500"><input type="checkbox" checked={showEquation} onChange={event => setShowEquation(event.target.checked)} className="accent-amber-400" /> Plot f(x)</label>
-            {showEquation && <input aria-label="Function equation" value={equation} onChange={event => setEquation(event.target.value)} placeholder="e.g. sin(x), x^2, exp(-x)" className={selectClass + ' w-36'} />}
-            {showEquation && <div className="flex items-center gap-1"><input aria-label="Function minimum x" type="number" value={equationMin} onChange={event => setEquationMin(Number(event.target.value))} className={selectClass + ' w-16'} /><span className="text-slate-500">to</span><input aria-label="Function maximum x" type="number" value={equationMax} onChange={event => setEquationMax(Number(event.target.value))} className={selectClass + ' w-16'} /></div>}
-          </>}
-          <button type="button" onClick={exportGraph} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-primary-400 hover:bg-primary-500/10 transition-colors"><Download size={14} /> PNG</button>
+          </select></label>}
+          {kind === 'histogram' && <label className="eng-lab-graph-option"><span>BINS</span><input aria-label="Histogram bins" type="number" min={2} max={40} value={bins} onChange={event => setBins(Math.max(2, Math.min(40, Number(event.target.value) || 2)))} /></label>}
+          {['line', 'curve', 'step', 'scatter'].includes(kind) && <div className="eng-lab-equation-tools">
+            <label><input type="checkbox" checked={showEquation} onChange={event => setShowEquation(event.target.checked)} /> Plot f(x)</label>
+            {showEquation && <input aria-label="Function equation" value={equation} onChange={event => setEquation(event.target.value)} placeholder="e.g. sin(x), x^2" />}
+            {showEquation && <div><input aria-label="Function minimum x" type="number" value={equationMin} onChange={event => setEquationMin(Number(event.target.value))} /><span>to</span><input aria-label="Function maximum x" type="number" value={equationMax} onChange={event => setEquationMax(Number(event.target.value))} /></div>}
+          </div>}
+          <button type="button" onClick={exportGraph} className="eng-lab-graph-export"><Download size={14} /> Export PNG</button>
         </div>
       </div>
       <div className="h-[390px] w-full px-3 py-4" id={`${svgId}-container`}>
