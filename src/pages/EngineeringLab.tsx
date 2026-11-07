@@ -1,5 +1,6 @@
 
 import React, { useMemo, useState } from 'react';
+import '../styles/engineering-lab.css';
 import {
   FlaskConical,
   LineChart,
@@ -122,6 +123,8 @@ const INITIAL_ROWS: CustomTableRow[] = Array.from(
 // ── Custom Plotter & Data Studio ──────────────────────────────────────────
 
 function CustomPlotterTab({ isDark }: { isDark: boolean }) {
+  const [studioView, setStudioView] = useState<'data' | 'analysis'>('data');
+
   // Graph metadata and axis settings
 
   const [title, setTitle] = useState('Custom Circuit Analysis');
@@ -324,13 +327,14 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
     'w-full bg-transparent outline-none cursor-pointer font-mono';
 
   return (
-    <div className="space-y-8">
+    <div className="eng-lab-studio space-y-6">
 
-      {/* Plot Settings and Axis Configuration */}
-
-      <div
-        className="space-y-6"
-      >
+      <details className="eng-lab-inspector group">
+        <summary className="eng-lab-inspector-trigger">
+          <span><strong>Plot configuration</strong><small>Axes, series, units and trendlines</small></span>
+          <span className="eng-lab-inspector-action">Configure plot <span className="eng-lab-chevron">⌄</span></span>
+        </summary>
+      <div className="space-y-6">
         <div className="flex items-center justify-between pb-4 border-b border-slate-700/20">
           <div className="flex items-center gap-2">
             <Sliders
@@ -690,14 +694,15 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
           </div>
         </div>
       </div>
+      </details>
 
       {/* Data Table and Live Graph */}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="eng-lab-data-layout">
 
         {/* Editable measurement table */}
 
-        <div className="lg:col-span-5 space-y-4">
+        <div className={`eng-lab-data-table ${studioView === 'data' ? '' : 'hidden'} space-y-4`}
           <div
             className="space-y-4"
           >
@@ -847,11 +852,15 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
         {/* Live Lab Graph */}
 
-        <div className="lg:col-span-7">
-          <UniversalGraph config={graphConfig} />
         </div>
       </div>
 
+      <div className="eng-lab-view-switch" role="tablist" aria-label="Dataset workspace">
+        <button type="button" role="tab" aria-selected={studioView === 'data'} className={studioView === 'data' ? 'active' : ''} onClick={() => setStudioView('data')}>Measurements <span>{rows.length}</span></button>
+        <button type="button" role="tab" aria-selected={studioView === 'analysis'} className={studioView === 'analysis' ? 'active' : ''} onClick={() => setStudioView('analysis')}>Analysis</button>
+      </div>
+
+      <div className={studioView === 'analysis' ? '' : 'hidden'}>
       <DataAnalysisPanel
         config={graphConfig}
         onImport={(importedRows) => { setRows(importedRows.map((row) => ({
@@ -860,6 +869,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
           ...Object.fromEntries(seriesList.map((series) => [series.id, row[series.id] ?? ''])),
         }))); setDataSource('user'); }}
       />
+      </div>
     </div>
   );
 }
@@ -916,7 +926,7 @@ export default function EngineeringLab() {
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className={`eng-lab-shell max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-7 ${isDark ? "is-dark" : "is-light"}`}>
 
       {/* Unified Header */}
 
