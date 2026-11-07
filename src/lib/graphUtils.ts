@@ -267,15 +267,14 @@ export function calculateLinearFit(
   xTransform: (x: number) => number = (x) => x
 ): LinearRegressionResult {
   const points = rows
-    .map((row) => ({
-      x: xTransform(Number(row.x)),
-      y: Number(row[seriesId]),
-    }))
-    .filter(
-      (point) =>
-        Number.isFinite(point.x) &&
-        Number.isFinite(point.y)
-    );
+    .map((row) => {
+      const rawX = row.x;
+      const rawY = row[seriesId];
+      const x = typeof rawX === 'string' && rawX.trim() === '' ? NaN : Number(rawX);
+      const y = typeof rawY === 'string' && rawY.trim() === '' ? NaN : Number(rawY);
+      return { x: xTransform(x), y };
+    })
+    .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y));
 
   const n = points.length;
 
