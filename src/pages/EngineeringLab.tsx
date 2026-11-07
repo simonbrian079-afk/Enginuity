@@ -15,6 +15,7 @@ import { useTheme } from '../lib/theme';
 import { ParameterControls } from '../components/lab/ParameterControls';
 import { MeasurementPanel } from '../components/lab/MeasurementPanel';
 import { LabGraph } from '../components/lab/LabGraph';
+import { DataAnalysisPanel } from '../components/lab/DataAnalysisPanel';
 import { runSimulation } from '../services/lab/allSimulations';
 
 import type {
@@ -876,6 +877,8 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
           <LabGraph config={graphConfig} />
         </div>
       </div>
+
+      <DataAnalysisPanel config={graphConfig} onImport={(importedRows) => setRows(importedRows.map((row) => ({ id: row.id, x: row.x, ...Object.fromEntries(seriesList.map((series) => [series.id, Number(row[series.id])])) })))} />
     </div>
   );
 }
