@@ -202,11 +202,11 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
   };
 
   return (
-    <section className={`rounded-2xl border p-4 space-y-4 ${surface}`}>
+    <section className={`border-t pt-6 space-y-5 ${dark ? 'border-white/10 text-slate-200' : 'border-slate-200 text-slate-800'}`} >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <BarChart3 size={17} className="text-primary-400" />
-          <h3 className="text-sm font-semibold">Data analysis</h3>
+          <h3 className="text-sm font-semibold tracking-tight">Analysis tools</h3>
         </div>
         <div className="flex items-center gap-2">
           <select
@@ -248,7 +248,7 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
               ['Intercept', stats.regressionValid ? format(stats.intercept) : '—'],
               ['R²', stats.regressionValid ? format(stats.r2) : '—'],
             ] as const).map(([label, value]) => (
-              <div key={label} className={`rounded-xl border p-3 ${dark ? 'bg-dark-900/60 border-white/5' : 'bg-slate-50 border-slate-100'}`}>
+              <div key={label} className={`border-t py-3 ${dark ? 'border-white/10' : 'border-slate-200'}`}>
                 <div className="text-[10px] uppercase tracking-wide text-slate-500">{label}</div>
                 <div className="mt-1 font-mono text-sm font-semibold">{value}</div>
               </div>
@@ -262,7 +262,7 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
               ? <>Best-fit model: y = {format(stats.slope)}{config.xScale === 'logarithmic' ? 'log₁₀(x)' : 'x'} {stats.intercept < 0 ? '−' : '+'} {format(Math.abs(stats.intercept))}</>
               : 'Linear fit unavailable: at least two distinct X values are required.'}
           </p>
-          <div className={`overflow-x-auto rounded-xl border ${dark ? 'border-white/10' : 'border-slate-200'}`}>
+          <div className="overflow-x-auto border-y border-white/10">
             <table className="w-full text-xs">
               <thead className={dark ? 'bg-dark-900/70 text-slate-400' : 'bg-slate-50 text-slate-500'}>
                 <tr>
