@@ -95,47 +95,36 @@ function toGraphConfig(
 }
 
 function exportToCsv(config: TableGraphConfig, filename: string) {
-  if (!config.rows || config.rows.length === 0) return;
-
-  const keys = Object.keys(config.rows[0]).filter(
-    (key) => key !== 'id'
-  );
+  if (!config.rows.length) return;
 
   const escapeCsvValue = (value: unknown): string => {
-    const text = String(value ?? '');
-
-    // Escape spreadsheet formula-like values.
-    const safeText = /^[=+@]/.test(text) ? `'${text}` : text;
-
-    return `"${safeText.replace(/"/g, '""')}"`;
+    let text = String(value ?? '');
+    if (typeof value === 'string' && /^[\\s]*[=+@]/.test(text)) text = "'" + text;
+    return `"${text.replace(/"/g, '""')}"`;
   };
 
+  const headers = [
+    `${config.xLabel || 'X'}${config.xUnit ? ` (${config.xUnit})` : ''}`,
+    ...config.series.map((series) => `${series.label}${series.unit ? ` (${series.unit})` : ''}`),
+  ];
   const csvContent = [
-    keys.map(escapeCsvValue).join(','),
-    ...config.rows.map((row) =>
-      keys.map((key) => escapeCsvValue(row[key])).join(',')
-    ),
-  ].join('\n');
+    headers.map(escapeCsvValue).join(','),
+    ...config.rows.map((row) => [
+      row.x,
+      ...config.series.map((series) => row[series.id] ?? ''),
+    ].map(escapeCsvValue).join(',')),
+  ].join('\\r\\n');
 
-  const blob = new Blob(
-    ['\uFEFF', csvContent],
-    { type: 'text/csv;charset=utf-8;' }
-  );
-
+  const blob = new Blob(['\\uFEFF', csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
-
+  const safeFilename = filename.replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'engineering_data';
   link.href = url;
-  link.setAttribute(
-    'download',
-    `${filename.replace(/\s+/g, '_').toLowerCase()}_data.csv`
-  );
-
+  link.download = `${safeFilename}_data.csv`;
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
-
-  URL.revokeObjectURL(url);
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ── Preset Samples ────────────────────────────────────────────────────────
@@ -838,6 +827,9 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 </thead>
 
                 <tbody className="divide-y divide-white/5">
+                  {rows.length === 0 && (
+                    <tr><td colSpan={seriesList.length + 3} className="px-3 py-8 text-center text-xs text-slate-500">No measurements yet. Add a row or import a CSV file.</td></tr>
+                  )}
 
                   {rows.map((row, rowIndex) => (
                     <tr
@@ -1003,7 +995,7 @@ export default function EngineeringLab() {
             <BookOpen className="w-4 h-4" />
 
             <span>
-              Interactive physics simulations and customizable MATLAB-style data plotting
+              RC transient simulation, measurement tables, plotting and numerical analysis
             </span>
           </p>
         </div>
