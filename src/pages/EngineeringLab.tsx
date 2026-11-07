@@ -298,10 +298,10 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
     );
   };
 
-  const updateSeries = (
+  const updateSeries = <K extends keyof CustomSeriesConfig,>(
     id: string,
-    key: keyof CustomSeriesConfig,
-    value: string | GraphStyle | 'left' | 'right' | boolean
+    key: K,
+    value: CustomSeriesConfig[K]
   ) => {
     setSeriesList(
       seriesList.map((series) =>
@@ -776,7 +776,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
               <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => { setRows(INITIAL_ROWS.map((row) => ({ ...row }))); setDataSource('sample'); }}
+                onClick={() => { setSeriesList(INITIAL_SERIES.map((series) => ({ ...series }))); setRows(INITIAL_ROWS.map((row) => ({ ...row }))); setDataSource('sample'); }}
                 className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-500/20 text-slate-400 hover:text-primary-400 transition-all"
                 title="Restore the illustrative sample dataset"
               >
