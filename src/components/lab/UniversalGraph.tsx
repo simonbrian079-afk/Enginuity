@@ -1,0 +1,143 @@
+import React, { useMemo, useState, useId } from 'react';
+import {
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, Line, LineChart,
+  ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis,
+} from 'recharts';
+import { Activity, Download } from 'lucide-react';
+import type { TableGraphConfig } from '../../types/lab';
+import { exportSVGToPNG } from '../../lib/graphUtils';
+import { useTheme } from '../../lib/theme';
+
+type GraphKind = 'line' | 'curve' | 'step' | 'area' | 'bar' | 'scatter' | 'histogram';
+
+interface Props { config: TableGraphConfig; }
+
+const PALETTE = ['#55C7D8', '#E7B85C', '#9B8AFB', '#68C995', '#F18B8B', '#7FA8F8', '#D68BCB', '#A5B6C4'];
+const numberOrNull = (value: unknown): number | null => {
+  if (value === '' || value === null || value === undefined) return null;
+  const valueAsNumber = Number(value);
+  return Number.isFinite(valueAsNumber) ? valueAsNumber : null;
+};
+
+export const UniversalGraph: React.FC<Props> = ({ config }) => {
+  const { theme } = useTheme();
+  const dark = theme === 'dark';
+  const [kind, setKind] = useState<GraphKind>('line');
+  const [bins, setBins] = useState(10);
+  const [histogramSeries, setHistogramSeries] = useState(config.series[0]?.id ?? '');
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const svgId = `universal-graph-${id}`;
+
+  const cleanRows = useMemo(() => config.rows.map(row => {
+    const output: Record<string, string | number | null> = { x: numberOrNull(row.x) };
+    config.series.forEach(series => { output[series.id] = numberOrNull(row[series.id]); });
+    return output;
+  }).filter(row => row.x !== null), [config.rows, config.series]);
+
+  const histogram = useMemo(() => {
+    const values = cleanRows.map(row => numberOrNull(row[histogramSeries])).filter((v): v is number => v !== null);
+    if (!values.length) return [];
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const count = Math.max(2, Math.min(40, bins));
+    const width = max === min ? 1 : (max - min) / count;
+    const buckets = Array.from({ length: count }, (_, index) => ({
+      bin: max === min ? min.toPrecision(4) : `${(min + index * width).toPrecision(3)}–${(min + (index + 1) * width).toPrecision(3)}`,
+      midpoint: max === min ? min : min + (index + 0.5) * width,
+      frequency: 0,
+    }));
+    values.forEach(value => {
+      const index = max === min ? 0 : Math.min(count - 1, Math.floor((value - min) / width));
+      buckets[index].frequency += 1;
+    });
+    return buckets;
+  }, [cleanRows, histogramSeries, bins]);
+
+  const surface = dark ? '#111820' : '#ffffff';
+  const grid = dark ? '#293744' : '#e7edf2';
+  const axis = dark ? '#91a2b2' : '#64748b';
+  const text = dark ? '#e7eef5' : '#172536';
+  const selectClass = `rounded-lg px-3 py-2 text-xs outline-none border ${dark ? 'bg-[#17212b] border-white/10 text-slate-200' : 'bg-white border-slate-200 text-slate-700'}`;
+
+  const exportGraph = async () => {
+    await exportSVGToPNG(svgId, (config.title || 'engineering-graph').toLowerCase().replace(/[^a-z0-9]+/g, '_'), surface);
+  };
+
+  const chartData = kind === 'histogram' ? histogram : cleanRows;
+  const chartMargin = { top: 12, right: 24, bottom: 12, left: 8 };
+  const shared = {
+    data: chartData,
+    margin: chartMargin,
+  };
+  const xAxis = kind === 'histogram'
+    ? <XAxis dataKey="bin" tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} />
+    : <XAxis dataKey="x" type={kind === 'scatter' ? 'number' : 'number'} domain={['auto', 'auto']} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
+  const yAxis = <YAxis yAxisId="left" tick={{ fill: axis, fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: kind === 'histogram' ? 'Frequency' : `${config.yLeftLabel} ${config.yLeftUnit ? `(${config.yLeftUnit})` : ''}`, angle: -90, position: 'insideLeft', fill: axis, fontSize: 11 }} />;
+  const commonChildren = <>
+    <CartesianGrid stroke={grid} strokeDasharray="3 5" vertical={false} />
+    {xAxis}{yAxis}
+    <Tooltip contentStyle={{ background: surface, border: `1px solid ${grid}`, borderRadius: 10, color: text, fontSize: 12 }} />
+    {kind !== 'histogram' && <Legend wrapperStyle={{ color: axis, fontSize: 12 }} />}
+  </>;
+
+  const renderSeries = () => {
+    if (kind === 'histogram') {
+      return <Bar dataKey="frequency" name="Frequency" fill="#55C7D8" radius={[5, 5, 0, 0]} />;
+    }
+    if (kind === 'bar') {
+      return config.series.map((series, index) => <Bar key={series.id} dataKey={series.id} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} radius={[4, 4, 0, 0]} />);
+    }
+    if (kind === 'area') {
+      return config.series.map((series, index) => <Area key={series.id} type="monotone" dataKey={series.id} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} fill={series.color || PALETTE[index % PALETTE.length]} fillOpacity={0.16} connectNulls={false} />);
+    }
+    if (kind === 'scatter') {
+      return config.series.map((series, index) => <Scatter key={series.id} data={cleanRows.filter(row => numberOrNull(row[series.id]) !== null)} dataKey={series.id} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} />);
+    }
+    return config.series.map((series, index) => <Line key={series.id} type={kind === 'step' ? 'stepAfter' : kind === 'curve' ? 'monotone' : 'linear'} dataKey={series.id} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} strokeWidth={2.4} dot={kind === 'line'} activeDot={{ r: 5 }} connectNulls={false} isAnimationActive={false} />);
+  };
+
+  return (
+    <section className={`overflow-hidden rounded-2xl border ${dark ? 'border-white/[0.08] bg-[#101820]' : 'border-slate-200 bg-white'}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-500/15">
+        <div className="min-w-0">
+          <div className={`flex items-center gap-2 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}><Activity size={16} className="text-primary-400" /> {config.title || 'Graph workspace'}</div>
+          <p className="mt-1 text-[11px] text-slate-500">Universal plotting · live dataset</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Graph type" value={kind} onChange={event => setKind(event.target.value as GraphKind)} className={selectClass}>
+            <option value="line">Line</option><option value="curve">Smooth curve</option><option value="step">Step</option><option value="area">Area</option><option value="bar">Bar / column</option><option value="scatter">Scatter</option><option value="histogram">Histogram</option>
+          </select>
+          {kind === 'histogram' && <>
+            <select aria-label="Histogram data series" value={histogramSeries} onChange={event => setHistogramSeries(event.target.value)} className={selectClass}>
+              {config.series.map(series => <option key={series.id} value={series.id}>{series.label}</option>)}
+            </select>
+            <label className={`flex items-center gap-2 text-xs ${dark ? 'text-slate-400' : 'text-slate-600'}`}>Bins <input aria-label="Histogram bins" type="number" min={2} max={40} value={bins} onChange={event => setBins(Math.max(2, Math.min(40, Number(event.target.value) || 2)))} className={`w-14 rounded-md px-2 py-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-100 text-slate-900'}`} /></label>
+          </>}
+          <button type="button" onClick={exportGraph} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-primary-400 hover:bg-primary-500/10 transition-colors"><Download size={14} /> PNG</button>
+        </div>
+      </div>
+      <div className="h-[390px] w-full px-3 py-4" id={svgId}>
+        {chartData.length === 0 || (kind === 'histogram' ? histogram.length === 0 : !config.series.length) ? (
+          <div className="h-full grid place-items-center text-sm text-slate-500">Add valid numeric measurements to display this graph.</div>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            {kind === 'histogram' ? (
+              <BarChart {...shared}>{commonChildren}{renderSeries()}</BarChart>
+            ) : kind === 'bar' ? (
+              <BarChart {...shared}>{commonChildren}{renderSeries()}</BarChart>
+            ) : kind === 'area' ? (
+              <AreaChart {...shared}>{commonChildren}{renderSeries()}</AreaChart>
+            ) : kind === 'scatter' ? (
+              <ScatterChart {...shared}>{commonChildren}{xAxis}{yAxis}{renderSeries()}</ScatterChart>
+            ) : (
+              <LineChart {...shared}>{commonChildren}{renderSeries()}</LineChart>
+            )}
+          </ResponsiveContainer>
+        )}
+      </div>
+      <div className={`px-5 py-3 border-t text-[11px] ${dark ? 'border-white/[0.06] text-slate-500' : 'border-slate-100 text-slate-500'}`}>
+        {kind === 'histogram' ? 'Distribution of the selected Y-series values.' : 'Select another plot type at any time; the source dataset remains unchanged.'}
+      </div>
+    </section>
+  );
+};
