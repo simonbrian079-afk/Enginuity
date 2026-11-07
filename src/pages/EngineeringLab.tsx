@@ -19,6 +19,7 @@ import { MeasurementPanel } from '../components/lab/MeasurementPanel';
 import { LabGraph } from '../components/lab/LabGraph';
 import { DataAnalysisPanel } from '../components/lab/DataAnalysisPanel';
 import { runSimulation } from '../services/lab/allSimulations';
+import { exportToCSV } from '../lib/graphUtils';
 
 import type {
   TableGraphConfig,
@@ -94,38 +95,7 @@ function toGraphConfig(
   };
 }
 
-function exportToCsv(config: TableGraphConfig, filename: string) {
-  if (!config.rows.length) return;
 
-  const escapeCsvValue = (value: unknown): string => {
-    let text = String(value ?? '');
-    if (typeof value === 'string' && !Number.isFinite(Number(text)) && /^[\s]*[=+@-]/.test(text)) text = "'" + text;
-    return `"${text.replace(/"/g, '""')}"`;
-  };
-
-  const headers = [
-    `${config.xLabel || 'X'}${config.xUnit ? ` (${config.xUnit})` : ''}`,
-    ...config.series.map((series) => `${series.label}${series.unit ? ` (${series.unit})` : ''}`),
-  ];
-  const csvContent = [
-    headers.map(escapeCsvValue).join(','),
-    ...config.rows.map((row) => [
-      row.x,
-      ...config.series.map((series) => row[series.id] ?? ''),
-    ].map(escapeCsvValue).join(',')),
-  ].join('\r\n');
-
-  const blob = new Blob(['\uFEFF', csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  const safeFilename = filename.replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'engineering_data';
-  link.href = url;
-  link.download = `${safeFilename}_data.csv`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 // ── Preset Samples ────────────────────────────────────────────────────────
 
@@ -403,7 +373,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
           <button
             type="button"
             onClick={() =>
-              exportToCsv(graphConfig, title || 'custom_plot')
+              exportToCSV(graphConfig)
             }
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
               isDark
@@ -1009,7 +979,7 @@ export default function EngineeringLab() {
           <button
             type="button"
             onClick={() =>
-              exportToCsv(rcGraphConfig, 'rc_circuit')
+              exportToCSV(rcGraphConfig)
             }
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
               isDark
