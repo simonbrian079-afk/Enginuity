@@ -75,7 +75,7 @@ function toGraphConfig(
     yRightUnit: secondUnit,
     series: [
       { id: 'y1', label: result.yLabel, unit: firstUnit, color: '#E7B85C', yAxis: 'left', style: 'solid' },
-      { id: 'y2', label: result.y2Label, unit: secondUnit, color: '#39C6D6', yAxis: 'right', style: 'solid' },
+      { id: 'y2', label: result.y2Label, unit: secondUnit, color: '#8FA6C4', yAxis: 'right', style: 'solid' },
     ],
     rows: result.data.map((d, i) => ({ id: `pt-${i}`, x: d.x, y1: d.y1, y2: d.y2 })),
   };
@@ -99,7 +99,7 @@ const INITIAL_SERIES: CustomSeriesConfig[] = [
     id: 'y2',
     label: 'Current (I1)',
     unit: 'mA',
-    color: '#22d3ee',
+    color: '#8FA6C4',
     yAxis: 'right',
     style: 'dashed',
     showTrendline: false,
