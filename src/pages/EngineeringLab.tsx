@@ -956,20 +956,14 @@ export default function EngineeringLab() {
         {/* Global Export for RC Simulator */}
 
         {(activeTab === 'rc' || activeTab === 'rl') && (
-          <button
-            type="button"
-            onClick={() =>
-              exportToCSV(experimentGraphConfig)
-            }
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
-              isDark
-                ? 'bg-primary-500/10 text-primary-400 border border-primary-500/30 hover:bg-primary-500/20'
-                : 'bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100'
-            }`}
-          >
-            <Download size={16} />
-            Export Data
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => exportToCSV(experimentGraphConfig)} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${isDark ? 'bg-primary-500/10 text-primary-400 border border-primary-500/30 hover:bg-primary-500/20' : 'bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100'}`}>
+              <Download size={16} /> Export Data
+            </button>
+            <button type="button" onClick={() => exportLabReport(experimentGraphConfig, Object.entries(simResult.summary).map(([name, value]) => [name, value]), simResult.explanations.join(' '))} className={`px-3 py-2 rounded-lg text-xs font-semibold ${isDark ? 'text-cyan-300 hover:bg-cyan-500/10' : 'text-cyan-700 hover:bg-cyan-50'}`}>
+              Lab report
+            </button>
+          </div>
         )}
       </div>
 
