@@ -70,7 +70,7 @@ export const ParameterControls: React.FC<Props> = ({ params, onChange, experimen
         ))}
         <div className="sm:col-span-2">
           <label htmlFor="lab-mode" className="block text-xs font-medium text-slate-400 mb-2">Operating condition</label>
-          <select id="lab-mode" value={params.mode ?? modeOptions[0].value} onChange={event => onChange({ ...params, mode: event.target.value as ExperimentParams['mode'] })} className={`w-full border-b py-2 text-sm outline-none ${dark ? 'bg-[#111820] border-white/15 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`}>
+          <select id="lab-mode" value={modeOptions.some(option => option.value === params.mode) ? params.mode : modeOptions[0].value} onChange={event => onChange({ ...params, mode: event.target.value as ExperimentParams['mode'] })} className={`w-full border-b py-2 text-sm outline-none ${dark ? 'bg-[#111820] border-white/15 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`}>
             {modeOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </div>
