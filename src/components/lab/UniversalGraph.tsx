@@ -27,7 +27,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   const [bins, setBins] = useState(10);
   const [histogramSeries, setHistogramSeries] = useState(config.series[0]?.id ?? '');
   // Keep the selected signal valid when a user removes or renames plotted series.
-  const activeHistogramSeries = config.series.some(series => series.id === activeHistogramSeries)
+  const activeHistogramSeries = config.series.some(series => series.id === histogramSeries)
     ? histogramSeries
     : config.series[0]?.id ?? '';
   const [equation, setEquation] = useState('sin(x)');
