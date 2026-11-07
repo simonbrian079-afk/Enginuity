@@ -329,7 +329,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
       {/* Plot Settings and Axis Configuration */}
 
       <div
-        className={`rounded-xl p-5 sm:p-6 space-y-6 ${isDark ? 'bg-[#10161D]/75' : 'bg-white/70'}`}
+        className="space-y-6"
       >
         <div className="flex items-center justify-between pb-4 border-b border-slate-700/20">
           <div className="flex items-center gap-2">
@@ -518,7 +518,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             {seriesList.map((series) => (
               <div
                 key={series.id}
-                className={`p-3 border-l-2 flex flex-col space-y-2.5 ${isDark ? 'bg-white/[0.025] border-white/10' : 'bg-slate-50/70 border-slate-200'}`}
+                className={`py-3 flex flex-col space-y-2.5 border-b ${isDark ? 'border-white/10' : 'border-slate-200'}`}
               >
                 <div className="flex items-center justify-between">
 
@@ -699,7 +699,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
         <div className="lg:col-span-5 space-y-4">
           <div
-            className={`rounded-xl p-4 space-y-4 ${isDark ? 'bg-[#10161D]/75' : 'bg-white/70'}`}
+            className="space-y-4"
           >
             <div className="flex items-center justify-between">
 
@@ -746,32 +746,28 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             <div className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
               <Database size={12} /> {dataSource === 'sample' ? 'Illustrative sample dataset — replace it with measured data or import a CSV.' : 'Modified dataset — verify values before treating them as experimental measurements.'}
             </div>
-            <div className="overflow-x-auto max-h-[420px] overflow-y-auto border-y border-white/10">
+            <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl">
               <table className="w-full text-left text-xs font-mono">
 
                 <thead
-                  className={`sticky top-0 ${
-                    isDark
-                      ? 'bg-dark-900 text-slate-400'
-                      : 'bg-slate-100 text-slate-600'
-                  }`}
+                  className={`sticky top-0 backdrop-blur-md ${isDark ? 'bg-[#101820]/95 text-slate-400' : 'bg-white/95 text-slate-600'}`}
                 >
                   <tr>
-                    <th className="p-3 border-b border-white/10 text-primary-400">
+                    <th className="px-3 py-3 text-primary-400 font-semibold">
                       X ({xUnit || 'val'})
                     </th>
 
                     {seriesList.map((series) => (
                       <th
                         key={series.id}
-                        className="p-2.5 border-b border-white/10"
+                        className="px-3 py-3 font-semibold"
                         style={{ color: series.color }}
                       >
                         {series.label} ({series.unit})
                       </th>
                     ))}
 
-                    <th className="p-2.5 border-b border-white/10 w-8" />
+                    <th className="px-2 py-3 w-8" />
                   </tr>
                 </thead>
 
@@ -789,7 +785,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                           : 'hover:bg-slate-50'
                       }
                     >
-                      <td className="p-1">
+                      <td className="px-2 py-1.5">
                         <input
                           type="number"
                           step="any"
@@ -801,7 +797,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                               e.target.value
                             )
                           }
-                          className={`w-full px-2 py-1 rounded bg-transparent outline-none font-mono ${
+                          className={`w-full px-2 py-1.5 rounded-md bg-transparent outline-none font-mono transition-colors ${
                             isDark
                               ? 'focus:bg-dark-900 text-white'
                               : 'focus:bg-white text-slate-900'
@@ -831,7 +827,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                         </td>
                       ))}
 
-                      <td className="p-1 text-center">
+                      <td className="px-2 py-1.5 text-center">
                         <button
                           type="button"
                           onClick={() => removeRow(rowIndex)}
