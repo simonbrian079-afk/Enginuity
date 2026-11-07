@@ -296,3 +296,88 @@
   .eng-lab-studio .eng-lab-inspector > div > .flex.items-center.justify-between { flex-wrap: wrap; }
   .eng-lab-studio .eng-lab-inspector > div > .flex.items-center.justify-between > div { min-width: 0; }
 }
+
+
+/* Final consistency pass: the Lab should read as one instrument suite. */
+.eng-lab-shell .eng-lab-advanced > :first-child {
+  gap: .2rem .65rem;
+  padding-bottom: .7rem;
+  border-bottom: 1px solid var(--lab-line);
+}
+.eng-lab-shell .eng-lab-advanced > :first-child button {
+  min-height: 2.65rem;
+  padding: .72rem .85rem;
+  letter-spacing: .005em;
+}
+.eng-lab-shell .eng-lab-advanced > :first-child button:focus-visible,
+.eng-lab-shell .eng-lab-view-switch button:focus-visible {
+  outline-offset: 2px;
+}
+.eng-lab-shell .eng-lab-advanced section.rounded-2xl {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .055);
+}
+.eng-lab-shell.is-dark .eng-lab-advanced section.rounded-2xl {
+  background-image: linear-gradient(145deg, rgba(255,255,255,.018), transparent 55%);
+}
+.eng-lab-shell .eng-lab-advanced input[type="range"] {
+  width: 100%;
+  min-height: 1.1rem;
+}
+.eng-lab-shell .eng-lab-advanced input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+}
+.eng-lab-shell .eng-lab-advanced label > input[type="number"],
+.eng-lab-shell .eng-lab-advanced label > input:not([type="range"]):not([type="checkbox"]) {
+  min-height: 2.45rem;
+  border: 1px solid var(--lab-line);
+  border-radius: 8px;
+  padding: .55rem .7rem;
+}
+.eng-lab-shell .eng-lab-advanced label > input:focus-visible {
+  border-color: var(--lab-accent);
+}
+.eng-lab-shell .eng-lab-advanced button:not(:disabled) {
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.eng-lab-shell .eng-lab-advanced button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.eng-lab-shell .eng-lab-guide {
+  box-shadow: 0 8px 26px rgba(0,0,0,.035);
+}
+.eng-lab-shell .eng-lab-guide-copy h2 { color: inherit; }
+.eng-lab-shell .eng-lab-guide-copy p { max-width: 86ch; }
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector-trigger:hover {
+  color: var(--lab-accent-bright);
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector-trigger:focus-visible {
+  border-radius: 6px;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table tbody tr:hover {
+  background: rgba(216,173,88,.035);
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table tbody input:focus-visible {
+  outline-offset: 1px;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-primary-graph,
+.eng-lab-shell .eng-lab-advanced .eng-lab-primary-graph {
+  min-width: 0;
+}
+.eng-lab-shell .eng-lab-advanced select,
+.eng-lab-shell .eng-lab-advanced input:not([type="range"]):not([type="checkbox"]) {
+  max-width: 100%;
+}
+@media (max-width: 720px) {
+  .eng-lab-shell { padding-left: 1rem; padding-right: 1rem; }
+  .eng-lab-shell .eng-lab-advanced > :first-child {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+  .eng-lab-shell .eng-lab-advanced > :first-child::-webkit-scrollbar { display: none; }
+  .eng-lab-shell .eng-lab-advanced > :first-child button { flex: 0 0 auto; }
+  .eng-lab-shell .eng-lab-advanced .grid {
+    min-width: 0;
+  }
+}
