@@ -115,8 +115,9 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
       return left.y + (right.y - left.y) * ratio;
     });
     const mean = values.reduce((sum, value) => sum + value, 0) / count;
-    const windowed = values.map((value, index) => (value - mean) * (0.5 - 0.5 * Math.cos(2 * Math.PI * index / (count - 1))));
-    const windowSum = windowed.reduce((sum, value) => sum + (0.5 - 0.5 * Math.cos(2 * Math.PI * windowed.indexOf(value) / (count - 1))), 0);
+    const windowWeights = values.map((_, index) => 0.5 - 0.5 * Math.cos(2 * Math.PI * index / (count - 1)));
+    const windowed = values.map((value, index) => (value - mean) * windowWeights[index]);
+    const windowSum = windowWeights.reduce((sum, weight) => sum + weight, 0);
     const sampleRate = 1 / (step * secondsPerUnit);
     return Array.from({ length: Math.floor(count / 2) + 1 }, (_, bin) => {
       let real = 0;
