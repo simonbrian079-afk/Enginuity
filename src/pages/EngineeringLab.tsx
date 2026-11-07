@@ -997,7 +997,7 @@ export default function EngineeringLab() {
 
       <div className="pt-2">
 
-        {activeTab === 'rc' && (
+        {activeTab === 'rc' || activeTab === 'rl' ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
             <div className="lg:col-span-4 space-y-6">
@@ -1014,7 +1014,7 @@ export default function EngineeringLab() {
               <LabGraph config={experimentGraphConfig} />
             </div>
           </div>
-        )}
+        ) : null}
 
         {activeTab === 'plotter' && (
           <CustomPlotterTab isDark={isDark} />
