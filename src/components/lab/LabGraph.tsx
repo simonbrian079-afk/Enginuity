@@ -430,11 +430,20 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
 
             if (!points.length) return null;
 
-            const linePath = points
-              .map(
-                (point, index) =>
-                  `${index === 0 ? 'M' : 'L'} ${point.xPos.toFixed(2)} ${point.yPos.toFixed(2)}`
-              )
+            let previousPointWasValid = false;
+            const linePath = validRows
+              .map((row) => {
+                const value = finiteNumber(row[item.id]);
+                if (value === null) {
+                  previousPointWasValid = false;
+                  return '';
+                }
+
+                const command = previousPointWasValid ? 'L' : 'M';
+                previousPointWasValid = true;
+                return `${command} ${getX(Number(row.x)).toFixed(2)} ${getY(value, isRight).toFixed(2)}`;
+              })
+              .filter(Boolean)
               .join(' ');
 
             const fit = calculateLinearFit(
