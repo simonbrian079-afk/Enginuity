@@ -21,7 +21,7 @@ import { UniversalGraph } from '../components/lab/UniversalGraph';
 import { AdvancedLab } from '../components/lab/AdvancedLab';
 import { DataAnalysisPanel } from '../components/lab/DataAnalysisPanel';
 import { runSimulation } from '../services/lab/allSimulations';
-import { exportToCSV } from '../lib/graphUtils';
+import { exportLabReport, exportToCSV } from '../lib/graphUtils';
 
 import type {
   TableGraphConfig,
@@ -351,6 +351,13 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             </h3>
           </div>
 
+          <button
+            type="button"
+            onClick={() => exportLabReport(graphConfig, [], 'User-entered or imported measurement dataset. Review units, instrument calibration and source conditions before formal use.')}
+            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${isDark ? 'text-cyan-300 hover:bg-cyan-500/10' : 'text-cyan-700 hover:bg-cyan-50'}`}
+          >
+            <Download size={14} /> Report
+          </button>
           <button
             type="button"
             onClick={() =>
