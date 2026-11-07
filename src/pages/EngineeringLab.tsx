@@ -764,7 +764,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             </div>
 
             <div className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-              <Database size={12} /> {dataSource === 'sample' ? 'Illustrative sample dataset — replace it with measured data or import a CSV.' : 'User-entered or imported dataset.'}
+              <Database size={12} /> {dataSource === 'sample' ? 'Illustrative sample dataset — replace it with measured data or import a CSV.' : 'Modified dataset — verify values before treating them as experimental measurements.'}
             </div>
             <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-white/5">
               <table className="w-full text-left text-xs font-mono">
