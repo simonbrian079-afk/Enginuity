@@ -60,7 +60,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   const selectClass = `rounded-lg px-3 py-2 text-xs outline-none border ${dark ? 'bg-[#17212b] border-white/10 text-slate-200' : 'bg-white border-slate-200 text-slate-700'}`;
 
   const exportGraph = async () => {
-    const svg = document.querySelector(`#${svgId} svg`);
+    const svg = document.querySelector(`#${svgId}-container svg`);
     if (!(svg instanceof SVGElement)) return;
     svg.id = svgId;
     try {
@@ -127,7 +127,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
           <button type="button" onClick={exportGraph} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-primary-400 hover:bg-primary-500/10 transition-colors"><Download size={14} /> PNG</button>
         </div>
       </div>
-      <div className="h-[390px] w-full px-3 py-4" id={svgId}>
+      <div className="h-[390px] w-full px-3 py-4" id={`${svgId}-container`}>
         {chartData.length === 0 || (kind === 'histogram' ? histogram.length === 0 : !config.series.length) ? (
           <div className="h-full grid place-items-center text-sm text-slate-500">Add valid numeric measurements to display this graph.</div>
         ) : (
