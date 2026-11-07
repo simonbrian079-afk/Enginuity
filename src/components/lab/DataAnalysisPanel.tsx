@@ -123,8 +123,9 @@ function parseCsvForSeries(text: string, config: TableGraphConfig): DataRow[] {
 
   const headers = records[0];
   const normalizedHeaders = headers.map(normalizeHeader);
+  const normalizedXLabel = normalizeHeader(config.xLabel || 'x');
   const xIndex = normalizedHeaders.findIndex((header) =>
-    ['x', 'time', 'frequency', 'independentvariable'].includes(header)
+    ['x', 'time', 'frequency', 'independentvariable'].includes(header) || header === normalizedXLabel
   );
   const actualXIndex = xIndex >= 0 ? xIndex : 0;
   const availableYColumns = headers.map((_, index) => index).filter((index) => index !== actualXIndex);
