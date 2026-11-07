@@ -122,6 +122,34 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     }
   };
 
+  const trendlines = useMemo(() => config.series
+    .filter(series => series.showTrendline)
+    .map(series => {
+      const points = cleanRows
+        .map(row => ({ x: Number(row.x), y: numberOrNull(row[series.id]) }))
+        .filter((point): point is { x: number; y: number } => point.y !== null)
+        .sort((a, b) => a.x - b.x);
+      if (points.length < 2) return null;
+      const transformed = points.map(point => ({
+        x: config.xScale === 'logarithmic' ? Math.log10(point.x) : point.x,
+        y: point.y,
+        rawX: point.x,
+      }));
+      const meanX = transformed.reduce((sum, point) => sum + point.x, 0) / transformed.length;
+      const meanY = transformed.reduce((sum, point) => sum + point.y, 0) / transformed.length;
+      const varianceX = transformed.reduce((sum, point) => sum + (point.x - meanX) ** 2, 0);
+      if (varianceX <= 0) return null;
+      const covariance = transformed.reduce((sum, point) => sum + (point.x - meanX) * (point.y - meanY), 0);
+      const slope = covariance / varianceX;
+      const intercept = meanY - slope * meanX;
+      return {
+        series,
+        data: transformed.map(point => ({ x: point.rawX, trend: slope * point.x + intercept })),
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null),
+  [config.series, config.xScale, cleanRows]);
+
   const spectrumRows = useMemo<Record<string, string | number | null>[]>(() => {
     const source = cleanRows.map(row => ({ x: Number(row.x), y: numberOrNull(row[activeHistogramSeries]) }))
       .filter((point): point is { x: number; y: number } => point.y !== null)
@@ -200,7 +228,37 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     if (kind === 'scatter') {
       return activeSeries.map((series, index) => <Scatter key={series.id} data={plottedRows.filter(row => numberOrNull(row[series.id]) !== null)} dataKey={series.id} yAxisId={series.yAxis} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} />);
     }
-    return activeSeries.map((series, index) => <Line key={series.id} type={kind === 'step' ? 'stepAfter' : kind === 'curve' ? 'monotone' : 'linear'} dataKey={series.id} yAxisId={series.yAxis} name={series.label} stroke={series.color || PALETTE[index % PALETTE.length]} strokeWidth={2.4} dot={kind === 'line'} activeDot={{ r: 5 }} connectNulls={false} isAnimationActive={false} />);
+    return <>
+      {activeSeries.map((series, index) => <Line
+        key={series.id}
+        type={kind === 'step' ? 'stepAfter' : kind === 'curve' ? 'monotone' : 'linear'}
+        dataKey={series.id}
+        yAxisId={series.yAxis}
+        name={series.label}
+        stroke={series.color || PALETTE[index % PALETTE.length]}
+        strokeWidth={2.4}
+        strokeDasharray={series.style === 'dashed' ? '7 5' : series.style === 'dotted' ? '2 4' : undefined}
+        strokeOpacity={series.style === 'scatter' ? 0 : 1}
+        dot={series.style === 'scatter' ? { r: 3, fill: series.color || PALETTE[index % PALETTE.length], strokeWidth: 0 } : kind === 'line'}
+        activeDot={{ r: 5 }}
+        connectNulls={false}
+        isAnimationActive={false}
+      />)}
+      {trendlines.map(({ series, data }) => <Line
+        key={`trend-${series.id}`}
+        data={data}
+        dataKey="trend"
+        yAxisId={series.yAxis}
+        name={`${series.label} · linear fit`}
+        stroke={series.color}
+        strokeWidth={1.6}
+        strokeDasharray="5 5"
+        dot={false}
+        activeDot={false}
+        connectNulls={false}
+        isAnimationActive={false}
+      />)}
+    </>;
   };
 
   return (
