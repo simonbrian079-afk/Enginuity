@@ -33,7 +33,8 @@ interface RCParams {
   vs?: number;
   r?: number;
   c?: number;
-  mode?: 'charging' | 'discharging';
+  l?: number;
+  mode?: 'charging' | 'discharging' | 'energizing' | 'de-energizing';
 }
 
 interface CustomSeriesConfig {
@@ -57,41 +58,23 @@ interface CustomTableRow {
 function toGraphConfig(
   result: ReturnType<typeof runSimulation>
 ): TableGraphConfig {
+  const firstIsCurrent = result.yLabel.toLowerCase().includes('current');
+  const firstUnit = firstIsCurrent ? 'mA' : 'V';
+  const secondUnit = firstIsCurrent ? 'V' : 'mA';
   return {
     title: result.title,
-    xLabel: 'Time',
+    xLabel: result.xLabel,
     xUnit: 'ms',
     xScale: 'linear',
     yLeftLabel: result.yLabel,
-    yLeftUnit: 'V',
+    yLeftUnit: firstUnit,
     yRightLabel: result.y2Label,
-    yRightUnit: 'mA',
-
+    yRightUnit: secondUnit,
     series: [
-      {
-        id: 'y1',
-        label: 'Capacitor Voltage',
-        unit: 'V',
-        color: '#F0C46E',
-        yAxis: 'left',
-        style: 'solid',
-      },
-      {
-        id: 'y2',
-        label: 'Current',
-        unit: 'mA',
-        color: '#22d3ee',
-        yAxis: 'right',
-        style: 'solid',
-      },
+      { id: 'y1', label: result.yLabel, unit: firstUnit, color: '#E7B85C', yAxis: 'left', style: 'solid' },
+      { id: 'y2', label: result.y2Label, unit: secondUnit, color: '#39C6D6', yAxis: 'right', style: 'solid' },
     ],
-
-    rows: result.data.map((d, i) => ({
-      id: `pt-${i}`,
-      x: d.x,
-      y1: d.y1,
-      y2: d.y2,
-    })),
+    rows: result.data.map((d, i) => ({ id: `pt-${i}`, x: d.x, y1: d.y1, y2: d.y2 })),
   };
 }
 
@@ -903,7 +886,7 @@ export default function EngineeringLab() {
   const isDark = theme === 'dark';
 
   const [activeTab, setActiveTab] =
-    useState<'rc' | 'plotter'>('rc');
+    useState<'rc' | 'rl' | 'plotter'>('rc');
 
   const [params, setParams] = useState<RCParams>({
     vs: 10,
@@ -913,11 +896,13 @@ export default function EngineeringLab() {
   });
 
   const simResult = useMemo(
-    () => runSimulation({ type: 'rc', ...params }),
-    [params]
+    () => activeTab === 'rl'
+      ? runSimulation({ type: 'rl', vs: params.vs, r: params.r, l: params.l, mode: params.mode === 'de-energizing' ? 'de-energizing' : 'energizing' })
+      : runSimulation({ type: 'rc', vs: params.vs, r: params.r, c: params.c, mode: params.mode === 'discharging' ? 'discharging' : 'charging' }),
+    [activeTab, params]
   );
 
-  const rcGraphConfig = useMemo(
+  const experimentGraphConfig = useMemo(
     () => toGraphConfig(simResult),
     [simResult]
   );
@@ -925,8 +910,13 @@ export default function EngineeringLab() {
   const tabs = [
     {
       id: 'rc' as const,
-      label: 'RC Simulator',
+      label: 'RC Transient',
       icon: <FlaskConical size={14} />,
+    },
+    {
+      id: 'rl' as const,
+      label: 'RL Transient',
+      icon: <LineChart size={14} />,
     },
     {
       id: 'plotter' as const,
@@ -968,18 +958,18 @@ export default function EngineeringLab() {
             <BookOpen className="w-4 h-4" />
 
             <span>
-              RC transient simulation, measurement tables, plotting and numerical analysis
+              Transient experiments, measurement and scientific data analysis
             </span>
           </p>
         </div>
 
         {/* Global Export for RC Simulator */}
 
-        {activeTab === 'rc' && (
+        {activeTab !== 'plotter' && (
           <button
             type="button"
             onClick={() =>
-              exportToCSV(rcGraphConfig)
+              exportToCSV(experimentGraphConfig)
             }
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
               isDark
@@ -1034,13 +1024,14 @@ export default function EngineeringLab() {
               <ParameterControls
                 params={params}
                 onChange={setParams}
+                experimentType={activeTab}
               />
 
               <MeasurementPanel result={simResult} />
             </div>
 
             <div className="lg:col-span-8">
-              <LabGraph config={rcGraphConfig} />
+              <LabGraph config={experimentGraphConfig} />
             </div>
           </div>
         )}
