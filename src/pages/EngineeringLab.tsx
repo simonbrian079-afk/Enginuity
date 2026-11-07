@@ -366,7 +366,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 isDark ? 'text-white' : 'text-slate-900'
               }`}
             >
-              Plot & Axes Setup (MATLAB Style)
+              Plot Configuration
             </h3>
           </div>
 
