@@ -41,8 +41,8 @@ export const AdvancedLab: React.FC = () => {
       const r1 = overdamped ? -alpha + root : 0;
       const r2 = overdamped ? -alpha - root : 0;
       const slowRate = overdamped ? Math.abs(r1) : alpha;
-      const duration = Math.min(0.2, Math.max(1e-6, 6 / Math.max(slowRate, 1e-9)));
-      const count = 500;
+      const duration = Math.min(0.2, Math.max(1e-6, underdamped ? Math.max(6 / Math.max(alpha, 1e-9), 10 * 2 * Math.PI / wd) : 6 / Math.max(slowRate, 1e-9)));
+      const count = 1000;
       const rows: Row[] = Array.from({ length: count + 1 }, (_, index) => {
         const time = duration * index / count;
         const decay = Math.exp(-alpha * time);
@@ -94,11 +94,13 @@ export const AdvancedLab: React.FC = () => {
     if (module === 'rectifier') {
       const peak = vs * Math.SQRT2;
       let capacitorVoltage = 0;
+      let previousTime = 0;
       const rows = Array.from({ length: 501 }, (_, index) => {
         const time = index / 500 / frequency * (rectifier === 'full' ? 2 : 1);
         const raw = peak * Math.sin(2 * Math.PI * frequency * time);
         const rectified = Math.max(0, (rectifier === 'full' ? Math.abs(raw) : raw) - (rectifier === 'full' ? 1.4 : 0.7));
-        const dt = index === 0 ? 0 : 1 / (500 * frequency);
+        const dt = index === 0 ? 0 : time - previousTime;
+        previousTime = time;
         const discharged = capacitorVoltage * Math.exp(-dt / (resistance * capacitance));
         const output = smoothing ? Math.max(rectified, discharged) : rectified;
         capacitorVoltage = output;
@@ -133,7 +135,7 @@ export const AdvancedLab: React.FC = () => {
     const rms = vs / Math.sqrt(2);
     return {
       config: makeConfig('Oscilloscope · live reference signal', 'Time', 'ms', 'Voltage', 'V', rows, 'Channel A'),
-      metrics: [['Waveform', 'Sine'], ['Frequency', `${frequency} Hz`], ['AC voltage RMS', `${rms.toFixed(2)} V`], ['Peak-to-peak', `${(2 * vs).toFixed(2)} V`], ['Load current RMS', `${(rms / resistance * 1000).toFixed(3)} mA`], ['Load resistance', `${resistance} Ω`]],
+      metrics: [['Waveform', 'Sine'], ['Frequency', `${frequency} Hz`], ['AC voltage RMS', `${rms.toFixed(2)} V`], ['DC voltage', '0.00 V'], ['Peak-to-peak', `${(2 * vs).toFixed(2)} V`], ['Load current RMS', `${(rms / resistance * 1000).toFixed(3)} mA`], ['Load resistance', `${resistance} Ω`]],
       theory: 'The scope displays a generated reference signal. RMS, peak and peak-to-peak readings are calculated from the configured sine wave; this is a software instrument model, not a physical hardware connection.',
     };
   }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter, smoothing]);
