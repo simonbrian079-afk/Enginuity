@@ -121,11 +121,11 @@ function parseCsvForSeries(text: string, config: TableGraphConfig): DataRow[] {
     const byId = headers.findIndex((header) => header.trim().toLowerCase() === series.id.toLowerCase());
     const normalizedLabel = normalizeHeader(series.label);
     const byLabel = normalizedHeaders.findIndex((header) => header === normalizedLabel || (normalizedLabel.length > 2 && header.startsWith(normalizedLabel)));
-    const index = byId >= 0 ? byId : byLabel >= 0 ? byLabel : availableYColumns[seriesIndex];
+    const index = byId >= 0 ? byId : byLabel >= 0 ? byLabel : (availableYColumns[seriesIndex] ?? -1);
     return { id: series.id, index };
   });
 
-  if (!config.series.length || mappings.some((mapping) => mapping.index === undefined || mapping.index === actualXIndex || mapping.index < 0)) {
+  if (!config.series.length || mappings.some((mapping) => mapping.index === actualXIndex || mapping.index < 0)) {
     throw new Error('Could not match every plotted series to a CSV column. Include an X/time column and one column for each current series.');
   }
 
