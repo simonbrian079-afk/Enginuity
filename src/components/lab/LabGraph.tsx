@@ -29,7 +29,9 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
     xUnit,
     xScale,
     yLeftLabel,
+    yLeftUnit,
     yRightLabel,
+    yRightUnit,
     series = [],
     rows = [],
   } = config;
@@ -549,7 +551,7 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
             fontSize="11"
             fontWeight="bold"
           >
-            {yLeftLabel}
+            {yLeftLabel} {yLeftUnit ? `(${yLeftUnit})` : ''}
           </text>
 
           {yRightLabel && rightSeries.length > 0 && (
@@ -563,7 +565,7 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
               fontSize="11"
               fontWeight="bold"
             >
-              {yRightLabel}
+              {yRightLabel} {yRightUnit ? `(${yRightUnit})` : ''}
             </text>
           )}
         </svg>
