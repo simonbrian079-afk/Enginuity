@@ -249,6 +249,34 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
           <p className="text-[11px] text-slate-500">
             Population standard deviation. Linear regression uses X as the independent variable and the selected series as Y. Results use {stats.count} valid paired samples.
           </p>
+          <p className="text-xs font-mono text-slate-400">
+            Best-fit model: y = {format(stats.slope)}x {stats.intercept < 0 ? '−' : '+'} {format(Math.abs(stats.intercept))}
+          </p>
+          <div className={`overflow-x-auto rounded-xl border ${dark ? 'border-white/10' : 'border-slate-200'}`}>
+            <table className="w-full text-xs">
+              <thead className={dark ? 'bg-dark-900/70 text-slate-400' : 'bg-slate-50 text-slate-500'}>
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium">Series</th>
+                  <th className="px-3 py-2 text-right font-medium">Mean</th>
+                  <th className="px-3 py-2 text-right font-medium">Min</th>
+                  <th className="px-3 py-2 text-right font-medium">Max</th>
+                </tr>
+              </thead>
+              <tbody>
+                {config.series.map((series) => {
+                  const comparison = calculate(config.rows, series.id);
+                  return (
+                    <tr key={series.id} className={dark ? 'border-t border-white/5' : 'border-t border-slate-100'}>
+                      <td className="px-3 py-2 font-medium" style={{ color: series.color }}>{series.label}{series.unit ? ` (${series.unit})` : ''}</td>
+                      <td className="px-3 py-2 text-right font-mono">{comparison ? format(comparison.mean) : '—'}</td>
+                      <td className="px-3 py-2 text-right font-mono">{comparison ? format(comparison.min) : '—'}</td>
+                      <td className="px-3 py-2 text-right font-mono">{comparison ? format(comparison.max) : '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </section>
