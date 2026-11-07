@@ -19,6 +19,7 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [exportError, setExportError] = useState('');
 
   const generatedId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const svgId = `lab-graph-${generatedId}`;
@@ -38,7 +39,9 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
 
   const width = 760;
   const height = 340;
-  const padding = { top: 35, right: 60, bottom: 55, left: 65 };
+  const legendColumns = Math.max(1, Math.min(series.length, 2));
+  const legendRows = series.length ? Math.ceil(series.length / legendColumns) : 0;
+  const padding = { top: 28 + legendRows * 14, right: 60, bottom: 55, left: 65 };
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = height - padding.top - padding.bottom;
 
@@ -157,6 +160,7 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
   };
 
   const handleExport = async () => {
+    setExportError('');
     try {
       await exportSVGToPNG(
         svgId,
@@ -165,8 +169,8 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
           .replace(/[^a-z0-9]+/g, '_'),
         isDark ? '#0f172a' : '#ffffff'
       );
-    } catch (error) {
-      console.error('Graph export failed:', error);
+    } catch {
+      setExportError('PNG export failed. Try again after the graph has finished rendering.');
     }
   };
 
@@ -273,6 +277,34 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
           onMouseMove={handleMouseMove}
         >
 
+
+          {/* Embedded legend — included in PNG exports */}
+          {series.map((item, index) => {
+            const column = index % legendColumns;
+            const row = Math.floor(index / legendColumns);
+            const x = padding.left + column * (plotWidth / legendColumns);
+            const y = 15 + row * 14;
+            return (
+              <g key={`legend-${item.id}`} transform={`translate(${x}, ${y})`}>
+                {item.style === 'scatter' ? (
+                  <circle cx="5" cy="0" r="3.5" fill={item.color} />
+                ) : (
+                  <line
+                    x1="0"
+                    y1="0"
+                    x2="18"
+                    y2="0"
+                    stroke={item.color}
+                    strokeWidth="2.5"
+                    strokeDasharray={item.style === 'dashed' ? '6 4' : item.style === 'dotted' ? '2 4' : undefined}
+                  />
+                )}
+                <text x="24" y="3" fill={isDark ? '#cbd5e1' : '#475569'} fontSize="9" fontFamily="sans-serif">
+                  {item.label}{item.unit ? ` (${item.unit})` : ''}{item.showTrendline ? ' · fit' : ''}
+                </text>
+              </g>
+            );
+          })}
 
           {/* Grid and Y-axis values */}
           {gridRatios.map((ratio) => {
@@ -570,6 +602,8 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
           )}
         </svg>
       </div>
+
+      {exportError && <p role="alert" className="mt-2 text-xs text-rose-400">{exportError}</p>}
 
       {/* Logarithmic-axis notice */}
       {hasInvalidLogValues && (
