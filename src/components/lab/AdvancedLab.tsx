@@ -31,24 +31,35 @@ export const AdvancedLab: React.FC = () => {
 
   const result = useMemo(() => {
     if (module === 'rlc') {
-      const duration = Math.max(0.01, Math.min(0.2, 10 * Math.sqrt(inductance * capacitance), 12 * inductance / resistance));
+      const omega0 = 1 / Math.sqrt(inductance * capacitance);
+      const alpha = resistance / (2 * inductance);
+      const discriminant = alpha * alpha - omega0 * omega0;
+      const underdamped = discriminant < -1e-9 * omega0 * omega0;
+      const overdamped = discriminant > 1e-9 * omega0 * omega0;
+      const wd = underdamped ? Math.sqrt(-discriminant) : 0;
+      const root = overdamped ? Math.sqrt(discriminant) : 0;
+      const r1 = overdamped ? -alpha + root : 0;
+      const r2 = overdamped ? -alpha - root : 0;
+      const slowRate = overdamped ? Math.abs(r1) : alpha;
+      const duration = Math.min(0.2, Math.max(1e-6, 6 / Math.max(slowRate, 1e-9)));
       const count = 500;
-      const dt = duration / count;
-      let current = 0;
-      let capacitorVoltage = 0;
-      const derivative = (i: number, vc: number) => ({ di: (vs - resistance * i - vc) / inductance, dvc: i / capacitance });
-      const rows: Row[] = [];
-      for (let index = 0; index <= count; index++) {
-        const time = index * dt;
-        rows.push({ id: `rlc-${index}`, x: time * 1000, current: current * 1000, capacitor: capacitorVoltage });
-        if (index === count) break;
-        const k1 = derivative(current, capacitorVoltage);
-        const k2 = derivative(current + k1.di * dt / 2, capacitorVoltage + k1.dvc * dt / 2);
-        const k3 = derivative(current + k2.di * dt / 2, capacitorVoltage + k2.dvc * dt / 2);
-        const k4 = derivative(current + k3.di * dt, capacitorVoltage + k3.dvc * dt);
-        current += dt * (k1.di + 2 * k2.di + 2 * k3.di + k4.di) / 6;
-        capacitorVoltage += dt * (k1.dvc + 2 * k2.dvc + 2 * k3.dvc + k4.dvc) / 6;
-      }
+      const rows: Row[] = Array.from({ length: count + 1 }, (_, index) => {
+        const time = duration * index / count;
+        const decay = Math.exp(-alpha * time);
+        let capacitorVoltage: number;
+        let current: number;
+        if (underdamped) {
+          capacitorVoltage = vs * (1 - decay * (Math.cos(wd * time) + (alpha / wd) * Math.sin(wd * time)));
+          current = vs * capacitance * omega0 * omega0 / wd * decay * Math.sin(wd * time);
+        } else if (overdamped) {
+          capacitorVoltage = vs * (1 + (r2 * Math.exp(r1 * time) - r1 * Math.exp(r2 * time)) / (r1 - r2));
+          current = vs * capacitance * omega0 * omega0 * (Math.exp(r1 * time) - Math.exp(r2 * time)) / (r1 - r2);
+        } else {
+          capacitorVoltage = vs * (1 - decay * (1 + alpha * time));
+          current = vs * capacitance * alpha * alpha * time * decay;
+        }
+        return { id: `rlc-${index}`, x: time * 1000, current: current * 1000, capacitor: capacitorVoltage };
+      });
       return {
         config: {
           title: 'Series RLC · step response', xLabel: 'Time', xUnit: 'ms', xScale: 'linear' as const,
@@ -125,7 +136,7 @@ export const AdvancedLab: React.FC = () => {
       metrics: [['Waveform', 'Sine'], ['Frequency', `${frequency} Hz`], ['AC voltage RMS', `${rms.toFixed(2)} V`], ['Peak-to-peak', `${(2 * vs).toFixed(2)} V`], ['Load current RMS', `${(rms / resistance * 1000).toFixed(3)} mA`], ['Load resistance', `${resistance} Ω`]],
       theory: 'The scope displays a generated reference signal. RMS, peak and peak-to-peak readings are calculated from the configured sine wave; this is a software instrument model, not a physical hardware connection.',
     };
-  }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter]);
+  }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter, smoothing]);
 
   const modules: { id: Module; label: string; icon: React.ReactNode }[] = [
     { id: 'rlc', label: 'RLC transient', icon: <CircuitBoard size={15} /> },
