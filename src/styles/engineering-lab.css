@@ -383,80 +383,143 @@
 }
 
 
-/* Data Studio: a clear measurement → chart → analysis workflow. */
-.eng-lab-shell .eng-lab-studio {
+/* Data Studio: a predictable measurement → visualisation → analysis workflow. */
+.eng-lab-shell .eng-lab-studio { display: flex; flex-direction: column; gap: 1.1rem; }
+.eng-lab-shell .eng-lab-studio .eng-lab-view-switch { order: initial; margin-top: .1rem; }
+.eng-lab-shell .eng-lab-studio .eng-lab-data-layout,
+.eng-lab-shell .eng-lab-studio .eng-lab-primary-graph,
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector,
+.eng-lab-shell .eng-lab-studio > .hidden { order: initial; }
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table { padding: .25rem 0 .4rem; }
+.eng-lab-graph-header {
+  display: grid;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+  border-bottom: 1px solid var(--lab-line);
+}
+.eng-lab-graph-heading { min-width: 0; }
+.eng-lab-graph-toolbar {
   display: flex;
-  flex-direction: column;
-  gap: 1.15rem;
-}
-.eng-lab-shell .eng-lab-studio .eng-lab-data-layout {
-  order: 1;
-}
-.eng-lab-shell .eng-lab-studio .eng-lab-primary-graph {
-  order: 2;
-}
-.eng-lab-shell .eng-lab-studio .eng-lab-view-switch {
-  order: 3;
-  margin-top: .15rem;
-}
-.eng-lab-shell .eng-lab-studio > .hidden,
-.eng-lab-shell .eng-lab-studio > div:not(.eng-lab-inspector):not(.eng-lab-primary-graph):not(.eng-lab-view-switch):not(.eng-lab-data-layout) {
-  order: 4;
-}
-.eng-lab-shell .eng-lab-studio .eng-lab-inspector {
-  order: 5;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  min-width: 0;
 }
 .eng-lab-chart-type-control {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: .65rem;
-  padding: .4rem .55rem .4rem .8rem;
-  border: 1px solid rgba(216,173,88,.48);
+  gap: .8rem;
+  min-width: min(100%, 330px);
+  padding: .5rem .65rem .5rem .85rem;
+  border: 1px solid rgba(216,173,88,.38);
   border-radius: 10px;
-  background: rgba(216,173,88,.09);
+  background: linear-gradient(110deg, rgba(216,173,88,.12), rgba(216,173,88,.035));
 }
-.eng-lab-chart-type-control > span {
+.eng-lab-chart-type-control > label {
+  flex: 0 0 auto;
   color: var(--lab-accent-bright);
   font-size: .62rem;
   font-weight: 800;
   letter-spacing: .13em;
   white-space: nowrap;
 }
-.eng-lab-chart-type-control select {
-  min-width: 174px;
-  min-height: 2.35rem;
-  padding: .45rem 2rem .45rem .7rem;
-  border: 1px solid rgba(216,173,88,.26);
+.eng-lab-chart-type-select,
+.eng-lab-graph-option-select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  min-height: 2.45rem;
+  flex: 1 1 auto;
+  padding: .55rem 2.2rem .55rem .8rem;
+  border: 1px solid rgba(216,173,88,.28);
   border-radius: 7px;
   background-color: #17212b;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23d8ad58' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .7rem center;
   color: #f0cd83;
   font-size: .76rem;
   font-weight: 650;
   cursor: pointer;
 }
-.eng-lab-shell.is-light .eng-lab-chart-type-control select {
+.eng-lab-shell.is-light .eng-lab-chart-type-select,
+.eng-lab-shell.is-light .eng-lab-graph-option-select {
   background-color: #fffaf0;
   color: #78551b;
 }
-.eng-lab-shell .eng-lab-studio .eng-lab-data-table h4 {
-  font-size: .78rem;
+.eng-lab-graph-option {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.7rem;
+  padding: .35rem .55rem .35rem .7rem;
+  border: 1px solid var(--lab-line);
+  border-radius: 9px;
+  color: var(--lab-muted);
+  font-size: .66rem;
+  font-weight: 750;
   letter-spacing: .08em;
 }
-.eng-lab-shell .eng-lab-studio .eng-lab-data-table table tbody input {
-  min-height: 2.25rem;
+.eng-lab-graph-option input {
+  width: 4.2rem;
+  min-height: 2rem;
+  padding: .3rem .45rem;
+  border: 1px solid var(--lab-line);
+  border-radius: 6px;
+  background: rgba(100,116,139,.08);
+  color: inherit;
 }
-.eng-lab-shell .eng-lab-studio .eng-lab-data-table > div > .flex.items-center.justify-between {
+.eng-lab-equation-tools {
+  display: flex;
   flex-wrap: wrap;
-  gap: .75rem;
+  align-items: center;
+  gap: .55rem;
+  padding: .35rem .6rem;
+  border: 1px solid var(--lab-line);
+  border-radius: 9px;
+  color: var(--lab-muted);
+  font-size: .72rem;
+}
+.eng-lab-equation-tools label,
+.eng-lab-equation-tools > div { display: flex; align-items: center; gap: .4rem; }
+.eng-lab-equation-tools input:not([type="checkbox"]) {
+  min-width: 0;
+  width: 6rem;
+  min-height: 2rem;
+  padding: .3rem .45rem;
+  border: 1px solid var(--lab-line);
+  border-radius: 6px;
+  background: rgba(100,116,139,.08);
+  color: inherit;
+}
+.eng-lab-graph-export {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 2.65rem;
+  margin-left: auto;
+  padding: .55rem .85rem;
+  border: 1px solid rgba(216,173,88,.28);
+  border-radius: 8px;
+  color: var(--lab-accent-bright);
+  font-size: .72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background .18s ease, border-color .18s ease;
+}
+.eng-lab-graph-export:hover { background: rgba(216,173,88,.1); border-color: rgba(216,173,88,.55); }
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table h4 { font-size: .78rem; letter-spacing: .08em; }
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table table tbody input { min-height: 2.25rem; }
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table > div > .flex.items-center.justify-between { flex-wrap: wrap; gap: .75rem; }
+@media (min-width: 900px) {
+  .eng-lab-graph-toolbar { gap: .75rem; }
 }
 @media (max-width: 720px) {
-  .eng-lab-chart-type-control {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .eng-lab-chart-type-control select {
-    min-width: 0;
-    flex: 1;
-    max-width: 70%;
-  }
+  .eng-lab-graph-header { padding: 1rem; }
+  .eng-lab-graph-toolbar { align-items: stretch; }
+  .eng-lab-chart-type-control { width: 100%; min-width: 0; }
+  .eng-lab-chart-type-select { max-width: none; }
+  .eng-lab-graph-option { flex: 1 1 auto; }
+  .eng-lab-graph-export { margin-left: 0; }
 }
