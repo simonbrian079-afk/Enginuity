@@ -9,6 +9,12 @@ interface Props {
   config: TableGraphConfig;
 }
 
+const finiteNumber = (value: unknown): number | null => {
+  if (typeof value === 'string' && value.trim() === '') return null;
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
 export const LabGraph: React.FC<Props> = ({ config }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -37,9 +43,9 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
   const validRows = useMemo(
     () =>
       rows.filter((row) => {
-        const x = Number(row.x);
+        const x = finiteNumber(row.x);
 
-        if (!Number.isFinite(x)) return false;
+        if (x === null) return false;
 
         return xScale !== 'logarithmic' || x > 0;
       }),
@@ -85,8 +91,8 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
   const getSeriesValues = (selectedSeries: typeof series): number[] =>
     selectedSeries.flatMap((item) =>
       validRows
-        .map((row) => Number(row[item.id]))
-        .filter(Number.isFinite)
+        .map((row) => finiteNumber(row[item.id]))
+        .filter((value): value is number => value !== null)
     );
 
   const getDomain = (values: number[]): [number, number] => {
@@ -264,29 +270,7 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
           onMouseLeave={() => setHoverIndex(null)}
           onMouseMove={handleMouseMove}
         >
-          <defs>
-            {series.map((item) => (
-              <linearGradient
-                key={item.id}
-                id={`${svgId}-gradient-${item.id}`}
-                x1="0"
-                y1="0"
-                x2="0"
-                y2="1"
-              >
-                <stop
-                  offset="0%"
-                  stopColor={item.color}
-                  stopOpacity="0.25"
-                />
-                <stop
-                  offset="100%"
-                  stopColor={item.color}
-                  stopOpacity="0"
-                />
-              </linearGradient>
-            ))}
-          </defs>
+
 
           {/* Grid and Y-axis values */}
           {gridRatios.map((ratio) => {
@@ -388,9 +372,9 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
 
             const points = validRows
               .map((row) => {
-                const value = Number(row[item.id]);
+                const value = finiteNumber(row[item.id]);
 
-                if (!Number.isFinite(value)) return null;
+                if (value === null) return null;
 
                 return {
                   x: Number(row.x),
@@ -419,16 +403,13 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
               )
               .join(' ');
 
-            const areaPath =
-              points.length > 1
-                ? `${linePath} L ${points[points.length - 1].xPos} ${height - padding.bottom} L ${points[0].xPos} ${height - padding.bottom} Z`
-                : '';
-
             const fit = calculateLinearFit(
               validRows,
               item.id,
               xScale === 'logarithmic' ? Math.log10 : (x) => x
             );
+
+            const hasRegression = fit.formula !== 'Insufficient data' && fit.formula !== 'Vertical X values';
 
             const fitStartX =
               xScale === 'logarithmic'
@@ -466,15 +447,10 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
             return (
               <g key={item.id}>
                 {/* Area shading: not used for scatter plots */}
-                {areaPath && item.style !== 'scatter' && (
-                  <path
-                    d={areaPath}
-                    fill={`url(#${svgId}-gradient-${item.id})`}
-                  />
-                )}
+                
 
                 {/* Trendline */}
-                {item.showTrendline && points.length > 1 && (
+                {item.showTrendline && points.length > 1 && hasRegression && (
                   <line
                     x1={getX(fitStartX)}
                     y1={getY(fitStartY, isRight)}
@@ -530,9 +506,9 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
               />
 
               {series.map((item) => {
-                const value = Number(hoveredRow[item.id]);
+                const value = finiteNumber(hoveredRow[item.id]);
 
-                if (!Number.isFinite(value)) return null;
+                if (value === null) return null;
 
                 return (
                   <circle
@@ -629,7 +605,7 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
             >
               {item.label}:{' '}
               <strong>
-                {hoveredRow[item.id] ?? 'N/A'}
+                {finiteNumber(hoveredRow[item.id]) === null ? 'N/A' : hoveredRow[item.id]}
               </strong>{' '}
               {item.unit ? `(${item.unit})` : ''}
             </span>
