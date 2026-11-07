@@ -24,6 +24,10 @@ export const AdvancedLab: React.FC = () => {
   const [capacitance, setCapacitance] = useState(100e-6);
   const [frequency, setFrequency] = useState(50);
   const [smoothing, setSmoothing] = useState(true);
+  const [diodeIs, setDiodeIs] = useState(1);
+  const [ideality, setIdeality] = useState(1.8);
+  const [temperature, setTemperature] = useState(25);
+  const [waveform, setWaveform] = useState<'sine' | 'square' | 'triangle'>('sine');
   const [instrumentMode, setInstrumentMode] = useState<'scope' | 'multimeter' | 'voltmeter' | 'ammeter'>('scope');
   const [rectifier, setRectifier] = useState<'half' | 'full'>('full');
   const [filter, setFilter] = useState<'low' | 'high'>('low');
@@ -75,6 +79,7 @@ export const AdvancedLab: React.FC = () => {
           ['Damping ratio', `${(resistance / 2 * Math.sqrt(capacitance / inductance)).toFixed(3)}`],
           ['Characteristic impedance', `${Math.sqrt(inductance / capacitance).toFixed(2)} Ω`],
           ['Final capacitor voltage', `${vs.toFixed(3)} V`],
+          ['Damping condition', underdamped ? 'Underdamped' : overdamped ? 'Overdamped' : 'Critically damped'],
         ],
         theory: 'The series RLC circuit is integrated from L·di/dt + R·i + Vc = Vs and C·dVc/dt = i using a fourth-order Runge–Kutta method.',
       };
@@ -82,13 +87,14 @@ export const AdvancedLab: React.FC = () => {
     if (module === 'diode') {
       const rows = Array.from({ length: 211 }, (_, index) => {
         const voltage = -0.2 + index * 0.005;
-        const thermalVoltage = 0.02585;
-        const current = 1e-12 * (Math.exp(Math.min(40, voltage / (1.8 * thermalVoltage))) - 1);
+        const thermalVoltage = 0.02569 * (temperature + 273.15) / 298.15;
+        const exponent = Math.max(-40, Math.min(40, voltage / (ideality * thermalVoltage)));
+        const current = diodeIs * 1e-12 * (Math.exp(exponent) - 1);
         return { id: `diode-${index}`, x: voltage, value: current * 1000 };
       });
       return {
         config: makeConfig('Silicon diode · I–V characteristic', 'Diode voltage', 'V', 'Diode current', 'mA', rows, 'Diode current'),
-        metrics: [['Forward drop reference', '≈ 0.7 V'], ['Model', 'Shockley equation'], ['Saturation current', '1 pA'], ['Ideality factor', '1.8']],
+        metrics: [['Forward drop reference', '≈ 0.7 V'], ['Model', 'Shockley equation'], ['Saturation current', `${diodeIs.toFixed(2)} pA`], ['Ideality factor', ideality.toFixed(2)], ['Junction temperature', `${temperature.toFixed(0)} °C`]],
         theory: 'The idealized Shockley model estimates junction current from diode voltage. Real devices differ due to series resistance, temperature and device-specific parameters.',
       };
     }
@@ -108,9 +114,11 @@ export const AdvancedLab: React.FC = () => {
         return { id: `rect-${index}`, x: time * 1000, value: output };
       });
       const average = rows.reduce((sum, row) => sum + Number(row.value), 0) / rows.length;
+      const outputValues = rows.map(row => Number(row.value));
+      const ripple = Math.max(...outputValues) - Math.min(...outputValues);
       return {
         config: makeConfig(`${rectifier === 'full' ? 'Full-wave' : 'Half-wave'} rectifier · output waveform`, 'Time', 'ms', 'Output voltage', 'V', rows, 'Rectified output'),
-        metrics: [['Input RMS', `${vs.toFixed(2)} V`], ['Input peak', `${peak.toFixed(2)} V`], ['Diode drop model', rectifier === 'full' ? '1.4 V path' : '0.7 V path'], ['Smoothing', smoothing ? 'Capacitor enabled' : 'Disabled'], ['Window mean', `${average.toFixed(2)} V`]],
+        metrics: [['Input RMS', `${vs.toFixed(2)} V`], ['Input peak', `${peak.toFixed(2)} V`], ['Diode drop model', rectifier === 'full' ? '1.4 V path' : '0.7 V path'], ['Smoothing', smoothing ? 'Capacitor enabled' : 'Disabled'], ['Window mean', `${average.toFixed(2)} V`], ['Ripple (p-p)', `${ripple.toFixed(2)} V`]],
         theory: smoothing ? 'The rectifier uses a constant diode-drop model. The reservoir capacitor charges near waveform peaks and discharges through the load between peaks, producing an approximate ripple response.' : 'The waveform models a bridge or single-diode rectifier with a constant forward-drop approximation and no smoothing capacitor.',
       };
     }
@@ -130,16 +138,18 @@ export const AdvancedLab: React.FC = () => {
     }
     const rows = Array.from({ length: 401 }, (_, index) => {
       const time = index / 400 / frequency * 4;
-      const value = vs * Math.sin(2 * Math.PI * frequency * time);
-      return { id: `scope-${index}`, x: time * 1000, value };
+      const angle = 2 * Math.PI * frequency * time;
+      const sine = Math.sin(angle);
+      const normalized = waveform === 'square' ? Math.sign(sine) : waveform === 'triangle' ? 2 / Math.PI * Math.asin(sine) : sine;
+      return { id: `scope-${index}`, x: time * 1000, value: vs * normalized };
     });
-    const rms = vs / Math.sqrt(2);
+    const rms = vs * (waveform === 'square' ? 1 : waveform === 'triangle' ? 1 / Math.sqrt(3) : 1 / Math.sqrt(2));
     return {
       config: makeConfig('Oscilloscope · live reference signal', 'Time', 'ms', 'Voltage', 'V', rows, 'Channel A'),
-      metrics: [['Waveform', 'Sine'], ['Frequency', `${frequency} Hz`], ['AC voltage RMS', `${rms.toFixed(2)} V`], ['DC voltage', '0.00 V'], ['Peak-to-peak', `${(2 * vs).toFixed(2)} V`], ['Load current RMS', `${(rms / resistance * 1000).toFixed(3)} mA`], ['Load resistance', `${resistance} Ω`]],
+      metrics: [['Waveform', waveform.charAt(0).toUpperCase() + waveform.slice(1)], ['Frequency', `${frequency} Hz`], ['AC voltage RMS', `${rms.toFixed(2)} V`], ['DC voltage', '0.00 V'], ['Peak-to-peak', `${(2 * vs).toFixed(2)} V`], ['Load current RMS', `${(rms / resistance * 1000).toFixed(3)} mA`], ['Load resistance', `${resistance} Ω`]],
       theory: 'The scope displays a generated reference signal. RMS, peak and peak-to-peak readings are calculated from the configured sine wave; this is a software instrument model, not a physical hardware connection.',
     };
-  }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter, smoothing]);
+  }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter, smoothing, diodeIs, ideality, temperature, waveform]);
 
   const downloadReport = () => exportLabReport(result.config, result.metrics, result.theory);
 
@@ -178,6 +188,7 @@ export const AdvancedLab: React.FC = () => {
             {(module === 'rlc' || module === 'filters') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
             {(module === 'rlc' || module === 'filters') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
             {module === 'rlc' && control('Inductance', inductance * 1000, value => setInductance(value / 1000), 1, 500, 1, 'mH')}
+            {module === 'diode' && <>{control('Saturation current', diodeIs, setDiodeIs, 0.1, 20, 0.1, 'pA')}{control('Ideality factor', ideality, setIdeality, 1, 2.5, 0.05, '')}{control('Junction temperature', temperature, setTemperature, 0, 100, 1, '°C')}</>}
             {(module === 'rectifier' || module === 'instruments') && control('Frequency', frequency, setFrequency, module === 'rectifier' ? 20 : 10, module === 'rectifier' ? 100 : 20000, module === 'rectifier' ? 1 : 10, 'Hz')}
             {(module === 'rectifier' || module === 'instruments') && control('Load resistance', resistance, setResistance, 100, 10000, 100, 'Ω')}
             {module === 'rectifier' && <>
@@ -205,7 +216,8 @@ export const AdvancedLab: React.FC = () => {
             {control('Signal peak', vs, setVs, 1, 48, 0.5, 'V')}
             {control('Signal frequency', frequency, setFrequency, 10, 20000, 10, 'Hz')}
             {control('Load resistance', resistance, setResistance, 100, 10000, 100, 'Ω')}
-            <p className="text-[11px] text-slate-500">Software reference source · sine waveform</p>
+            <div className="space-y-2"><span className={`text-xs ${label}`}>Signal shape</span><div className="flex gap-2">{(['sine', 'square', 'triangle'] as const).map(shape => <button key={shape} type="button" onClick={() => setWaveform(shape)} className={`flex-1 rounded-lg py-2 text-xs capitalize ${waveform === shape ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{shape}</button>)}</div></div>
+            <p className="text-[11px] text-slate-500">Software reference source · selectable waveform</p>
           </section>
           <div className="space-y-4">
             <UniversalGraph config={result.config} />
