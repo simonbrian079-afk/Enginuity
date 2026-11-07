@@ -23,6 +23,7 @@ export const AdvancedLab: React.FC = () => {
   const [capacitance, setCapacitance] = useState(100e-6);
   const [frequency, setFrequency] = useState(50);
   const [smoothing, setSmoothing] = useState(true);
+  const [instrumentMode, setInstrumentMode] = useState<'scope' | 'multimeter' | 'voltmeter' | 'ammeter'>('scope');
   const [rectifier, setRectifier] = useState<'half' | 'full'>('full');
   const [filter, setFilter] = useState<'low' | 'high'>('low');
   const [measured, setMeasured] = useState('');
@@ -191,8 +192,8 @@ export const AdvancedLab: React.FC = () => {
           <div className="space-y-4">
             <UniversalGraph config={result.config} />
             <section className={`rounded-2xl p-5 ${panel}`}>
-              <div className="flex items-center gap-2 mb-4 text-sm font-semibold"><Gauge size={16} className="text-cyan-400" /> Virtual oscilloscope / voltmeter</div>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">{result.metrics.map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}</div>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div className="flex items-center gap-2 text-sm font-semibold"><Gauge size={16} className="text-cyan-400" /> Virtual instruments</div><div className="flex flex-wrap gap-1">{(['scope', 'multimeter', 'voltmeter', 'ammeter'] as const).map(mode => <button key={mode} type="button" onClick={() => setInstrumentMode(mode)} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize ${instrumentMode === mode ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{mode === 'scope' ? 'Oscilloscope' : mode}</button>)}</div></div>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">{result.metrics.filter(([name]) => instrumentMode === 'multimeter' || instrumentMode === 'scope' || (instrumentMode === 'voltmeter' && /voltage|peak|rms/i.test(name)) || (instrumentMode === 'ammeter' && /current|resistance/i.test(name))).map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}</div>
               <p className={`mt-4 text-xs leading-relaxed ${label}`}>{result.theory}</p>
             </section>
           </div>
