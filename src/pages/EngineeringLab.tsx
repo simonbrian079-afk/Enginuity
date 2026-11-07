@@ -698,7 +698,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
       <div className="eng-lab-view-switch" role="tablist" aria-label="Dataset workspace">
         <button type="button" role="tab" aria-selected={studioView === 'data'} className={studioView === 'data' ? 'active' : ''} onClick={() => setStudioView('data')}>Measurements <span>{rows.length}</span></button>
-        <button type="button" role="tab" aria-selected={studioView === 'analysis'} className={studioView === 'analysis' ? 'active' : ''} onClick={() => setStudioView('analysis')}>Analysis & import</button>
+        <button type="button" role="tab" aria-selected={studioView === 'analysis'} className={studioView === 'analysis' ? 'active' : ''} onClick={() => setStudioView('analysis')}>Analysis &amp; CSV import</button>
       </div>
 
       {/* Editable measurements */}
@@ -720,7 +720,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                     isDark ? 'text-white' : 'text-slate-900'
                   }`}
                 >
-                  Data workspace
+                  Measurement table
                 </h4>
               </div>
 
@@ -747,13 +747,13 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-primary-500/10 text-primary-400 hover:bg-primary-500/20 transition-all border border-primary-500/20"
               >
                 <Plus size={13} />
-                Add Row
+                Add measurement
               </button>
               </div>
             </div>
 
             <div className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-              <Database size={12} /> {dataSource === 'sample' ? 'Illustrative sample dataset — replace it with measured data or import a CSV.' : 'Modified dataset — verify values before treating them as experimental measurements.'}
+              <Database size={12} /> {dataSource === 'sample' ? 'Example data is loaded. Replace the values with your measurements, add rows, or import a CSV in Analysis & CSV import.' : 'Your dataset has been edited. Each row is one measurement: X is the horizontal axis and each signal column is a plotted Y value.'}
             </div>
             <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl">
               <table className="w-full text-left text-xs font-mono">
