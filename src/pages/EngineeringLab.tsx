@@ -974,6 +974,32 @@ export default function EngineeringLab() {
         ))}
       </div>
 
+      {/* First-time orientation: explain each workspace before showing its controls. */}
+      <section className="eng-lab-guide" aria-live="polite">
+        <div className="eng-lab-guide-kicker">WORKSPACE GUIDE</div>
+        <div className="eng-lab-guide-copy">
+          {activeTab === 'simulations' ? (
+            <>
+              <h2>Model a circuit response</h2>
+              <p>Choose an RC or RL circuit, adjust its component values, then read the response on the graph. The measurement panel summarizes the key results.</p>
+              <span><strong>Start here:</strong> Select RC or RL, then change the source and component values.</span>
+            </>
+          ) : activeTab === 'plotter' ? (
+            <>
+              <h2>Plot and analyse your own data</h2>
+              <p>Use the sample measurements, enter values manually, or import a CSV file. The graph updates as your dataset changes.</p>
+              <span><strong>Start here:</strong> Edit the measurement table or open Analysis &amp; import to load a CSV.</span>
+            </>
+          ) : (
+            <>
+              <h2>Run an advanced experiment</h2>
+              <p>Explore RLC behaviour, diode characteristics, rectifiers, filters and virtual instruments using adjustable models and live plots.</p>
+              <span><strong>Start here:</strong> Choose an experiment below, then adjust its bench controls.</span>
+            </>
+          )}
+        </div>
+      </section>
+
       {/* Dynamic Tab Content */}
 
       <div className="pt-2">
