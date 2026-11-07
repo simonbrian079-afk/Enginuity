@@ -42,6 +42,7 @@ interface CustomSeriesConfig {
   color: string;
   yAxis: 'left' | 'right';
   style: GraphStyle;
+  showTrendline: boolean;
 }
 
 interface CustomTableRow {
@@ -147,6 +148,7 @@ const INITIAL_SERIES: CustomSeriesConfig[] = [
     color: '#F0C46E',
     yAxis: 'left',
     style: 'solid',
+    showTrendline: false,
   },
   {
     id: 'y2',
@@ -155,6 +157,7 @@ const INITIAL_SERIES: CustomSeriesConfig[] = [
     color: '#22d3ee',
     yAxis: 'right',
     style: 'dashed',
+    showTrendline: false,
   },
 ];
 
@@ -260,6 +263,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
       color,
       yAxis: 'left',
       style: 'solid',
+      showTrendline: false,
     };
 
     setSeriesList([...seriesList, newSeries]);
@@ -329,6 +333,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
         // Preserve the selected graph style.
         style: series.style,
+        showTrendline: series.showTrendline,
       })),
 
       rows: rows.map((row) => {
@@ -718,6 +723,16 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                     </select>
                   </div>
                 </div>
+
+                <label className="flex items-center gap-2 text-[11px] text-slate-400">
+                  <input
+                    type="checkbox"
+                    checked={series.showTrendline}
+                    onChange={(event) => updateSeries(series.id, 'showTrendline', event.target.checked as unknown as string)}
+                    className="accent-primary-500"
+                  />
+                  Show linear trendline
+                </label>
               </div>
             ))}
           </div>
