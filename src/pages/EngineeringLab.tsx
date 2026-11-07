@@ -99,7 +99,7 @@ function exportToCsv(config: TableGraphConfig, filename: string) {
 
   const escapeCsvValue = (value: unknown): string => {
     let text = String(value ?? '');
-    if (typeof value === 'string' && /^[\s]*[=+@]/.test(text)) text = "'" + text;
+    if (typeof value === 'string' && !Number.isFinite(Number(text)) && /^[\s]*[=+@-]/.test(text)) text = "'" + text;
     return `"${text.replace(/"/g, '""')}"`;
   };
 
