@@ -13,7 +13,7 @@ type GraphKind = 'line' | 'curve' | 'step' | 'area' | 'bar' | 'stacked-bar' | 's
 
 interface Props { config: TableGraphConfig; }
 
-const PALETTE = ['#55C7D8', '#E7B85C', '#9B8AFB', '#68C995', '#F18B8B', '#7FA8F8', '#D68BCB', '#A5B6C4'];
+const PALETTE = ['#D8AD58', '#8FA6C4', '#9B8AFB', '#68C995', '#F18B8B', '#7FA8F8', '#D68BCB', '#A5B6C4'];
 const numberOrNull = (value: unknown): number | null => {
   if (value === '' || value === null || value === undefined) return null;
   const valueAsNumber = Number(value);
@@ -207,7 +207,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   const hasRightAxis = kind !== 'histogram' && activeSeries.some(series => series.yAxis === 'right');
   const yAxis = <>
     <YAxis yAxisId="left" orientation="left" tick={{ fill: axis, fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: kind === 'histogram' ? 'Frequency' : kind === 'spectrum' ? `Amplitude ${spectrumSource?.unit ? `(${spectrumSource.unit})` : ''}` : `${config.yLeftLabel} ${config.yLeftUnit ? `(${config.yLeftUnit})` : ''}`, angle: -90, position: 'insideLeft', fill: axis, fontSize: 11 }} />
-    {hasRightAxis && <YAxis yAxisId="right" orientation="right" tick={{ fill: '#55C7D8', fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: `${config.yRightLabel || 'Secondary axis'} ${config.yRightUnit ? `(${config.yRightUnit})` : ''}`, angle: 90, position: 'insideRight', fill: '#55C7D8', fontSize: 11 }} />}
+    {hasRightAxis && <YAxis yAxisId="right" orientation="right" tick={{ fill: '#8FA6C4', fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: `${config.yRightLabel || 'Secondary axis'} ${config.yRightUnit ? `(${config.yRightUnit})` : ''}`, angle: 90, position: 'insideRight', fill: '#D8AD58', fontSize: 11 }} />}
   </>;
   const commonChildren = <>
     <CartesianGrid stroke={grid} strokeDasharray="3 5" vertical={false} />
@@ -218,7 +218,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
 
   const renderSeries = () => {
     if (kind === 'histogram') {
-      return <Bar yAxisId="left" dataKey="frequency" name="Frequency" fill="#55C7D8" radius={[5, 5, 0, 0]} />;
+      return <Bar yAxisId="left" dataKey="frequency" name="Frequency" fill="#D8AD58" radius={[5, 5, 0, 0]} />;
     }
     if (kind === 'bar' || kind === 'stacked-bar') {
       return activeSeries.map((series, index) => <Bar key={series.id} dataKey={series.id} yAxisId={series.yAxis} stackId={kind === 'stacked-bar' ? 'stack' : undefined} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} radius={[4, 4, 0, 0]} />);
