@@ -696,13 +696,22 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
       </div>
       </details>
 
-      {/* Data Table and Live Graph */}
+      {/* Primary graph stays visible while measurements and analysis switch below. */}
+      <div className="eng-lab-primary-graph">
+        <UniversalGraph config={graphConfig} />
+      </div>
 
+      <div className="eng-lab-view-switch" role="tablist" aria-label="Dataset workspace">
+        <button type="button" role="tab" aria-selected={studioView === 'data'} className={studioView === 'data' ? 'active' : ''} onClick={() => setStudioView('data')}>Measurements <span>{rows.length}</span></button>
+        <button type="button" role="tab" aria-selected={studioView === 'analysis'} className={studioView === 'analysis' ? 'active' : ''} onClick={() => setStudioView('analysis')}>Analysis</button>
+      </div>
+
+      {/* Editable measurements */}
       <div className="eng-lab-data-layout">
 
         {/* Editable measurement table */}
 
-        <div className={`eng-lab-data-table ${studioView === 'data' ? '' : 'hidden'} space-y-4`}
+        <div className={`eng-lab-data-table ${studioView === 'data' ? '' : 'hidden'} space-y-4`}>
           <div
             className="space-y-4"
           >
