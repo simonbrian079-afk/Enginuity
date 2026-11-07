@@ -882,8 +882,8 @@ export default function EngineeringLab() {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
-  const [activeTab, setActiveTab] =
-    useState<'rc' | 'rl' | 'plotter' | 'advanced'>('rc');
+  const [activeTab, setActiveTab] = useState<'simulations' | 'plotter' | 'advanced'>('simulations');
+  const [simulationType, setSimulationType] = useState<'rc' | 'rl'>('rc');
 
   const [params, setParams] = useState<RCParams>({
     vs: 10,
@@ -893,10 +893,10 @@ export default function EngineeringLab() {
   });
 
   const simResult = useMemo(
-    () => activeTab === 'rl'
+    () => simulationType === 'rl'
       ? runSimulation({ type: 'rl', vs: params.vs, r: params.r, l: params.l, mode: params.mode === 'de-energizing' ? 'de-energizing' : 'energizing' })
       : runSimulation({ type: 'rc', vs: params.vs, r: params.r, c: params.c, mode: params.mode === 'discharging' ? 'discharging' : 'charging' }),
-    [activeTab, params]
+    [simulationType, params]
   );
 
   const experimentGraphConfig = useMemo(
@@ -905,26 +905,9 @@ export default function EngineeringLab() {
   );
 
   const tabs = [
-    {
-      id: 'rc' as const,
-      label: 'RC Transient',
-      icon: <FlaskConical size={14} />,
-    },
-    {
-      id: 'rl' as const,
-      label: 'RL Transient',
-      icon: <LineChart size={14} />,
-    },
-    {
-      id: 'plotter' as const,
-      label: 'Data Studio',
-      icon: <LineChart size={14} />,
-    },
-    {
-      id: 'advanced' as const,
-      label: 'Advanced Experiments',
-      icon: <FlaskConical size={14} />,
-    },
+    { id: 'simulations' as const, label: 'Simulations', icon: <FlaskConical size={15} /> },
+    { id: 'plotter' as const, label: 'Data Studio', icon: <LineChart size={15} /> },
+    { id: 'advanced' as const, label: 'Experiments & Instruments', icon: <Sliders size={15} /> },
   ];
 
   return (
@@ -963,7 +946,7 @@ export default function EngineeringLab() {
 
         {/* Global Export for RC Simulator */}
 
-        {(activeTab === 'rc' || activeTab === 'rl') && (
+        {activeTab === 'simulations' && (
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => exportToCSV(experimentGraphConfig)} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${isDark ? 'bg-primary-500/10 text-primary-400 border border-primary-500/30 hover:bg-primary-500/20' : 'bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100'}`}>
               <Download size={16} /> Export Data
@@ -975,15 +958,15 @@ export default function EngineeringLab() {
         )}
       </div>
 
-      {/* Primary Navigation Tabs */}
+      {/* Primary workspaces */}
 
-      <div className={`flex flex-wrap gap-3 border-b ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+      <div className="flex flex-wrap gap-3 border-b border-slate-500/20">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-3 py-3 -mb-px border-b-2 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-primary-400 text-primary-400' : 'border-transparent text-slate-500 hover:text-slate-200'}`}
+            className={`flex items-center gap-2 px-4 py-3 -mb-px border-b-2 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-primary-400 text-primary-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-200'}`}
           >
             {tab.icon}
             {tab.label}
@@ -995,14 +978,22 @@ export default function EngineeringLab() {
 
       <div className="pt-2">
 
-        {activeTab === 'rc' || activeTab === 'rl' ? (
+        {activeTab === 'simulations' ? (
+          <div className="space-y-5">
+            <div className="flex items-center gap-2 border-b border-slate-500/15 pb-3">
+              {(['rc', 'rl'] as const).map((kind) => (
+                <button key={kind} type="button" onClick={() => setSimulationType(kind)} className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${simulationType === kind ? 'bg-cyan-500/12 text-cyan-500' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}`}>
+                  {kind === 'rc' ? 'RC transient' : 'RL transient'}
+                </button>
+              ))}
+            </div>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
             <div className="lg:col-span-4 space-y-6">
               <ParameterControls
                 params={params}
                 onChange={setParams}
-                experimentType={activeTab}
+                experimentType={simulationType}
               />
 
               <MeasurementPanel result={simResult} />
@@ -1011,6 +1002,7 @@ export default function EngineeringLab() {
             <div className="lg:col-span-8">
               <LabGraph config={experimentGraphConfig} />
             </div>
+          </div>
           </div>
         ) : null}
 
