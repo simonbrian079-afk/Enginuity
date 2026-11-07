@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Activity, Calculator } from 'lucide-react';
-import { useTheme } from '../lib/theme';
-import { analyzeSeries } from '../lib/labAnalysis';
-import type { TableGraphConfig } from '../types/lab';
+import { useTheme } from '../../lib/theme';
+import { analyzeSeries } from '../../lib/labAnalysis';
+import type { TableGraphConfig } from '../../types/lab';
 
 interface Props { config: TableGraphConfig }
 
