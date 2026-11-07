@@ -219,3 +219,80 @@
 .eng-lab-shell .eng-lab-studio .eng-lab-data-table table tbody tr:last-child {
   border-bottom: 0;
 }
+
+
+/* Premium gold workstation refinement and first-time usability */
+.eng-lab-shell {
+  --lab-accent: #d8ad58;
+  --lab-accent-bright: #f0cd83;
+  --lab-line: rgba(216, 173, 88, .18);
+  --lab-muted: #91a0ae;
+  min-width: 0;
+}
+.eng-lab-shell.is-dark { --lab-line: rgba(216, 173, 88, .18); }
+.eng-lab-shell.is-light { --lab-line: rgba(154, 116, 48, .2); --lab-muted: #647184; }
+.eng-lab-shell > :first-child { border-color: var(--lab-line); }
+.eng-lab-shell > :nth-child(2) { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.eng-lab-shell > :nth-child(2)::-webkit-scrollbar { display: none; }
+.eng-lab-shell > :nth-child(2) button { white-space: nowrap; }
+.eng-lab-shell > :nth-child(2) button[class*="border-primary"] { color: var(--lab-accent-bright); border-bottom-color: var(--lab-accent); }
+.eng-lab-shell button, .eng-lab-shell input, .eng-lab-shell select { accent-color: var(--lab-accent); }
+.eng-lab-shell button:focus-visible, .eng-lab-shell input:focus-visible, .eng-lab-shell select:focus-visible, .eng-lab-shell summary:focus-visible { outline: 2px solid var(--lab-accent); outline-offset: 3px; }
+.eng-lab-guide {
+  display: grid;
+  grid-template-columns: minmax(125px, 180px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--lab-line);
+  border-left: 2px solid var(--lab-accent);
+  border-radius: 10px;
+  background: linear-gradient(105deg, rgba(216,173,88,.075), rgba(216,173,88,.018) 55%, transparent);
+}
+.eng-lab-guide-kicker { color: var(--lab-accent-bright); font-size: .63rem; font-weight: 750; letter-spacing: .16em; padding-top: .18rem; }
+.eng-lab-guide-copy { min-width: 0; }
+.eng-lab-guide-copy h2 { font-size: .94rem; line-height: 1.35; font-weight: 650; letter-spacing: -.015em; }
+.eng-lab-guide-copy p { margin-top: .3rem; color: var(--lab-muted); font-size: .76rem; line-height: 1.6; max-width: 78ch; }
+.eng-lab-guide-copy span { display: block; margin-top: .55rem; color: var(--lab-muted); font-size: .7rem; line-height: 1.5; }
+.eng-lab-guide-copy strong { color: var(--lab-accent-bright); font-weight: 650; }
+.eng-lab-primary-graph { min-width: 0; width: 100%; overflow: hidden; }
+.eng-lab-primary-graph > section { min-width: 0; max-width: 100%; }
+.eng-lab-view-switch { flex-wrap: wrap; border-color: var(--lab-line); }
+.eng-lab-view-switch button.active { color: var(--lab-accent-bright); border-bottom-color: var(--lab-accent); }
+.eng-lab-view-switch button span { background: rgba(216,173,88,.13); }
+.eng-lab-inspector { border-color: var(--lab-line); }
+.eng-lab-inspector-action { color: var(--lab-accent-bright); }
+.eng-lab-data-table tbody input:focus { border-color: rgba(216,173,88,.6); }
+
+/* Bring older cyan/teal utility classes back into the agreed gold visual language. */
+.eng-lab-shell [class*="text-cyan"],
+.eng-lab-shell [class*="text-primary"] { color: var(--lab-accent-bright) !important; }
+.eng-lab-shell [class*="bg-cyan-500/"],
+.eng-lab-shell [class*="bg-primary-500/"] { background-color: rgba(216,173,88,.12) !important; }
+.eng-lab-shell [class*="border-cyan"],
+.eng-lab-shell [class*="border-primary"] { border-color: rgba(216,173,88,.32) !important; }
+.eng-lab-shell [class*="accent-cyan"],
+.eng-lab-shell [class*="accent-primary"] { accent-color: var(--lab-accent) !important; }
+.eng-lab-shell .eng-lab-advanced [class*="text-amber"] { color: var(--lab-accent-bright) !important; }
+.eng-lab-shell .eng-lab-advanced [class*="bg-cyan"] { background-color: rgba(216,173,88,.12) !important; }
+.eng-lab-shell .eng-lab-advanced [class*="text-cyan"] { color: var(--lab-accent-bright) !important; }
+.eng-lab-shell .eng-lab-advanced [class*="accent-cyan"] { accent-color: var(--lab-accent) !important; }
+.eng-lab-advanced, .eng-lab-advanced section { min-width: 0; }
+.eng-lab-advanced > :first-child { border-color: var(--lab-line); }
+.eng-lab-advanced > :first-child button[class*="bg-cyan"] {
+  color: var(--lab-accent-bright);
+  border-bottom-color: var(--lab-accent);
+  background: rgba(216,173,88,.1);
+}
+.eng-lab-advanced input[type="range"] { accent-color: var(--lab-accent); }
+.eng-lab-advanced input:not([type="range"]):focus, .eng-lab-advanced select:focus { outline-color: rgba(216,173,88,.65); }
+.eng-lab-shell .rounded-2xl { border-radius: 12px; }
+.eng-lab-shell .rounded-xl { border-radius: 9px; }
+
+@media (max-width: 720px) {
+  .eng-lab-guide { grid-template-columns: 1fr; gap: .4rem; padding: .9rem; }
+  .eng-lab-inspector-trigger { align-items: flex-start; }
+  .eng-lab-primary-graph > section > div:nth-child(2) { height: 320px; }
+  .eng-lab-studio .eng-lab-inspector > div > .flex.items-center.justify-between { flex-wrap: wrap; }
+  .eng-lab-studio .eng-lab-inspector > div > .flex.items-center.justify-between > div { min-width: 0; }
+}
