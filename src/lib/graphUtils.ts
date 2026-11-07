@@ -436,6 +436,7 @@ export async function exportSVGToPNG(
   }
 
   const clonedSvg = svg.cloneNode(true) as SVGSVGElement;
+  clonedSvg.querySelectorAll('.graph-hover-cursor').forEach((element) => element.remove());
 
   const viewBox = clonedSvg.viewBox.baseVal;
   const width = viewBox.width || svg.clientWidth || 760;
