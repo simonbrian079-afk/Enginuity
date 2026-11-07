@@ -102,7 +102,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   };
   const xAxis = kind === 'histogram'
     ? <XAxis dataKey="bin" tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} />
-    : <XAxis dataKey="x" type={kind === 'bar' || kind === 'stacked-bar' ? 'category' : 'number'} scale={config.xScale === 'logarithmic' && kind !== 'bar' ? 'log' : 'auto'} domain={config.xScale === 'logarithmic' && kind !== 'bar' ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
+    : <XAxis dataKey="x" type={kind === 'bar' || kind === 'stacked-bar' ? 'category' : 'number'} scale={config.xScale === 'logarithmic' && kind !== 'bar' && kind !== 'stacked-bar' ? 'log' : 'auto'} domain={config.xScale === 'logarithmic' && kind !== 'bar' && kind !== 'stacked-bar' ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
   const hasRightAxis = kind !== 'histogram' && plottedSeries.some(series => series.yAxis === 'right');
   const yAxis = <>
     <YAxis yAxisId="left" orientation="left" tick={{ fill: axis, fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: kind === 'histogram' ? 'Frequency' : `${config.yLeftLabel} ${config.yLeftUnit ? `(${config.yLeftUnit})` : ''}`, angle: -90, position: 'insideLeft', fill: axis, fontSize: 11 }} />
@@ -117,7 +117,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
 
   const renderSeries = () => {
     if (kind === 'histogram') {
-      return <Bar dataKey="frequency" name="Frequency" fill="#55C7D8" radius={[5, 5, 0, 0]} />;
+      return <Bar yAxisId="left" dataKey="frequency" name="Frequency" fill="#55C7D8" radius={[5, 5, 0, 0]} />;
     }
     if (kind === 'bar' || kind === 'stacked-bar') {
       return plottedSeries.map((series, index) => <Bar key={series.id} dataKey={series.id} yAxisId={series.yAxis} stackId={kind === 'stacked-bar' ? 'stack' : undefined} name={series.label} fill={series.color || PALETTE[index % PALETTE.length]} radius={[4, 4, 0, 0]} />);
@@ -145,7 +145,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
           {(kind === 'histogram' || kind === 'pie') && <select aria-label="Value series" value={histogramSeries} onChange={event => setHistogramSeries(event.target.value)} className={selectClass}>
             {config.series.map(series => <option key={series.id} value={series.id}>{series.label}</option>)}
           </select>}
-          {kind === 'histogram' && <label className={`flex items-center gap-2 text-xs ${dark ? 'text-slate-400' : 'text-slate-600'}`}>Bins <input aria-label="Histogram bins" type="number" min={2} max={40} value={bins} onChange={event => setBins(Math.max(2, Math.min(40, Number(event.target.value) || 2)))} className={`w-14 rounded-md px-2 py-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-100 text-slate-900'}`} /></label>
+          {kind === 'histogram' && <label className={`flex items-center gap-2 text-xs ${dark ? 'text-slate-400' : 'text-slate-600'}`}>Bins <input aria-label="Histogram bins" type="number" min={2} max={40} value={bins} onChange={event => setBins(Math.max(2, Math.min(40, Number(event.target.value) || 2)))} className={`w-14 rounded-md px-2 py-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-100 text-slate-900'}`} /></label>}
           {['line', 'curve', 'step', 'scatter'].includes(kind) && <>
             <label className="flex items-center gap-2 text-xs text-slate-500"><input type="checkbox" checked={showEquation} onChange={event => setShowEquation(event.target.checked)} className="accent-amber-400" /> Plot f(x)</label>
             {showEquation && <input aria-label="Function equation" value={equation} onChange={event => setEquation(event.target.value)} placeholder="e.g. sin(x), x^2, exp(-x)" className={selectClass + ' w-36'} />}
@@ -155,7 +155,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         </div>
       </div>
       <div className="h-[390px] w-full px-3 py-4" id={`${svgId}-container`}>
-        {chartData.length === 0 || (kind === 'histogram' ? histogram.length === 0 : !config.series.length) ? (
+        {chartData.length === 0 || (kind === 'histogram' ? histogram.length === 0 : !plottedSeries.length) ? (
           <div className="h-full grid place-items-center text-sm text-slate-500">Add valid numeric measurements to display this graph.</div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
