@@ -48,8 +48,8 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
       } catch {
         return { id: `equation-${index}`, x, __equation: null };
       }
-    });
-  }, [showEquation, kind, equation, equationMin, equationMax]);
+    }).filter(row => config.xScale !== 'logarithmic' || Number(row.x) > 0);
+  }, [showEquation, kind, equation, equationMin, equationMax, config.xScale]);
   const plottedSeries = useMemo(() => showEquation && equationRows.length
     ? [...config.series, { id: '__equation', label: `f(x) = ${equation}`, unit: '', color: '#F0C46E', yAxis: 'left' as const, style: 'solid' as const }]
     : config.series, [config.series, showEquation, equationRows.length, equation]);
@@ -102,7 +102,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   };
   const xAxis = kind === 'histogram'
     ? <XAxis dataKey="bin" tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} />
-    : <XAxis dataKey="x" type={kind === 'bar' || kind === 'stacked-bar' ? 'category' : 'number'} scale={config.xScale === 'logarithmic' && kind !== 'bar' && kind !== 'stacked-bar' ? 'log' : 'auto'} domain={config.xScale === 'logarithmic' && kind !== 'bar' && kind !== 'stacked-bar' ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
+    : <XAxis dataKey="x" type={kind === 'bar' || kind === 'stacked-bar' ? 'category' : 'number'} scale={config.xScale === 'logarithmic' && !['bar', 'stacked-bar', 'histogram'].includes(kind) ? 'log' : 'auto'} domain={config.xScale === 'logarithmic' && !['bar', 'stacked-bar', 'histogram'].includes(kind) ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
   const hasRightAxis = kind !== 'histogram' && plottedSeries.some(series => series.yAxis === 'right');
   const yAxis = <>
     <YAxis yAxisId="left" orientation="left" tick={{ fill: axis, fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: kind === 'histogram' ? 'Frequency' : `${config.yLeftLabel} ${config.yLeftUnit ? `(${config.yLeftUnit})` : ''}`, angle: -90, position: 'insideLeft', fill: axis, fontSize: 11 }} />
