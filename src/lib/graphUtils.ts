@@ -387,8 +387,8 @@ function escapeCSVValue(value: unknown): string {
 
 export function exportToCSV(config: TableGraphConfig): void {
   const headers = [
-    config.xLabel || 'X',
-    ...config.series.map((series) => series.label),
+    `${config.xLabel || 'X'}${config.xUnit ? ` (${config.xUnit})` : ''}`,
+    ...config.series.map((series) => `${series.label}${series.unit ? ` (${series.unit})` : ''}`),
   ];
 
   const csvRows = config.rows.map((row) => [
