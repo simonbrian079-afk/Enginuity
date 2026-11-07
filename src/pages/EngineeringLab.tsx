@@ -331,8 +331,8 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
       <details className="eng-lab-inspector group">
         <summary className="eng-lab-inspector-trigger">
-          <span><strong>Plot configuration</strong><small>Axes, series, units and trendlines</small></span>
-          <span className="eng-lab-inspector-action">Configure plot <span className="eng-lab-chevron">⌄</span></span>
+          <span><strong>Advanced chart settings</strong><small>Optional: edit axis labels, units, signal names, colours and trendlines</small></span>
+          <span className="eng-lab-inspector-action">Open settings <span className="eng-lab-chevron">⌄</span></span>
         </summary>
       <div className="space-y-6">
         <div className="flex items-center justify-between pb-4 border-b border-slate-700/20">
@@ -696,11 +696,6 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
       </div>
       </details>
 
-      {/* Primary graph stays visible while measurements and analysis switch below. */}
-      <div className="eng-lab-primary-graph">
-        <UniversalGraph config={graphConfig} />
-      </div>
-
       <div className="eng-lab-view-switch" role="tablist" aria-label="Dataset workspace">
         <button type="button" role="tab" aria-selected={studioView === 'data'} className={studioView === 'data' ? 'active' : ''} onClick={() => setStudioView('data')}>Measurements <span>{rows.length}</span></button>
         <button type="button" role="tab" aria-selected={studioView === 'analysis'} className={studioView === 'analysis' ? 'active' : ''} onClick={() => setStudioView('analysis')}>Analysis & import</button>
@@ -859,7 +854,11 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
           </div>
         </div>
 
-        {/* Graph is rendered above the data workspace. */}
+        </div>
+
+      {/* The chart follows the measurement editor so the workflow reads top-to-bottom. */}
+      <div className="eng-lab-primary-graph">
+        <UniversalGraph config={graphConfig} />
       </div>
 
       <div className={studioView === 'analysis' ? '' : 'hidden'}>
@@ -986,9 +985,9 @@ export default function EngineeringLab() {
             </>
           ) : activeTab === 'plotter' ? (
             <>
-              <h2>Plot and analyse your own data</h2>
-              <p>Use the sample measurements, enter values manually, or import a CSV file. The graph updates as your dataset changes.</p>
-              <span><strong>Start here:</strong> Edit the measurement table or open Analysis &amp; import to load a CSV.</span>
+              <h2>Your data, your graph</h2>
+              <p>Data Studio has three simple steps: enter measurements or import a CSV, choose a chart type in the graph toolbar, then open analysis for statistics and curve fitting.</p>
+              <span><strong>1 · Measurements:</strong> Edit the sample table or add rows. <strong>2 · Chart type:</strong> Use the clearly labelled selector above the graph. <strong>3 · Analysis:</strong> Open “Analysis &amp; CSV import” for file import and statistics.</span>
             </>
           ) : (
             <>
