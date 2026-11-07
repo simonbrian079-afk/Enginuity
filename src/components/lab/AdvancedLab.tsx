@@ -184,7 +184,7 @@ export const AdvancedLab: React.FC = () => {
         <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)] gap-5">
           <section className={`rounded-2xl p-5 space-y-5 ${panel}`}>
             <div className="flex items-center gap-2 text-sm font-semibold"><SlidersHorizontal size={16} className="text-cyan-400" /> Bench controls</div>
-            {control('Source voltage', vs, setVs, 1, 48, 0.5, 'V')}
+            {(module === 'rlc' || module === 'rectifier') && control('Source voltage', vs, setVs, 1, 48, 0.5, 'V')}
             {(module === 'rlc' || module === 'filters') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
             {(module === 'rlc' || module === 'filters') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
             {module === 'rlc' && control('Inductance', inductance * 1000, value => setInductance(value / 1000), 1, 500, 1, 'mH')}
@@ -220,7 +220,7 @@ export const AdvancedLab: React.FC = () => {
             <p className="text-[11px] text-slate-500">Software reference source · selectable waveform</p>
           </section>
           <div className="space-y-4">
-            <UniversalGraph config={result.config} />
+            {instrumentMode === 'scope' && <UniversalGraph config={result.config} />}
             <section className={`rounded-2xl p-5 ${panel}`}>
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div className="flex items-center gap-2 text-sm font-semibold"><Gauge size={16} className="text-cyan-400" /> Virtual instruments</div><div className="flex flex-wrap gap-1">{(['scope', 'multimeter', 'voltmeter', 'ammeter'] as const).map(mode => <button key={mode} type="button" onClick={() => setInstrumentMode(mode)} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize ${instrumentMode === mode ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{mode === 'scope' ? 'Oscilloscope' : mode}</button>)}</div></div>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4">{result.metrics.filter(([name]) => instrumentMode === 'multimeter' || instrumentMode === 'scope' || (instrumentMode === 'voltmeter' && /voltage|peak|rms/i.test(name)) || (instrumentMode === 'ammeter' && /current|resistance/i.test(name))).map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}</div>
