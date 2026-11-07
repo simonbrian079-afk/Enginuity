@@ -926,11 +926,7 @@ export default function EngineeringLab() {
           <div className="flex items-center space-x-3">
 
             <div
-              className={`p-2.5 rounded-xl border ${
-                isDark
-                  ? 'bg-primary-900/30 border-primary-500/40 text-primary-400'
-                  : 'bg-primary-100/70 border-primary-600/40 text-primary-700'
-              }`}
+              className={`text-primary-400`}
             >
               <FlaskConical className="w-6 h-6" />
             </div>
@@ -969,27 +965,13 @@ export default function EngineeringLab() {
 
       {/* Primary Navigation Tabs */}
 
-      <div
-        className={`flex gap-1 p-1 rounded-xl w-fit ${
-          isDark
-            ? 'bg-dark-800/60 border border-white/8'
-            : 'bg-slate-100 border border-slate-200'
-        }`}
-      >
+      <div className={`flex flex-wrap gap-3 border-b ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
-              activeTab === tab.id
-                ? isDark
-                  ? 'bg-primary-900/40 text-primary-300 border border-primary-500/30'
-                  : 'bg-white text-primary-700 shadow-sm border border-primary-200'
-                : isDark
-                  ? 'text-slate-500 hover:text-slate-300'
-                  : 'text-slate-500 hover:text-slate-700'
-            }`}
+            className={`flex items-center gap-2 px-3 py-3 -mb-px border-b-2 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-primary-400 text-primary-400' : 'border-transparent text-slate-500 hover:text-slate-200'}`}
           >
             {tab.icon}
             {tab.label}
