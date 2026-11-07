@@ -32,7 +32,7 @@ export const MeasurementPanel: React.FC<Props> = ({ result }) => {
           {Object.entries(result.summary || {}).map(([key, val]) => (
             <div
               key={key}
-              className="flex justify-between items-center py-1 border-b border-slate-700/20 text-slate-300"
+              className={`flex justify-between items-center py-1 border-b border-slate-700/20 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
             >
               <span className="text-slate-400">{key}</span>
               <span className="text-primary-400 font-semibold">{String(val)}</span>
@@ -49,7 +49,7 @@ export const MeasurementPanel: React.FC<Props> = ({ result }) => {
               Theoretical Insights
             </h4>
           </div>
-          <ul className="space-y-1 text-slate-400 list-disc list-inside text-[11px] leading-relaxed">
+          <ul className={`space-y-1 list-disc list-inside text-[11px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             {result.explanations.map((exp, idx) => (
               <li key={idx}>{exp}</li>
             ))}
