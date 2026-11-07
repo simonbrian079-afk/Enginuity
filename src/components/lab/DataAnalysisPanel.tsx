@@ -100,8 +100,19 @@ function parseCsvForSeries(text: string, config: TableGraphConfig): DataRow[] {
   const cleanText = text.replace(/^\uFEFF/, '');
   const firstLine = cleanText.split(/\r?\n/, 1)[0] ?? '';
   const delimiters = [',', ';', '\t'];
+  const countOutsideQuotes = (line: string, delimiter: string) => {
+    let quoted = false;
+    let count = 0;
+    for (let index = 0; index < line.length; index += 1) {
+      if (line[index] === '"') {
+        if (quoted && line[index + 1] === '"') index += 1;
+        else quoted = !quoted;
+      } else if (line[index] === delimiter && !quoted) count += 1;
+    }
+    return count;
+  };
   const delimiter = delimiters
-    .map((candidate) => ({ candidate, count: firstLine.split(candidate).length - 1 }))
+    .map((candidate) => ({ candidate, count: countOutsideQuotes(firstLine, candidate) }))
     .sort((a, b) => b.count - a.count)[0].candidate;
   const records = parseDelimited(cleanText, delimiter);
 
