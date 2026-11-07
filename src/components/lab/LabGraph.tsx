@@ -61,6 +61,10 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
   const hasInvalidLogValues =
     xScale === 'logarithmic' && validRows.length !== rows.length;
 
+  const hasPlottableData = series.some((item) =>
+    validRows.some((row) => finiteNumber(row[item.id]) !== null)
+  );
+
   const transformX = (value: number): number =>
     xScale === 'logarithmic' ? Math.log10(value) : value;
 
@@ -202,7 +206,7 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
     setHoverIndex(nearestIndex);
   };
 
-  if (!series.length || !validRows.length) {
+  if (!series.length || !validRows.length || !hasPlottableData) {
     return (
       <div
         className={`p-6 rounded-2xl border text-sm ${
@@ -215,7 +219,7 @@ export const LabGraph: React.FC<Props> = ({ config }) => {
 
         {series.length === 0
           ? 'Add at least one data series to display a graph.'
-          : 'No valid data points are available for this graph.'}
+          : 'No valid numeric measurements are available for this graph.'}
 
         {xScale === 'logarithmic' && (
           <p className="mt-2 text-amber-500">
