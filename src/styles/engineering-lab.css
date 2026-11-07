@@ -381,3 +381,82 @@
     min-width: 0;
   }
 }
+
+
+/* Data Studio: a clear measurement → chart → analysis workflow. */
+.eng-lab-shell .eng-lab-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector {
+  order: 0;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-view-switch {
+  order: 1;
+  margin-top: .15rem;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-data-layout {
+  order: 2;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-primary-graph {
+  order: 3;
+}
+.eng-lab-shell .eng-lab-studio > .hidden,
+.eng-lab-shell .eng-lab-studio > div:not(.eng-lab-inspector):not(.eng-lab-primary-graph):not(.eng-lab-view-switch):not(.eng-lab-data-layout) {
+  order: 4;
+}
+.eng-lab-chart-type-control {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .4rem .55rem .4rem .8rem;
+  border: 1px solid rgba(216,173,88,.48);
+  border-radius: 10px;
+  background: rgba(216,173,88,.09);
+}
+.eng-lab-chart-type-control > span {
+  color: var(--lab-accent-bright);
+  font-size: .62rem;
+  font-weight: 800;
+  letter-spacing: .13em;
+  white-space: nowrap;
+}
+.eng-lab-chart-type-control select {
+  min-width: 174px;
+  min-height: 2.35rem;
+  padding: .45rem 2rem .45rem .7rem;
+  border: 1px solid rgba(216,173,88,.26);
+  border-radius: 7px;
+  background-color: #17212b;
+  color: #f0cd83;
+  font-size: .76rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.eng-lab-shell.is-light .eng-lab-chart-type-control select {
+  background-color: #fffaf0;
+  color: #78551b;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table h4 {
+  font-size: .78rem;
+  letter-spacing: .08em;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table table tbody input {
+  min-height: 2.25rem;
+}
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table > div > .flex.items-center.justify-between {
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+@media (max-width: 720px) {
+  .eng-lab-chart-type-control {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .eng-lab-chart-type-control select {
+    min-width: 0;
+    flex: 1;
+    max-width: 70%;
+  }
+}
