@@ -244,7 +244,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         connectNulls={false}
         isAnimationActive={false}
       />)}
-      {trendlines.map(({ series, data }) => <Line
+      {kind !== 'spectrum' && trendlines.map(({ series, data }) => <Line
         key={`trend-${series.id}`}
         data={data}
         dataKey="trend"
