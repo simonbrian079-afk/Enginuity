@@ -531,3 +531,31 @@ export async function exportFullBundle(
     backgroundColor
   );
 }
+
+export function exportLabReport(
+  config: TableGraphConfig,
+  metrics: Array<Array<string>>,
+  method: string
+): void {
+  const escapeHTML = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[character] || character));
+  const headers = [`${config.xLabel || 'X'} ${config.xUnit ? `(${config.xUnit})` : ''}`, ...config.series.map(series => `${series.label} ${series.unit ? `(${series.unit})` : ''}`)];
+  const tableHead = headers.map(header => `<th>${escapeHTML(header)}</th>`).join('');
+  const tableRows = config.rows.map(row => `<tr>${[row.x, ...config.series.map(series => row[series.id] ?? '')].map(value => `<td>${escapeHTML(value)}</td>`).join('')}</tr>`).join('');
+  const summary = metrics.map(([name, value]) => `<tr><th>${escapeHTML(name)}</th><td>${escapeHTML(value)}</td></tr>`).join('');
+  const title = escapeHTML(config.title || 'Engineering Laboratory Report');
+  const report = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>
+  *{box-sizing:border-box}body{font:14px/1.6 Inter,Segoe UI,Arial,sans-serif;color:#172536;margin:0;background:#f3f6f8}.page{max-width:1000px;margin:32px auto;background:#fff;padding:44px 52px;box-shadow:0 12px 40px #10203012}.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#087f91;font-weight:700}h1{font-size:28px;line-height:1.2;margin:8px 0}h2{font-size:15px;margin:28px 0 10px;border-bottom:1px solid #e6edf1;padding-bottom:8px}.muted{color:#64748b;font-size:12px}.summary{width:100%;border-collapse:collapse}.summary th,.summary td{text-align:left;padding:8px 12px;border-bottom:1px solid #edf1f4}.summary th{width:48%;font-weight:600;color:#526273}.data{width:100%;border-collapse:collapse;font-size:11px}.data th{background:#eef4f6;color:#405363;text-align:left}.data th,.data td{padding:7px 9px;border-bottom:1px solid #e8eef1}.data td{font-family:ui-monospace,Consolas,monospace}.method{background:#f4f8fa;padding:14px 16px;border-left:3px solid #28a7b5;border-radius:4px}.footer{margin-top:32px;padding-top:12px;border-top:1px solid #e6edf1;color:#8492a0;font-size:10px}@media print{body{background:#fff}.page{margin:0;max-width:none;padding:12mm;box-shadow:none}button{display:none}h2{break-after:avoid}tr{break-inside:avoid}}
+  </style></head><body><main class="page"><div class="eyebrow">Enginuity · Engineering Laboratory</div><h1>${title}</h1><p class="muted">Generated ${escapeHTML(new Date().toLocaleString())} · ${config.rows.length} data points · ${config.series.length} signal(s)</p><h2>Results summary</h2><table class="summary">${summary || '<tr><td>No summary values supplied.</td></tr>'}</table><h2>Method and engineering notes</h2><div class="method">${escapeHTML(method)}</div><h2>Recorded dataset</h2><div class="muted">X: ${escapeHTML(config.xLabel)} ${escapeHTML(config.xUnit)} · Y series: ${config.series.map(series => escapeHTML(series.label)).join(', ')}</div><table class="data"><thead><tr>${tableHead}</tr></thead><tbody>${tableRows}</tbody></table><div class="footer">Prepared with Enginuity Engineering Lab. Confirm instrument calibration and experimental conditions before using results in formal submissions.</div></main></body></html>`;
+  const blob = new Blob([report], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const baseName = (config.title || 'lab_report').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'lab_report';
+  link.href = url;
+  link.download = `${baseName}_report.html`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
