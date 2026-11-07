@@ -312,7 +312,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
   // ── Shared Input Styling ────────────────────────────────────────────────
 
-  const inputClass = `w-full text-xs rounded-xl border px-3 py-2 outline-none font-mono ${
+  const inputClass = `w-full text-sm rounded-md border-0 border-b px-2 py-2 outline-none font-mono bg-transparent ${
     isDark
       ? 'bg-dark-900/60 border-white/10 text-white'
       : 'bg-slate-50 border-slate-200 text-slate-900'
@@ -327,11 +327,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
       {/* Plot Settings and Axis Configuration */}
 
       <div
-        className={`rounded-2xl border p-6 space-y-6 ${
-          isDark
-            ? 'bg-dark-800/60 border-white/10'
-            : 'bg-white border-slate-200 shadow-sm'
-        }`}
+        className={`rounded-xl p-5 sm:p-6 space-y-6 ${isDark ? 'bg-[#10161D]/75' : 'bg-white/70'}`}
       >
         <div className="flex items-center justify-between pb-4 border-b border-slate-700/20">
           <div className="flex items-center gap-2">
@@ -493,7 +489,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-widest">
-              Active Plot Series
+              Plot series
             </span>
 
             <button
@@ -513,11 +509,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             {seriesList.map((series) => (
               <div
                 key={series.id}
-                className={`p-3 rounded-xl border flex flex-col space-y-2.5 ${
-                  isDark
-                    ? 'bg-dark-900/80 border-white/8'
-                    : 'bg-slate-50 border-slate-200'
-                }`}
+                className={`p-3 border-l-2 flex flex-col space-y-2.5 ${isDark ? 'bg-white/[0.025] border-white/10' : 'bg-slate-50/70 border-slate-200'}`}
               >
                 <div className="flex items-center justify-between">
 
@@ -698,11 +690,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
         <div className="lg:col-span-5 space-y-4">
           <div
-            className={`rounded-2xl border p-4 space-y-4 ${
-              isDark
-                ? 'bg-dark-800/60 border-white/10'
-                : 'bg-white border-slate-200 shadow-sm'
-            }`}
+            className={`rounded-xl p-4 space-y-4 ${isDark ? 'bg-[#10161D]/75' : 'bg-white/70'}`}
           >
             <div className="flex items-center justify-between">
 
@@ -714,7 +702,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                     isDark ? 'text-white' : 'text-slate-900'
                   }`}
                 >
-                  Data Table Inputs
+                  Data workspace
                 </h4>
               </div>
 
@@ -749,7 +737,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             <div className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
               <Database size={12} /> {dataSource === 'sample' ? 'Illustrative sample dataset — replace it with measured data or import a CSV.' : 'Modified dataset — verify values before treating them as experimental measurements.'}
             </div>
-            <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-white/5">
+            <div className="overflow-x-auto max-h-[420px] overflow-y-auto border-y border-white/10">
               <table className="w-full text-left text-xs font-mono">
 
                 <thead
@@ -760,11 +748,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                   }`}
                 >
                   <tr>
-                    <th className="p-2.5 border-b border-white/10">
-                      #
-                    </th>
-
-                    <th className="p-2.5 border-b border-white/10 text-primary-400">
+                    <th className="p-3 border-b border-white/10 text-primary-400">
                       X ({xUnit || 'val'})
                     </th>
 
@@ -784,7 +768,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
                 <tbody className="divide-y divide-white/5">
                   {rows.length === 0 && (
-                    <tr><td colSpan={seriesList.length + 3} className="px-3 py-8 text-center text-xs text-slate-500">No measurements yet. Add a row or import a CSV file.</td></tr>
+                    <tr><td colSpan={seriesList.length + 2} className="px-3 py-8 text-center text-xs text-slate-500">No measurements yet. Add a row or import a CSV file.</td></tr>
                   )}
 
                   {rows.map((row, rowIndex) => (
@@ -796,10 +780,6 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                           : 'hover:bg-slate-50'
                       }
                     >
-                      <td className="p-2 text-slate-500 font-sans">
-                        {rowIndex + 1}
-                      </td>
-
                       <td className="p-1">
                         <input
                           type="number"
@@ -920,7 +900,7 @@ export default function EngineeringLab() {
     },
     {
       id: 'plotter' as const,
-      label: 'Custom Plotter & Data Studio',
+      label: 'Data Studio',
       icon: <LineChart size={14} />,
     },
   ];
