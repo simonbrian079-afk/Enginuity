@@ -17,6 +17,7 @@ import { useTheme } from '../lib/theme';
 import { ParameterControls } from '../components/lab/ParameterControls';
 import { MeasurementPanel } from '../components/lab/MeasurementPanel';
 import { LabGraph } from '../components/lab/LabGraph';
+import { UniversalGraph } from '../components/lab/UniversalGraph';
 import { DataAnalysisPanel } from '../components/lab/DataAnalysisPanel';
 import { runSimulation } from '../services/lab/allSimulations';
 import { exportToCSV } from '../lib/graphUtils';
@@ -843,7 +844,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
         {/* Live Lab Graph */}
 
         <div className="lg:col-span-7">
-          <LabGraph config={graphConfig} />
+          <UniversalGraph config={graphConfig} />
         </div>
       </div>
 
