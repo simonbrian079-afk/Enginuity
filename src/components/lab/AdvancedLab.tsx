@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Activity, AudioWaveform, CircuitBoard, Gauge, RadioTower, SlidersHorizontal, Waves } from 'lucide-react';
 import { useTheme } from '../../lib/theme';
 import { UniversalGraph } from './UniversalGraph';
+import { exportLabReport } from '../../lib/graphUtils';
 import type { TableGraphConfig } from '../../types/lab';
 
 type Module = 'rlc' | 'diode' | 'rectifier' | 'filters' | 'instruments';
@@ -140,6 +141,8 @@ export const AdvancedLab: React.FC = () => {
     };
   }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter, smoothing]);
 
+  const downloadReport = () => exportLabReport(result.config, result.metrics, result.theory);
+
   const modules: { id: Module; label: string; icon: React.ReactNode }[] = [
     { id: 'rlc', label: 'RLC transient', icon: <CircuitBoard size={15} /> },
     { id: 'diode', label: 'Diode I–V', icon: <Activity size={15} /> },
@@ -164,6 +167,8 @@ export const AdvancedLab: React.FC = () => {
       <div className={`flex flex-wrap gap-1 border-b ${line} pb-3`}>
         {modules.map(item => <button key={item.id} type="button" onClick={() => setModule(item.id)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${module === item.id ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{item.icon}{item.label}</button>)}
       </div>
+
+      <div className="flex justify-end"><button type="button" onClick={downloadReport} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-cyan-400 hover:bg-cyan-500/10 transition-colors">Download structured lab report</button></div>
 
       {module !== 'instruments' ? (
         <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)] gap-5">
