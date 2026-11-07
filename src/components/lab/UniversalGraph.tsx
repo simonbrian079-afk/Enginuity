@@ -53,9 +53,34 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   const plottedSeries = useMemo(() => showEquation && equationRows.length
     ? [...config.series, { id: '__equation', label: `f(x) = ${equation}`, unit: '', color: '#F0C46E', yAxis: 'left' as const, style: 'solid' as const }]
     : config.series, [config.series, showEquation, equationRows.length, equation]);
-  const plottedRows = useMemo(() => equationRows.length
-    ? [...cleanRows, ...equationRows].sort((a, b) => Number(a.x) - Number(b.x))
-    : cleanRows, [cleanRows, equationRows]);
+  const plottedRows = useMemo(() => {
+    if (!equationRows.length) return cleanRows;
+    if (kind === 'scatter') return [...cleanRows, ...equationRows].sort((a, b) => Number(a.x) - Number(b.x));
+    const pointsBySeries = config.series.map(series => ({
+      id: series.id,
+      points: cleanRows.map(row => ({ x: Number(row.x), y: numberOrNull(row[series.id]) }))
+        .filter((point): point is { x: number; y: number } => point.y !== null)
+        .sort((a, b) => a.x - b.x),
+    }));
+    return equationRows.map(equationRow => {
+      const x = Number(equationRow.x);
+      const row: Record<string, string | number | null> = { ...equationRow };
+      pointsBySeries.forEach(series => {
+        const upperIndex = series.points.findIndex(point => point.x >= x);
+        if (upperIndex === 0) {
+          row[series.id] = series.points[0].x === x ? series.points[0].y : null;
+        } else if (upperIndex < 0) {
+          row[series.id] = series.points[series.points.length - 1]?.x === x ? series.points[series.points.length - 1].y : null;
+        } else {
+          const left = series.points[upperIndex - 1];
+          const right = series.points[upperIndex];
+          const ratio = right.x === left.x ? 0 : (x - left.x) / (right.x - left.x);
+          row[series.id] = left.y + (right.y - left.y) * ratio;
+        }
+      });
+      return row;
+    });
+  }, [cleanRows, equationRows, config.series, kind]);
 
   const histogram = useMemo(() => {
     const values = cleanRows.map(row => numberOrNull(row[histogramSeries])).filter((v): v is number => v !== null);
