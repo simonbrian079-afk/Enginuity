@@ -171,7 +171,7 @@ export const AdvancedLab: React.FC = () => {
     return {
       config: makeConfig('Oscilloscope · live reference signal', 'Time', 'ms', 'Voltage', 'V', rows, 'Channel A'),
       metrics: [['Waveform', waveform.charAt(0).toUpperCase() + waveform.slice(1)], ['Frequency', `${frequency} Hz`], ['AC voltage RMS', `${rms.toFixed(2)} V`], ['DC voltage', '0.00 V'], ['Peak-to-peak', `${(2 * vs).toFixed(2)} V`], ['Load current RMS', `${(rms / resistance * 1000).toFixed(3)} mA`], ['Load resistance', `${resistance} Ω`]],
-      theory: 'The scope displays a generated reference signal. RMS, peak and peak-to-peak readings are calculated from the configured sine wave; this is a software instrument model, not a physical hardware connection.',
+      theory: 'The scope displays a generated reference signal. RMS, peak and peak-to-peak readings are calculated from the selected sine, square or triangle waveform; this is a software instrument model, not a physical hardware connection.',
     };
   }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter, smoothing, diodeIs, ideality, temperature, waveform]);
 
