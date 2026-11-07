@@ -17,6 +17,7 @@ interface Stats {
   slope: number;
   intercept: number;
   r2: number;
+  regressionValid: boolean;
 }
 
 function calculate(rows: DataRow[], key: string, xScale: TableGraphConfig['xScale']): Stats | null {
@@ -54,6 +55,7 @@ function calculate(rows: DataRow[], key: string, xScale: TableGraphConfig['xScal
     slope,
     intercept,
     r2: total > 0 ? Math.max(0, Math.min(1, 1 - residual / total)) : 1,
+    regressionValid: n >= 2 && xVariance > 0,
   };
 }
 
@@ -242,9 +244,9 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
               ['Maximum', format(stats.max)],
               ['Mean', format(stats.mean)],
               ['Std. deviation', format(stats.std)],
-              ['Slope', format(stats.slope)],
-              ['Intercept', format(stats.intercept)],
-              ['R²', format(stats.r2)],
+              ['Slope', stats.regressionValid ? format(stats.slope) : '—'],
+              ['Intercept', stats.regressionValid ? format(stats.intercept) : '—'],
+              ['R²', stats.regressionValid ? format(stats.r2) : '—'],
             ] as const).map(([label, value]) => (
               <div key={label} className={`rounded-xl border p-3 ${dark ? 'bg-dark-900/60 border-white/5' : 'bg-slate-50 border-slate-100'}`}>
                 <div className="text-[10px] uppercase tracking-wide text-slate-500">{label}</div>
@@ -256,7 +258,9 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
             Population standard deviation. Linear regression uses X as the independent variable and the selected series as Y{config.xScale === 'logarithmic' ? ', with log₁₀(X) for the logarithmic axis' : ''}. Results use {stats.count} valid paired samples.
           </p>
           <p className="text-xs font-mono text-slate-400">
-            Best-fit model: y = {format(stats.slope)}{config.xScale === 'logarithmic' ? 'log₁₀(x)' : 'x'} {stats.intercept < 0 ? '−' : '+'} {format(Math.abs(stats.intercept))}
+            {stats.regressionValid
+              ? <>Best-fit model: y = {format(stats.slope)}{config.xScale === 'logarithmic' ? 'log₁₀(x)' : 'x'} {stats.intercept < 0 ? '−' : '+'} {format(Math.abs(stats.intercept))}</>
+              : 'Linear fit unavailable: at least two distinct X values are required.'}
           </p>
           <div className={`overflow-x-auto rounded-xl border ${dark ? 'border-white/10' : 'border-slate-200'}`}>
             <table className="w-full text-xs">
