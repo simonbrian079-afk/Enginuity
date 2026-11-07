@@ -859,14 +859,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
           </div>
         </div>
 
-        {/* Live Lab Graph */}
-
-        </div>
-      </div>
-
-      <div className="eng-lab-view-switch" role="tablist" aria-label="Dataset workspace">
-        <button type="button" role="tab" aria-selected={studioView === 'data'} className={studioView === 'data' ? 'active' : ''} onClick={() => setStudioView('data')}>Measurements <span>{rows.length}</span></button>
-        <button type="button" role="tab" aria-selected={studioView === 'analysis'} className={studioView === 'analysis' ? 'active' : ''} onClick={() => setStudioView('analysis')}>Analysis</button>
+        {/* Graph is rendered above the data workspace. */}
       </div>
 
       <div className={studioView === 'analysis' ? '' : 'hidden'}>
