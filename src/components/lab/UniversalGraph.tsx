@@ -267,12 +267,30 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-500/15">
         <div className="min-w-0">
           <div className={`flex items-center gap-2 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}><Activity size={16} className="text-primary-400" /> {config.title || 'Graph workspace'}</div>
-          <p className="mt-1 text-[11px] text-slate-500">Universal plotting · live dataset</p>
+          <p className="mt-1 text-[11px] text-slate-500">Your chart updates instantly when you change the type or edit measurements.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Graph type" value={kind} onChange={event => setKind(event.target.value as GraphKind)} className={selectClass}>
-            <option value="line">Line</option><option value="curve">Smooth curve</option><option value="step">Step</option><option value="area">Area</option><option value="bar">Grouped bar</option><option value="scatter">Scatter</option><option value="stacked-bar">Stacked bar</option><option value="histogram">Histogram</option><option value="pie">Pie / proportion</option><option value="radar">Radar</option><option value="spectrum">FFT spectrum</option>
-          </select>
+          <label className="eng-lab-chart-type-control">
+            <span>CHART TYPE</span>
+            <select
+              aria-label="Choose chart type"
+              value={kind}
+              onChange={event => setKind(event.target.value as GraphKind)}
+              className={selectClass}
+            >
+              <option value="line">Line graph</option>
+              <option value="curve">Smooth curve</option>
+              <option value="step">Step graph</option>
+              <option value="area">Area graph</option>
+              <option value="bar">Grouped bar chart</option>
+              <option value="scatter">Scatter plot</option>
+              <option value="stacked-bar">Stacked bar chart</option>
+              <option value="histogram">Histogram</option>
+              <option value="pie">Pie chart / proportions</option>
+              <option value="radar">Radar chart</option>
+              <option value="spectrum">FFT frequency spectrum</option>
+            </select>
+          </label>
           {(kind === 'histogram' || kind === 'pie' || kind === 'spectrum') && <select aria-label="Value series" value={activeHistogramSeries} onChange={event => setHistogramSeries(event.target.value)} className={selectClass}>
             {config.series.map(series => <option key={series.id} value={series.id}>{series.label}</option>)}
           </select>}
@@ -309,7 +327,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         )}
       </div>
       <div className={`px-5 py-3 border-t text-[11px] ${dark ? 'border-white/[0.06] text-slate-500' : 'border-slate-100 text-slate-500'}`}>
-        {kind === 'histogram' ? 'Distribution of the selected Y-series values.' : kind === 'pie' ? 'Proportions of positive values in the selected series.' : kind === 'spectrum' ? 'One-sided discrete Fourier transform of the selected, uniformly resampled signal.' : 'Select another plot type at any time; the source dataset remains unchanged.'}
+        {kind === 'histogram' ? 'Shows how often values fall within each range. Choose the signal and number of bins above.' : kind === 'pie' ? 'Shows each positive value as a share of the whole. Choose the signal above.' : kind === 'spectrum' ? 'Shows the frequency content of a uniformly resampled signal. Choose the signal above.' : kind === 'scatter' ? 'Shows individual X–Y measurement points, useful for relationships and regression.' : kind === 'radar' ? 'Compares multiple signals across the measurement categories.' : 'Change the chart type above whenever you need; your original measurements are not changed.'}
       </div>
     </section>
   );
