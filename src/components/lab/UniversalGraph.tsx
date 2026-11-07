@@ -38,7 +38,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     return output;
   }).filter(row => row.x !== null && (config.xScale !== 'logarithmic' || Number(row.x) > 0)), [config.rows, config.series, config.xScale]);
 
-  const equationRows = useMemo(() => {
+  const equationRows = useMemo<Record<string, string | number | null>[]>(() => {
     if (!showEquation || !['line', 'curve', 'step', 'scatter'].includes(kind) || !equation.trim() || equationMax <= equationMin) return [];
     return Array.from({ length: 301 }, (_, index) => {
       const x = equationMin + (equationMax - equationMin) * index / 300;
@@ -166,7 +166,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
             ) : kind === 'area' ? (
               <AreaChart {...shared}>{commonChildren}{renderSeries()}</AreaChart>
             ) : kind === 'scatter' ? (
-              <ScatterChart {...shared}>{commonChildren}{xAxis}{yAxis}{renderSeries()}</ScatterChart>
+              <ScatterChart {...shared}>{commonChildren}{renderSeries()}</ScatterChart>
             ) : (
               <LineChart {...shared}>{commonChildren}{renderSeries()}</LineChart>
             )}
