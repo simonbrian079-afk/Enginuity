@@ -90,8 +90,8 @@ function toGraphConfig(
 const INITIAL_SERIES: CustomSeriesConfig[] = [
   {
     id: 'y1',
-    label: 'Voltage (V1)',
-    unit: 'V',
+    label: 'Measurement A',
+    unit: '',
     color: '#F0C46E',
     yAxis: 'left',
     style: 'solid',
@@ -99,8 +99,8 @@ const INITIAL_SERIES: CustomSeriesConfig[] = [
   },
   {
     id: 'y2',
-    label: 'Current (I1)',
-    unit: 'mA',
+    label: 'Measurement B',
+    unit: '',
     color: '#8FA6C4',
     yAxis: 'right',
     style: 'dashed',
@@ -134,7 +134,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
   const [rows, setRows] =
     useState<CustomTableRow[]>(INITIAL_ROWS);
-  const [dataSource, setDataSource] = useState<'sample' | 'user'>('sample');
+  const [dataSource, setDataSource] = useState<'sample' | 'user'>('user');
 
   // ── Table Row Operations ────────────────────────────────────────────────
 
@@ -735,7 +735,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-500/20 text-slate-400 hover:text-primary-400 transition-all"
                 title="Restore the illustrative sample dataset"
               >
-                <RotateCcw size={12} /> Reset sample
+                <RotateCcw size={12} /> Reset workspace
               </button>
               <button
                 type="button"
@@ -757,7 +757,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             </div>
 
             <div className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-              <Database size={12} /> {dataSource === 'sample' ? 'Example data is loaded. Replace the values with your measurements, add rows, or import a CSV in Analysis & CSV import.' : 'Your dataset has been edited. Each row is one measurement: X is the horizontal axis and each signal column is a plotted Y value.'}
+              <Database size={12} /> {dataSource === 'sample' ? 'Your measurement workspace is empty. Add rows or import a dataset to begin.' : 'Your dataset has been edited. Each row is one measurement: X is the horizontal axis and each signal column is a plotted Y value.'}
             </div>
             <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl">
               <table className="w-full text-left text-xs font-mono">
@@ -871,7 +871,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
       <div className={studioView === 'analysis' ? 'eng-lab-analysis-stage' : 'hidden'}>
         <div className="eng-lab-analysis-intro">
           <span>STEP 03 · ANALYSIS</span>
-          <p>Import a CSV dataset or inspect the selected signal's statistical properties and linear fit.</p>
+          <p>Import a dataset or inspect the selected signal's statistical properties and linear fit.</p>
         </div>
       <DataAnalysisPanel
         config={graphConfig}
