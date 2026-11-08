@@ -28,7 +28,7 @@ function calculate(rows: DataRow[], key: string, xScale: TableGraphConfig['xScal
     .map((row) => {
       const rawY = row[key];
       const y = typeof rawY === 'string' && rawY.trim() === '' ? NaN : Number(rawY);
-      const rawX = typeof row.x === 'string' && row.x.trim() === '' ? NaN : Number(row.x);
+      const rawX = Number(row.x);
       const x = xScale === 'logarithmic' ? (rawX > 0 ? Math.log10(rawX) : NaN) : rawX;
       return { x, y };
     })
