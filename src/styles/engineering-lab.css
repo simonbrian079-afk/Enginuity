@@ -691,3 +691,12 @@
     width: 100%;
   }
 }
+
+
+/* Keep the first-time path in the order people actually use it:
+   measurements → graph → analysis; optional tuning stays out of the way. */
+.eng-lab-shell .eng-lab-studio .eng-lab-view-switch { order: 1; }
+.eng-lab-shell .eng-lab-studio .eng-lab-data-layout { order: 2; }
+.eng-lab-shell .eng-lab-studio .eng-lab-primary-graph { order: 3; }
+.eng-lab-shell .eng-lab-studio .eng-lab-analysis-stage { order: 4; }
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector { order: 5; }
