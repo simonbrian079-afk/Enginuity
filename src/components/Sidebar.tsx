@@ -29,7 +29,7 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
       animate={{ x: 0, opacity: 1 }}
       transition={{ duration: 0.6, ease: 'easeOut', delay: 0.2 }}
       className="eng-sidebar fixed left-0 top-0 h-full z-30 flex flex-col pt-8 pb-6 px-3"
-      style={{ width: '72px' }}
+      style={{ width: '88px' }}
     >
       {/* Logo mark */}
       <div className="flex justify-center mb-10">
@@ -76,7 +76,7 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
               )}
               <Icon size={18} strokeWidth={1.8} />
               <span className="text-[9px] font-medium leading-none text-center">
-                {item.label.split(' ')[0]}
+                {item.label}
               </span>
             </motion.button>
           );
