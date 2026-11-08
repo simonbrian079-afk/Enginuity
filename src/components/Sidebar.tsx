@@ -28,7 +28,7 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
       initial={{ x: -60, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
       transition={{ duration: 0.6, ease: 'easeOut', delay: 0.2 }}
-      className="fixed left-0 top-0 h-full z-30 flex flex-col pt-8 pb-6 px-3"
+      className="eng-sidebar fixed left-0 top-0 h-full z-30 flex flex-col pt-8 pb-6 px-3"
       style={{ width: '72px' }}
     >
       {/* Logo mark */}
@@ -67,6 +67,8 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
               transition={{ delay: 0.3 + i * 0.07, duration: 0.4 }}
               onClick={() => onNavigate(item.id)}
               title={item.label}
+              aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
               className={`group relative flex flex-col items-center gap-1 px-2 py-3 rounded-xl transition-all duration-200
                 ${isActive
                   ? isDark
@@ -101,6 +103,7 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
         transition={{ delay: 0.8 }}
         onClick={toggleTheme}
         title={isDark ? 'Light mode' : 'Dark mode'}
+        aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
         className={`flex flex-col items-center gap-1 px-2 py-3 rounded-xl transition-all duration-200
           ${isDark
             ? 'text-slate-500 hover:text-amber-400 hover:bg-amber-400/10'
@@ -118,6 +121,7 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
         transition={{ delay: 0.85 }}
         onClick={onSignOut}
         title="Sign out"
+        aria-label="Sign out"
         className={`flex items-center justify-center gap-1 px-2 py-3 rounded-xl transition-all duration-200 ${
           isDark
             ? 'text-slate-500 hover:text-red-400 hover:bg-red-400/10'
