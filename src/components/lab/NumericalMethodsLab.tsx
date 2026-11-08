@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Calculator, CheckCircle2, Sigma } from 'lucide-react';
-import { evaluateMathExpression } from '../../lib/graphUtils';
+import { evaluateMathExpression, exportLabReport } from '../../lib/graphUtils';
 import { useTheme } from '../../lib/theme';
 
 type Method = 'bisection' | 'newton' | 'trapezoid' | 'simpson' | 'derivative' | 'interpolation' | 'gaussian' | 'euler' | 'rk4';
@@ -124,7 +124,7 @@ export const NumericalMethodsLab: React.FC = () => {
   const [x0, setX0] = useState('1.5');
   const [n, setN] = useState('10');
   const [h, setH] = useState('0.001');
-  const [matrixText, setMatrixText] = useState('2, 1, 5\\n1, -1, 1');
+  const [matrixText, setMatrixText] = useState(['2, 1, 5', '1, -1, 1'].join('\n'));
   const [runKey, setRunKey] = useState(0);
 
   const result = useMemo(() => {
@@ -136,6 +136,13 @@ export const NumericalMethodsLab: React.FC = () => {
     }
   }, [expression, method, a, b, x0, n, h, matrixText, runKey]);
 
+  const reportConfig = {
+    title: `Numerical methods · ${methodInfo[method].label}`,
+    xLabel: method === 'gaussian' ? 'Pivot step' : method === 'euler' || method === 'rk4' ? 'Independent variable x' : 'Iteration / evaluation x',
+    xUnit: '', xScale: 'linear' as const, yLeftLabel: 'Calculated value', yLeftUnit: '', yRightLabel: '', yRightUnit: '',
+    series: [{ id: 'value', label: method === 'euler' || method === 'rk4' ? 'Numerical solution y' : 'Calculated value', unit: '', color: '#D8AD58', yAxis: 'left' as const, style: 'solid' as const }],
+    rows: result.rows.map((row, index) => ({ id: `method-${index}`, x: row.x, value: row.fx })),
+  };
   const chooseMethod = (next: Method) => {
     setMethod(next);
     setExpression(methodInfo[next].expression);
@@ -160,7 +167,6 @@ export const NumericalMethodsLab: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(280px,.8fr)] gap-5">
         <section className={`rounded-2xl border p-5 sm:p-6 space-y-4 ${panel}`}>
           <div className="flex items-center gap-2 text-sm font-semibold"><Calculator size={16} className="text-amber-400" /> Problem definition</div>
-          <label className={`block space-y-1.5 text-xs ${label}`}>Function f(x)<input className={field} value={expression} onChange={event => setExpression(event.target.value)} spellCheck={false} placeholder="e.g. x^3 - x - 2" /></label>
           {method === 'gaussian' ? <label className={\`block space-y-1.5 text-xs \${label}\`}>Augmented matrix · one equation per line<textarea className={field} rows={5} value={matrixText} onChange={event => setMatrixText(event.target.value)} spellCheck={false} /><span className="block text-[10px]">Example: 2x + y = 5; x − y = 1 becomes [2, 1, 5] and [1, -1, 1].</span></label> : null}
           {method !== 'gaussian' && <label className={\`block space-y-1.5 text-xs \${label}\`}>Function f(x{method === 'euler' || method === 'rk4' ? ', y' : ''})<input className={field} value={expression} onChange={event => setExpression(event.target.value)} spellCheck={false} placeholder={method === 'euler' || method === 'rk4' ? 'e.g. x + y' : 'e.g. x^3 - x - 2'} /></label>}
           <div className="grid grid-cols-2 gap-3">
@@ -170,7 +176,7 @@ export const NumericalMethodsLab: React.FC = () => {
             {(method === 'trapezoid' || method === 'simpson' || method === 'euler' || method === 'rk4') && <label className={`space-y-1.5 text-xs ${label}`}>Number of steps / subintervals<input className={field} type="number" min="2" max="10000" value={n} onChange={event => setN(event.target.value)} /></label>}
             {(method === 'derivative' || method === 'euler' || method === 'rk4') && <label className={`space-y-1.5 text-xs ${label}`}>Step size h<input className={field} type="number" step="any" value={h} onChange={event => setH(event.target.value)} /></label>}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><p className={`text-[11px] ${label}`}>Method: {methodInfo[method].label}</p><button type="button" onClick={() => setRunKey(value => value + 1)} className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-4 py-2.5 text-xs font-bold text-[#17130b] hover:bg-amber-300"><Calculator size={14} /> Calculate</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><p className={`text-[11px] ${label}`}>Method: {methodInfo[method].label}</p><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setRunKey(value => value + 1)} className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-4 py-2.5 text-xs font-bold text-[#17130b] hover:bg-amber-300"><Calculator size={14} /> Calculate</button><button type="button" disabled={!!result.error || !result.rows.length} onClick={() => exportLabReport(reportConfig, [['Method', methodInfo[method].label], ['Computed result', fmt(result.value)], ['Calculation records', String(result.rows.length)], ['Function', method === 'gaussian' ? 'Augmented matrix input' : expression]], result.note)} className="inline-flex items-center gap-2 rounded-lg border border-amber-400/30 px-3 py-2.5 text-xs font-semibold text-amber-400 disabled:opacity-40"><Sigma size={14} /> Export report</button></div></div>
           {result.error && <p role="alert" className="rounded-lg border border-rose-500/20 bg-rose-500/5 px-3 py-2.5 text-xs text-rose-400">{result.error}</p>}
         </section>
 
