@@ -213,8 +213,8 @@ export const AdvancedLab: React.FC = () => {
             {(module === 'rlc' || module === 'filters') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
             {module === 'rlc' && control('Inductance', inductance * 1000, value => setInductance(value / 1000), 1, 500, 1, 'mH')}
             {module === 'diode' && <>{control('Saturation current', diodeIs, setDiodeIs, 0.1, 20, 0.1, 'pA')}{control('Ideality factor', ideality, setIdeality, 1, 2.5, 0.05, '')}{control('Junction temperature', temperature, setTemperature, 0, 100, 1, '°C')}</>}
-            {(module === 'rectifier' || module === 'instruments') && control('Frequency', frequency, setFrequency, module === 'rectifier' ? 20 : 10, module === 'rectifier' ? 100 : 20000, module === 'rectifier' ? 1 : 10, 'Hz')}
-            {(module === 'rectifier' || module === 'instruments') && control('Load resistance', resistance, setResistance, 100, 10000, 100, 'Ω')}
+            {module === 'rectifier' && control('Frequency', frequency, setFrequency, module === 'rectifier' ? 20 : 10, module === 'rectifier' ? 100 : 20000, module === 'rectifier' ? 1 : 10, 'Hz')}
+            {module === 'rectifier' && control('Load resistance', resistance, setResistance, 100, 10000, 100, 'Ω')}
             {module === 'rectifier' && <>
               {control('Smoothing capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 10, 2200, 10, 'µF')}
               <label className={`flex items-center justify-between text-xs ${label}`}><span>Reservoir capacitor</span><input type="checkbox" checked={smoothing} onChange={event => setSmoothing(event.target.checked)} className="accent-cyan-400" /></label>
