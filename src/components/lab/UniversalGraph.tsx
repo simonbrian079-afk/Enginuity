@@ -272,7 +272,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         <div className="eng-lab-graph-heading">
           <div className="eng-lab-graph-kicker">STEP 03 · VISUALISE</div>
           <div className={`flex items-center gap-2 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}><Activity size={16} className="text-primary-400" /> {config.title || 'Graph workspace'}</div>
-          <p className="mt-1 text-[11px] text-slate-500">Choose a chart type to change how your measurements are displayed. Your source data stays unchanged.</p>
+          <p className="mt-1 text-[11px] text-slate-500">Grouped and stacked bars compare all configured signals. Pie and doughnut charts split one selected signal across your X categories. Your source data stays unchanged.</p>
           <div className="eng-lab-graph-meta">{cleanRows.length} valid measurement{cleanRows.length === 1 ? '' : 's'} <span>·</span> {config.series.length} signal{config.series.length === 1 ? '' : 's'}</div>
         </div>
         <div className="eng-lab-graph-toolbar">
@@ -341,7 +341,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         )}
       </div>
       <div className={`px-5 py-3 border-t text-[11px] ${dark ? 'border-white/[0.06] text-slate-500' : 'border-slate-100 text-slate-500'}`}>
-        {kind === 'histogram' ? 'Shows how often values fall within each range. Choose the signal and number of bins above.' : (kind === 'pie' || kind === 'donut') ? 'Shows each positive category value as a share of the whole. Choose the signal above.' : kind === 'spectrum' ? 'Shows the frequency content of a uniformly resampled signal. Choose the signal above.' : kind === 'scatter' ? 'Shows individual X–Y measurement points, useful for relationships and regression.' : kind === 'radar' ? 'Compares multiple signals across the measurement categories.' : 'Change the chart type above whenever you need; your original measurements are not changed.'}
+        {kind === 'histogram' ? 'Shows how often values fall within each range. Choose the signal and number of bins above.' : (kind === 'pie' || kind === 'donut') ? 'Each X value or category becomes a slice. Choose which signal supplies the slice values.' : kind === 'bar' ? 'Compares every configured signal side by side for each X value or category.' : kind === 'stacked-bar' ? 'Stacks the configured signals to compare both totals and contributions by category.' : kind === 'spectrum' ? 'Shows the frequency content of a uniformly resampled numeric signal. Choose the signal above.' : kind === 'scatter' ? 'Shows individual numeric X–Y measurement points, useful for relationships and regression.' : kind === 'radar' ? 'Compares multiple signals across the measurement categories.' : 'Change the chart type above whenever you need; your original measurements are not changed.'}
       </div>
     </section>
   );
