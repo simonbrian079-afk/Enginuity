@@ -113,8 +113,6 @@ const INITIAL_ROWS: CustomTableRow[] = [];
 // ── Custom Plotter & Data Studio ──────────────────────────────────────────
 
 function CustomPlotterTab({ isDark }: { isDark: boolean }) {
-  const [studioView, setStudioView] = useState<'data' | 'analysis'>('data');
-
   // Graph metadata and axis settings
 
   const [title, setTitle] = useState('Untitled measurement dataset');
@@ -318,21 +316,6 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
   return (
     <div className="eng-lab-studio space-y-6">
-      <div className="eng-lab-workflow" aria-label="Data Studio workflow">
-        <div className="eng-lab-workflow-step">
-          <span>01</span>
-          <div><strong>Prepare data</strong><small>Enter or edit measurement values</small></div>
-        </div>
-        <div className="eng-lab-workflow-step">
-          <span>02</span>
-          <div><strong>Choose a chart</strong><small>Select the visualisation you need</small></div>
-        </div>
-        <div className="eng-lab-workflow-step">
-          <span>03</span>
-          <div><strong>Import &amp; analyse</strong><small>Load CSV, inspect statistics, export</small></div>
-        </div>
-      </div>
-
       <details className="eng-lab-inspector group">
         <summary className="eng-lab-inspector-trigger">
           <span><strong>Advanced chart settings</strong><small>Optional: edit axis labels, units, signal names, colours and trendlines</small></span>
@@ -700,17 +683,12 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
       </div>
       </details>
 
-      <div className="eng-lab-view-switch" role="tablist" aria-label="Dataset workspace">
-        <button type="button" role="tab" aria-selected={studioView === 'data'} className={studioView === 'data' ? 'active' : ''} onClick={() => setStudioView('data')}>Measurements <span>{rows.length}</span></button>
-        <button type="button" role="tab" aria-selected={studioView === 'analysis'} className={studioView === 'analysis' ? 'active' : ''} onClick={() => setStudioView('analysis')}>Import &amp; analysis</button>
-      </div>
-
       {/* Editable measurements */}
       <div className="eng-lab-data-layout">
 
         {/* Editable measurement table */}
 
-        <div className={`eng-lab-data-table ${studioView === 'data' ? '' : 'hidden'} space-y-4`}>
+        <div className="eng-lab-data-table space-y-4">
           <div
             className="space-y-4"
           >
@@ -751,7 +729,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-primary-500/10 text-primary-400 hover:bg-primary-500/20 transition-all border border-primary-500/20"
               >
                 <Plus size={13} />
-                Add measurement
+                Add row
               </button>
               </div>
             </div>
@@ -868,7 +846,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
         <UniversalGraph config={graphConfig} />
       </div>
 
-      <div className={studioView === 'analysis' ? 'eng-lab-analysis-stage' : 'hidden'}>
+      <div className="eng-lab-analysis-stage">
         <div className="eng-lab-analysis-intro">
           <span>STEP 03 · ANALYSIS</span>
           <p>Import a dataset or inspect the selected signal's statistical properties and linear fit.</p>
@@ -902,7 +880,7 @@ export default function EngineeringLab() {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
-  const [activeTab, setActiveTab] = useState<'simulations' | 'plotter' | 'advanced' | 'numerical'>('plotter');
+  const [activeTab, setActiveTab] = useState<'simulations' | 'plotter' | 'numerical'>('plotter');
   const [simulationType, setSimulationType] = useState<'rc' | 'rl'>('rc');
 
   const [params, setParams] = useState<RCParams>({
@@ -927,7 +905,6 @@ export default function EngineeringLab() {
   const tabs = [
     { id: 'simulations' as const, label: 'Circuit Lab', icon: <FlaskConical size={15} /> },
     { id: 'plotter' as const, label: 'Data Studio', icon: <LineChart size={15} /> },
-    { id: 'advanced' as const, label: 'Simulation Studio', icon: <Sliders size={15} /> },
     { id: 'numerical' as const, label: 'Numerical Methods', icon: <Calculator size={15} /> },
   ];
 
@@ -965,18 +942,6 @@ export default function EngineeringLab() {
           </p>
         </div>
 
-        {/* Global Export for RC Simulator */}
-
-        {activeTab === 'simulations' && (
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => exportToCSV(experimentGraphConfig)} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${isDark ? 'bg-primary-500/10 text-primary-400 border border-primary-500/30 hover:bg-primary-500/20' : 'bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100'}`}>
-              <Download size={16} /> Export Data
-            </button>
-            <button type="button" onClick={() => exportLabReport(experimentGraphConfig, Object.entries(simResult.summary).map(([name, value]) => [name, value]), simResult.explanations.join(' '))} className={`px-3 py-2 rounded-lg text-xs font-semibold ${isDark ? 'text-cyan-300 hover:bg-cyan-500/10' : 'text-cyan-700 hover:bg-cyan-50'}`}>
-              Lab report
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Primary workspaces */}
@@ -999,71 +964,12 @@ export default function EngineeringLab() {
       <section className="eng-lab-guide" aria-live="polite">
         <div className="eng-lab-guide-kicker">WORKSPACE GUIDE</div>
         <div className="eng-lab-guide-copy">
-          {activeTab === 'simulations' ? (
-            <>
-              <h2>Model a circuit response</h2>
-              <p>Build and inspect circuit responses using adjustable component values, live calculations and engineering plots. RC and RL are starting examples—not the limits of the lab.</p>
-              <span><strong>Start here:</strong> Choose a circuit model, then adjust its source and component values.</span>
-            </>
-          ) : activeTab === 'plotter' ? (
-            <>
-              <h2>Your data, your graph</h2>
-              <p>Data Studio has three simple steps: enter measurements or import a CSV, choose a chart type in the graph toolbar, then open analysis for statistics and curve fitting.</p>
-              <span><strong>1 · Data:</strong> Enter or edit measurements. <strong>2 · Chart:</strong> Choose a visualisation above the graph. <strong>3 · Analysis:</strong> Open “Import &amp; analysis” to load CSV data and inspect statistics.</span>
-            </>
-          ) : activeTab === 'advanced' ? (
-            <>
-              <h2>Explore simulation models</h2>
-              <p>Search the available experiment models, adjust their parameters and inspect computed responses. Unavailable model families must be clearly identified rather than presented as completed simulations.</p>
-              <span><strong>Start here:</strong> Choose an available model, then adjust its bench controls.</span>
-            </>
-          ) : (
-            <>
-              <h2>Apply numerical methods</h2>
-              <p>Solve nonlinear equations, approximate definite integrals, differentiate functions and interpolate values with visible calculation traces.</p>
-              <span><strong>Start here:</strong> Select a method, enter the function and parameters, then calculate.</span>
-            </>
-          )}
-        </div>
-      </section>
-
-      {/* Dynamic Tab Content */}
-
-      <div className="pt-2">
-
-        {activeTab === 'simulations' ? (
-          <div className="space-y-5">
-            <div className="flex items-center gap-2 border-b border-slate-500/15 pb-3">
-              {(['rc', 'rl'] as const).map((kind) => (
-                <button key={kind} type="button" onClick={() => setSimulationType(kind)} className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${simulationType === kind ? 'bg-cyan-500/12 text-cyan-500' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}`}>
-                  {kind === 'rc' ? 'RC transient' : 'RL transient'}
-                </button>
-              ))}
-            </div>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-            <div className="lg:col-span-4 space-y-6">
-              <ParameterControls
-                params={params}
-                onChange={setParams}
-                experimentType={simulationType}
-              />
-
-              <MeasurementPanel result={simResult} />
-            </div>
-
-            <div className="lg:col-span-8">
-              <LabGraph config={experimentGraphConfig} />
-            </div>
-          </div>
-          </div>
-        ) : null}
+          {activeTab === 'simulations' && <AdvancedLab />}
 
         {activeTab === 'plotter' && (
           <CustomPlotterTab isDark={isDark} />
         )}
 
-        {activeTab === 'advanced' && <AdvancedLab />}
         {activeTab === 'numerical' && <NumericalMethodsLab />}
       </div>
     </div>
