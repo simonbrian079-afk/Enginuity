@@ -265,12 +265,14 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     <section className={`overflow-hidden rounded-2xl border ${dark ? 'border-white/[0.08] bg-[#101820]' : 'border-slate-200 bg-white'}`}>
       <div className="eng-lab-graph-header">
         <div className="eng-lab-graph-heading">
+          <div className="eng-lab-graph-kicker">STEP 02 · VISUALISE</div>
           <div className={`flex items-center gap-2 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}><Activity size={16} className="text-primary-400" /> {config.title || 'Graph workspace'}</div>
-          <p className="mt-1 text-[11px] text-slate-500">Choose a visualisation below. The graph updates as soon as you select it.</p>
+          <p className="mt-1 text-[11px] text-slate-500">Choose a chart type to change how your measurements are displayed. Your source data stays unchanged.</p>
+          <div className="eng-lab-graph-meta">{cleanRows.length} valid measurement{cleanRows.length === 1 ? '' : 's'} <span>·</span> {config.series.length} signal{config.series.length === 1 ? '' : 's'}</div>
         </div>
         <div className="eng-lab-graph-toolbar">
           <div className="eng-lab-chart-type-control">
-            <label htmlFor={`chart-kind-${id}`}>VISUALISATION</label>
+            <label htmlFor={`chart-kind-${id}`}>CHART TYPE</label>
             <select
               id={`chart-kind-${id}`}
               aria-label="Choose chart type"
@@ -278,17 +280,23 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
               onChange={event => setKind(event.target.value as GraphKind)}
               className="eng-lab-chart-type-select"
             >
-              <option value="line">Line graph</option>
-              <option value="curve">Smooth curve</option>
-              <option value="step">Step graph</option>
-              <option value="area">Area graph</option>
-              <option value="bar">Grouped bar chart</option>
-              <option value="scatter">Scatter plot</option>
-              <option value="stacked-bar">Stacked bar chart</option>
-              <option value="histogram">Histogram</option>
-              <option value="pie">Pie chart / proportions</option>
-              <option value="radar">Radar chart</option>
-              <option value="spectrum">FFT frequency spectrum</option>
+              <optgroup label="Trends & relationships">
+                <option value="line">Line graph</option>
+                <option value="curve">Smooth curve</option>
+                <option value="step">Step graph</option>
+                <option value="area">Area graph</option>
+                <option value="scatter">Scatter plot</option>
+              </optgroup>
+              <optgroup label="Comparisons">
+                <option value="bar">Grouped bar chart</option>
+                <option value="stacked-bar">Stacked bar chart</option>
+                <option value="pie">Pie chart / proportions</option>
+                <option value="radar">Radar chart</option>
+              </optgroup>
+              <optgroup label="Signal analysis">
+                <option value="histogram">Histogram</option>
+                <option value="spectrum">FFT frequency spectrum</option>
+              </optgroup>
             </select>
           </div>
           {(kind === 'histogram' || kind === 'pie' || kind === 'spectrum') && <label className="eng-lab-graph-option"><span>DATA SERIES</span><select aria-label="Value series" value={activeHistogramSeries} onChange={event => setHistogramSeries(event.target.value)} className="eng-lab-graph-option-select">
