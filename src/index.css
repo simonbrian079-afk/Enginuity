@@ -67,11 +67,11 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(0, 197, 194, 0.3);
+    background: rgba(216, 173, 88, 0.32);
     border-radius: 2px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(0, 197, 194, 0.6);
+    background: rgba(216, 173, 88, 0.58);
   }
 }
 
@@ -268,4 +268,17 @@ html.light .eng-sidebar {
   .eng-solution-workspace > div.text-center { padding: 1.25rem 1rem; }
   .eng-solution-workspace > .mx-auto { padding: 1.75rem 1rem 0 !important; }
   .eng-solution-workspace .grid.border-l-2 { padding-left: .85rem; column-gap: .55rem !important; }
+}
+
+
+/* Navigation rail: the active state is a restrained gold instrument marker. */
+.eng-sidebar nav { padding: .15rem 0; }
+.eng-sidebar .eng-sidebar-item { min-height: 58px; padding-inline: .35rem; color: #8995a3; background: transparent; }
+.eng-sidebar .eng-sidebar-item:hover { color: #f0cd83; background: rgba(216,173,88,.055); }
+.eng-sidebar .eng-sidebar-item[aria-current="page"] { color: #f0cd83; background: linear-gradient(90deg, rgba(216,173,88,.12), rgba(216,173,88,.035)); }
+.eng-sidebar-active-indicator { position: absolute; left: 3px; top: 50%; width: 2px; height: 19px; border-radius: 0 3px 3px 0; transform: translateY(-50%); background: #d8ad58; box-shadow: 0 0 10px rgba(216,173,88,.28); pointer-events: none; }
+.eng-sidebar .eng-sidebar-item > span { max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; font-size: 8px; letter-spacing: -.025em; }
+@media (max-width: 760px) {
+  .eng-sidebar .eng-sidebar-item { min-height: 48px; }
+  .eng-sidebar-active-indicator { left: 50%; top: 1px; width: 20px; height: 2px; transform: translateX(-50%); border-radius: 0 0 3px 3px; }
 }
