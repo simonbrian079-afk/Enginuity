@@ -151,8 +151,8 @@ function parseCsvForSeries(text: string, config: TableGraphConfig): DataRow[] {
     return { id: series.id, index };
   });
 
-  if (!config.series.length || mappings.some((mapping) => mapping.index === actualXIndex || mapping.index < 0)) {
-    throw new Error('Could not match every plotted series to a CSV column. Include an X/time column and one column for each current series.');
+  if (!config.series.length || availableYColumns.length < 1 || mappings.every((mapping) => mapping.index < 0 || mapping.index === actualXIndex)) {
+    throw new Error('Could not find a numeric measurement column. Include an X/time column and at least one measurement column.');
   }
 
   return records.slice(1).map((cells, rowIndex) => {
@@ -164,6 +164,10 @@ function parseCsvForSeries(text: string, config: TableGraphConfig): DataRow[] {
 
     const row: DataRow = { id: 'import-' + (rowIndex + 1), x };
     mappings.forEach((mapping) => {
+      if (mapping.index < 0 || mapping.index === actualXIndex) {
+        row[mapping.id] = '';
+        return;
+      }
       const rawValue = cells[mapping.index] ?? '';
       if (rawValue.trim() === '') {
         row[mapping.id] = '';
