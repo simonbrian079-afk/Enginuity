@@ -3,9 +3,67 @@ import { BarChart3, FileUp, AlertCircle, CheckCircle2 } from 'lucide-react';
 import type { TableGraphConfig, DataRow } from '../../types/lab';
 import { useTheme } from '../../lib/theme';
 
+interface ImportedColumn { id: string; label: string; unit: string; }
+
 interface Props {
   config: TableGraphConfig;
-  onImport: (rows: DataRow[]) => void;
+  onImport: (rows: DataRow[], columns?: ImportedColumn[]) => void;
+}
+
+declare global {
+  interface Window {
+    Tesseract?: {
+      recognize: (image: Blob, language: string, options?: { logger?: (message: { status?: string; progress?: number }) => void }) => Promise<{ data: { text: string; confidence: number } }>;
+    };
+  }
+}
+
+function loadOcrEngine(): Promise<NonNullable<Window['Tesseract']>> {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[data-enginuity-ocr]');
+    const script = existing ?? document.createElement('script');
+    const finish = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error('The OCR engine loaded but did not initialize.'));
+    script.addEventListener('load', finish, { once: true });
+    script.addEventListener('error', () => reject(new Error('Could not load the OCR engine. Check your internet connection and try again.')), { once: true });
+    if (!existing) {
+      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      script.async = true;
+      script.dataset.enginuityOcr = 'true';
+      document.head.appendChild(script);
+    } else if (window.Tesseract) finish();
+  });
+}
+
+function parseOcrTable(text: string, config: TableGraphConfig): { rows: DataRow[]; columns: ImportedColumn[]; heading: string } {
+  const lines = text.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+  const numeric = (line: string) => (line.match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?/g) ?? []).map(Number).filter(Number.isFinite);
+  const firstDataIndex = lines.findIndex(line => numeric(line).length >= 2);
+  if (firstDataIndex < 0) throw new Error('No table rows with at least two numeric columns were detected. Try a sharper, straight-on image with visible column headings.');
+  const heading = lines.slice(0, firstDataIndex).join(' · ') || 'Detected table';
+  const headingLine = lines.slice(0, firstDataIndex).reverse().find(line => /[A-Za-z]/.test(line)) ?? '';
+  let labels = headingLine.match(/[A-Za-z][A-Za-z0-9_/-]*(?:\\s*\\([^)]*\\))?/g) ?? [];
+  if (labels.length < 2) labels = ['X', ...config.series.map(series => series.label)];
+  const firstValues = numeric(lines[firstDataIndex]);
+  if (labels.length !== firstValues.length) labels = Array.from({ length: firstValues.length }, (_, index) => labels[index] ?? (index === 0 ? 'X' : `Measurement ${index}`));
+  if (labels.length < 2) throw new Error('The detected table needs an independent-variable column and at least one measurement column.');
+  const columns: ImportedColumn[] = labels.slice(1, 9).map((raw, index) => {
+    const unitMatch = raw.match(/^(.*?)\\s*\\(([^)]+)\\)$/);
+    return { id: `y${index + 1}`, label: (unitMatch?.[1] ?? raw).trim() || `Measurement ${index + 1}`, unit: unitMatch?.[2]?.trim() ?? '' };
+  });
+  const rows: DataRow[] = [];
+  lines.slice(firstDataIndex).forEach((line, index) => {
+    const values = numeric(line);
+    if (values.length < 2) return;
+    const aligned = values.length > columns.length + 1 ? values.slice(values.length - columns.length - 1) : values;
+    const x = aligned[0];
+    if (!Number.isFinite(x)) return;
+    const row: DataRow = { id: `ocr-${index + 1}`, x };
+    columns.forEach((column, columnIndex) => { row[column.id] = aligned[columnIndex + 1] ?? ''; });
+    rows.push(row);
+  });
+  if (!rows.length) throw new Error('The OCR text did not contain usable measurement rows.');
+  return { rows, columns, heading };
 }
 
 interface Stats {
@@ -189,8 +247,12 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
   const { theme } = useTheme();
   const dark = theme === 'dark';
   const fileRef = useRef<HTMLInputElement>(null);
+  const imageRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [ocrPreview, setOcrPreview] = useState('');
   const [selected, setSelected] = useState(config.series[0]?.id ?? '');
   const active = config.series.find((series) => series.id === selected) ?? config.series[0];
   const stats = useMemo(
@@ -216,6 +278,33 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
     }
   };
 
+  const handleImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError('');
+    setSuccess('');
+    setOcrPreview('');
+    setOcrBusy(true);
+    setOcrProgress(0);
+    try {
+      const engine = await loadOcrEngine();
+      const result = await engine.recognize(file, 'eng', {
+        logger: message => {
+          if (typeof message.progress === 'number') setOcrProgress(Math.round(message.progress * 100));
+        },
+      });
+      const parsed = parseOcrTable(result.data.text, config);
+      onImport(parsed.rows, parsed.columns);
+      setOcrPreview(parsed.heading + '\\n' + result.data.text);
+      setSuccess(`Read ${parsed.rows.length} measurement rows and ${parsed.columns.length} signal column(s) from the image. OCR confidence: ${Math.round(result.data.confidence)}%. Review every imported value against the original image.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not extract a table from this image.');
+    } finally {
+      setOcrBusy(false);
+      if (imageRef.current) imageRef.current.value = '';
+    }
+  };
+
   return (
     <section className={`border-t pt-6 space-y-5 ${dark ? 'border-white/10 text-slate-200' : 'border-slate-200 text-slate-800'}`} >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -235,6 +324,10 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
             ))}
           </select>
           <input ref={fileRef} type="file" accept=".csv,text/csv,.tsv,text/tab-separated-values" className="hidden" onChange={handleFile} />
+          <input ref={imageRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleImage} />
+          <button type="button" disabled={ocrBusy} onClick={() => imageRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-medium text-amber-500 hover:bg-amber-500/10 disabled:opacity-50">
+            <FileUp size={14} /> {ocrBusy ? `Reading ${ocrProgress}%` : 'Import table image'}
+          </button>
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
@@ -245,9 +338,11 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
         </div>
       </div>
 
+      {ocrBusy && <div className="h-1.5 overflow-hidden rounded-full bg-slate-500/15"><div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${ocrProgress}%` }} /></div>}
       {error && <p role="alert" className="flex items-center gap-2 text-xs text-rose-400"><AlertCircle size={14} />{error}</p>}
       {success && <p role="status" className="flex items-center gap-2 text-xs text-emerald-500"><CheckCircle2 size={14} />{success}</p>}
 
+      {ocrPreview && <details className="rounded-lg border border-amber-500/20 px-3 py-2"><summary className="cursor-pointer text-xs font-semibold text-amber-500">Review OCR text and detected headings</summary><pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-[10px] text-slate-500">{ocrPreview}</pre></details>}
       {!stats ? (
         <p className="text-xs text-slate-400">Enter valid numeric measurements to see analysis.</p>
       ) : (
