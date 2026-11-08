@@ -290,7 +290,7 @@ export const AdvancedLab: React.FC = () => {
             ['conclusion', 'Conclusion', 'Summarise what the results demonstrate.'],
           ] as const).map(([key, title, placeholder]) => <label key={key} className={`block space-y-1.5 text-xs ${label}`}>{title}<textarea value={reportDetails[key]} onChange={event => setReportDetails(current => ({ ...current, [key]: event.target.value }))} rows={key === 'methodology' || key === 'observations' ? 3 : 2} placeholder={placeholder} className={`w-full resize-y rounded-lg border px-3 py-2.5 text-xs outline-none focus:border-amber-400 ${dark ? 'bg-[#0b1219] border-white/10 text-slate-100 placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-900'}`} /></label>)}
         </div>
-        <div className="flex justify-end border-t pt-3 ${line}"><button type="button" onClick={downloadReport} className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-4 py-2.5 text-xs font-bold text-[#17130b] hover:bg-amber-300 transition-colors">Complete experiment report</button></div>
+        <div className={`flex justify-end border-t pt-3 ${line}`}><button type="button" onClick={downloadReport} className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-4 py-2.5 text-xs font-bold text-[#17130b] hover:bg-amber-300 transition-colors">Complete experiment report</button></div>
       </section>
 
       <section className={`rounded-2xl p-5 ${panel}`}>
