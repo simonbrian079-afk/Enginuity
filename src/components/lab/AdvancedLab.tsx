@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Activity, AudioWaveform, CircuitBoard, Gauge, RadioTower, SlidersHorizontal, Waves } from 'lucide-react';
 import { useTheme } from '../../lib/theme';
 import { UniversalGraph } from './UniversalGraph';
-import { exportLabReport } from '../../lib/graphUtils';
+import { exportLabReport, type ExperimentReportDetails } from '../../lib/graphUtils';
 import type { TableGraphConfig } from '../../types/lab';
 
 type Module = 'rlc' | 'diode' | 'rectifier' | 'filters' | 'instruments';
@@ -34,6 +34,7 @@ export const AdvancedLab: React.FC = () => {
   const [filter, setFilter] = useState<'low' | 'high'>('low');
   const [measured, setMeasured] = useState('');
   const [theoretical, setTheoretical] = useState(0);
+  const [reportDetails, setReportDetails] = useState<ExperimentReportDetails>({ objective: '', apparatus: '', methodology: '', observations: '', conclusion: '' });
 
   const result = useMemo(() => {
     if (module === 'rlc') {
@@ -176,7 +177,7 @@ export const AdvancedLab: React.FC = () => {
     };
   }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter, smoothing, diodeIs, ideality, temperature, waveform]);
 
-  const downloadReport = () => exportLabReport(result.config, result.metrics, result.theory);
+  const downloadReport = () => exportLabReport(result.config, result.metrics, result.theory, reportDetails);
 
   const modules: { id: Module; label: string; icon: React.ReactNode }[] = [
     { id: 'rlc', label: 'RLC transient', icon: <CircuitBoard size={15} /> },
@@ -228,7 +229,7 @@ export const AdvancedLab: React.FC = () => {
         {modules.map(item => <button key={item.id} type="button" onClick={() => setModule(item.id)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${module === item.id ? 'bg-amber-500/15 text-amber-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{item.icon}{item.label}</button>)}
       </div>
 
-      <div className="flex justify-end"><button type="button" onClick={downloadReport} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-amber-400 hover:bg-amber-500/10 transition-colors">Download structured lab report</button></div>
+      <div className="flex justify-end"><button type="button" onClick={downloadReport} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-amber-400 hover:bg-amber-500/10 transition-colors">Complete experiment report</button></div>
 
       {module !== 'instruments' ? (
         <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)] gap-5">
@@ -279,6 +280,19 @@ export const AdvancedLab: React.FC = () => {
           </div>
         </div>
       )}
+
+      <section className={`rounded-2xl border p-5 space-y-4 ${panel} ${line}`}>
+        <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-amber-400">Report composition</p><h3 className="mt-1 text-sm font-semibold">Experiment context</h3><p className={`mt-1 text-[11px] ${label}`}>Add the details that make this a complete experiment report. Empty fields are clearly marked as not supplied in the export.</p></div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {([
+            ['objective', 'Objective', 'What is this experiment intended to investigate?'],
+            ['apparatus', 'Apparatus / parameters', 'List equipment, component values and model assumptions.'],
+            ['methodology', 'Methodology', 'Describe the procedure or simulation approach.'],
+            ['observations', 'Observations', 'Record notable readings, trends or behaviour.'],
+            ['conclusion', 'Conclusion', 'Summarise what the results demonstrate.'],
+          ] as const).map(([key, title, placeholder]) => <label key={key} className={`block space-y-1.5 text-xs ${label}`}>{title}<textarea value={reportDetails[key]} onChange={event => setReportDetails(current => ({ ...current, [key]: event.target.value }))} rows={key === 'methodology' || key === 'observations' ? 3 : 2} placeholder={placeholder} className={`w-full resize-y rounded-lg border px-3 py-2.5 text-xs outline-none focus:border-amber-400 ${dark ? 'bg-[#0b1219] border-white/10 text-slate-100 placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-900'}`} /></label>)}
+        </div>
+      </section>
 
       <section className={`rounded-2xl p-5 ${panel}`}>
         <div className="flex items-center gap-2 text-sm font-semibold mb-3"><Activity size={16} className="text-amber-400" /> Theory versus measured value</div>
