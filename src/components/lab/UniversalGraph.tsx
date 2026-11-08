@@ -9,7 +9,7 @@ import type { TableGraphConfig } from '../../types/lab';
 import { evaluateMathExpression, exportSVGToPNG } from '../../lib/graphUtils';
 import { useTheme } from '../../lib/theme';
 
-type GraphKind = 'line' | 'curve' | 'step' | 'area' | 'bar' | 'stacked-bar' | 'scatter' | 'histogram' | 'pie' | 'radar' | 'spectrum';
+type GraphKind = 'line' | 'curve' | 'step' | 'area' | 'bar' | 'stacked-bar' | 'scatter' | 'histogram' | 'pie' | 'donut' | 'radar' | 'spectrum';
 
 interface Props { config: TableGraphConfig; }
 
@@ -291,6 +291,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
                 <option value="bar">Grouped bar chart</option>
                 <option value="stacked-bar">Stacked bar chart</option>
                 <option value="pie">Pie chart / proportions</option>
+                <option value="donut">Doughnut chart</option>
                 <option value="radar">Radar chart</option>
               </optgroup>
               <optgroup label="Signal analysis">
@@ -299,7 +300,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
               </optgroup>
             </select>
           </div>
-          {(kind === 'histogram' || kind === 'pie' || kind === 'spectrum') && <label className="eng-lab-graph-option"><span>DATA SERIES</span><select aria-label="Value series" value={activeHistogramSeries} onChange={event => setHistogramSeries(event.target.value)} className="eng-lab-graph-option-select">
+          {(kind === 'histogram' || kind === 'pie' || kind === 'donut' || kind === 'spectrum') && <label className="eng-lab-graph-option"><span>DATA SERIES</span><select aria-label="Value series" value={activeHistogramSeries} onChange={event => setHistogramSeries(event.target.value)} className="eng-lab-graph-option-select">
             {config.series.map(series => <option key={series.id} value={series.id}>{series.label}</option>)}
           </select></label>}
           {kind === 'histogram' && <label className="eng-lab-graph-option"><span>BINS</span><input aria-label="Histogram bins" type="number" min={2} max={40} value={bins} onChange={event => setBins(Math.max(2, Math.min(40, Number(event.target.value) || 2)))} /></label>}
@@ -316,8 +317,8 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
           <div className="h-full grid place-items-center text-sm text-slate-500">Add valid numeric measurements to display this graph.</div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            {kind === 'pie' ? (
-              <PieChart><Tooltip contentStyle={{ background: surface, border: `1px solid ${grid}`, borderRadius: 10, color: text, fontSize: 12 }} /><Legend wrapperStyle={{ color: axis, fontSize: 12 }} /><Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius="78%" label>{pieData.map((entry, index) => <Cell key={entry.name} fill={PALETTE[index % PALETTE.length]} />)}</Pie></PieChart>
+            {(kind === 'pie' || kind === 'donut') ? (
+              <PieChart><Tooltip contentStyle={{ background: surface, border: `1px solid ${grid}`, borderRadius: 10, color: text, fontSize: 12 }} /><Legend wrapperStyle={{ color: axis, fontSize: 12 }} /><Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={kind === 'donut' ? '52%' : 0} outerRadius="78%" paddingAngle={kind === 'donut' ? 3 : 0} label>{pieData.map((entry, index) => <Cell key={entry.name} fill={PALETTE[index % PALETTE.length]} />)}</Pie></PieChart>
             ) : kind === 'radar' ? (
               <RadarChart data={cleanRows}><PolarGrid stroke={grid} /><PolarAngleAxis dataKey="x" tick={{ fill: axis, fontSize: 10 }} /><PolarRadiusAxis tick={{ fill: axis, fontSize: 9 }} /><Tooltip contentStyle={{ background: surface, border: `1px solid ${grid}`, borderRadius: 10, color: text, fontSize: 12 }} /><Legend wrapperStyle={{ color: axis, fontSize: 12 }} />{config.series.map((series, index) => <Radar key={series.id} name={series.label} dataKey={series.id} stroke={series.color || PALETTE[index % PALETTE.length]} fill={series.color || PALETTE[index % PALETTE.length]} fillOpacity={0.12} />)}</RadarChart>
             ) : kind === 'histogram' ? (
@@ -335,7 +336,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         )}
       </div>
       <div className={`px-5 py-3 border-t text-[11px] ${dark ? 'border-white/[0.06] text-slate-500' : 'border-slate-100 text-slate-500'}`}>
-        {kind === 'histogram' ? 'Shows how often values fall within each range. Choose the signal and number of bins above.' : kind === 'pie' ? 'Shows each positive value as a share of the whole. Choose the signal above.' : kind === 'spectrum' ? 'Shows the frequency content of a uniformly resampled signal. Choose the signal above.' : kind === 'scatter' ? 'Shows individual X–Y measurement points, useful for relationships and regression.' : kind === 'radar' ? 'Compares multiple signals across the measurement categories.' : 'Change the chart type above whenever you need; your original measurements are not changed.'}
+        {kind === 'histogram' ? 'Shows how often values fall within each range. Choose the signal and number of bins above.' : (kind === 'pie' || kind === 'donut') ? 'Shows each positive category value as a share of the whole. Choose the signal above.' : kind === 'spectrum' ? 'Shows the frequency content of a uniformly resampled signal. Choose the signal above.' : kind === 'scatter' ? 'Shows individual X–Y measurement points, useful for relationships and regression.' : kind === 'radar' ? 'Compares multiple signals across the measurement categories.' : 'Change the chart type above whenever you need; your original measurements are not changed.'}
       </div>
     </section>
   );
