@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, AudioWaveform, CircuitBoard, Gauge, RadioTower, SlidersHorizontal, Waves, GitBranch, Binary } from 'lucide-react';
 import { useTheme } from '../../lib/theme';
 import { UniversalGraph } from './UniversalGraph';
@@ -18,6 +18,10 @@ export const AdvancedLab: React.FC = () => {
   const { theme } = useTheme();
   const dark = theme === 'dark';
   const [module, setModule] = useState<Module>('overview');
+  const benchRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (module !== 'overview') benchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [module]);
   const [search, setSearch] = useState('');
   const [vs, setVs] = useState(12);
   const [resistance, setResistance] = useState(100);
@@ -351,13 +355,14 @@ export const AdvancedLab: React.FC = () => {
         </div>
         <input aria-label="Search simulation models" value={search} onChange={event => setSearch(event.target.value)} placeholder="Try “Sallen–Key”, “NAND gate”, “rectifier”…" className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-amber-400 ${dark ? 'bg-[#0b1219] border-white/10 text-white placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-900'}`} />
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
-          {filteredCatalog.map(item => <button key={item.id} type="button" disabled={!item.supported} onClick={() => item.module && setModule(item.module)} className={`rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed ${item.module === module ? 'border-amber-400/50 bg-amber-400/8' : dark ? 'border-white/10 hover:border-white/20' : 'border-slate-200 hover:border-amber-300'} ${!item.supported ? 'opacity-75' : ''}`}><span className="flex items-center justify-between gap-2"><strong className="text-xs font-semibold">{item.title}</strong><span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-wide ${item.supported ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-500/10 text-slate-500'}`}>{item.supported ? 'Available' : 'Planned'}</span></span><span className={`mt-2 block text-[11px] leading-relaxed ${label}`}>{item.description}</span></button>)}
+          {filteredCatalog.map(item => <button key={item.id} type="button" aria-pressed={item.module === module} disabled={!item.supported} onClick={() => item.module && setModule(item.module)} className={`eng-lab-model-card rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed ${item.module === module ? 'eng-lab-model-card-active border-amber-400/70 bg-amber-400/10' : dark ? 'border-white/10 hover:border-white/20' : 'border-slate-200 hover:border-amber-300'} ${!item.supported ? 'opacity-75' : ''}`}><span className="flex items-center justify-between gap-2"><strong className="text-xs font-semibold">{item.title}</strong><span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-wide ${item.supported ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-500/10 text-slate-500'}`}>{item.supported ? 'Available' : 'Planned'}</span></span><span className={`mt-2 block text-[11px] leading-relaxed ${label}`}>{item.description}</span></button>)}
           {!filteredCatalog.length && <p className={`col-span-full py-5 text-center text-xs ${label}`}>No matching model in the current library. Try a different term or browse the planned model families.</p>}
         </div>
       </section>
-      <div className={`flex flex-wrap gap-1 border-b ${line} pb-3`}>
-        {modules.map(item => <button key={item.id} type="button" onClick={() => setModule(item.id)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${module === item.id ? 'bg-amber-500/15 text-amber-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{item.icon}{item.label}</button>)}
+      <div className={`eng-lab-module-nav flex flex-wrap gap-1 border-b ${line} pb-3`}>
+        {modules.map(item => <button key={item.id} type="button" aria-pressed={module === item.id} onClick={() => setModule(item.id)} className={`eng-lab-module-button inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${module === item.id ? 'eng-lab-module-active bg-amber-500/15 text-amber-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{item.icon}{item.label}</button>)}
       </div>
+      <div ref={benchRef} className="eng-lab-active-bench">
 
       {module === 'overview' ? (
         <section className={`rounded-2xl border p-8 text-center ${panel} ${line}`}>
@@ -418,6 +423,7 @@ export const AdvancedLab: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
 
       {module !== 'overview' && <>
       <section className={`rounded-2xl border p-5 space-y-4 ${panel} ${line}`}>
