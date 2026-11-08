@@ -107,11 +107,9 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
     setDataSource('user');
     const updated = [...rows];
 
-    const numVal = value === '' ? '' : Number(value);
-
     updated[rowIndex] = {
       ...updated[rowIndex],
-      [key]: isNaN(numVal as number) ? value : numVal,
+      [key]: value.trim() === '' ? '' : Number.isFinite(Number(value)) ? Number(value) : value,
     };
 
     setRows(updated);
@@ -238,7 +236,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
       rows: rows.map((row) => {
         const parsedRow: DataRow = {
           id: row.id,
-          x: typeof row.x === 'string' && row.x.trim() === '' ? NaN : Number(row.x),
+          x: typeof row.x === 'string' && row.x.trim() !== '' && !Number.isFinite(Number(row.x)) ? row.x : row.x === '' ? NaN : Number(row.x),
         };
         seriesList.forEach((series) => {
           parsedRow[series.id] = row[series.id] ?? '';
@@ -328,7 +326,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-400">
-              Plot Title
+              Experiment / dataset title
             </label>
 
             <input
@@ -670,7 +668,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-500/20 text-slate-400 hover:text-primary-400 transition-all"
                 title="Restore the illustrative sample dataset"
               >
-                <RotateCcw size={12} /> Reset workspace
+                <RotateCcw size={12} /> Reset data
               </button>
               <button
                 type="button"
@@ -678,7 +676,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-500/20 text-slate-400 hover:text-rose-400 transition-all"
                 title="Clear all measurement rows"
               >
-                <Trash2 size={12} /> Clear
+                <Trash2 size={12} /> Clear observations
               </button>
               <button
                 type="button"
@@ -686,7 +684,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-primary-500/10 text-primary-400 hover:bg-primary-500/20 transition-all border border-primary-500/20"
               >
                 <Plus size={13} />
-                Add row
+                Add observation
               </button>
               </div>
             </div>
@@ -735,9 +733,9 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                     >
                       <td className="px-2 py-1.5">
                         <input
-                          type="number"
-                          step="any"
-                          aria-label={`X measurement, row ${rowIndex + 1}`}
+                          type="text"
+                          inputMode="decimal"
+                          aria-label={`X value or category, row ${rowIndex + 1}`}
                           value={row.x}
                           onChange={(e) =>
                             handleCellChange(
