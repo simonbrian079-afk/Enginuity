@@ -12,7 +12,7 @@ function solve(expression: string, method: Method, a: number, b: number, x0: num
   const rows: Iteration[] = [];
   if (method !== 'gaussian' && !expression.trim()) throw new Error('Enter a function before calculating.');
   if (method === 'gaussian') {
-    const matrix = matrixText.trim().split(/\\r?\\n/).map(line => line.trim()).filter(Boolean).map(line => line.split(/[ ,;]+/).map(Number));
+    const matrix = matrixText.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => line.split(/[ ,;]+/).map(Number));
     const size = matrix.length;
     if (size < 2 || size > 10 || matrix.some(row => row.length !== size + 1 || row.some(value => !Number.isFinite(value)))) throw new Error('Enter an augmented matrix with 2–10 rows and exactly n+1 numeric values per row.');
     for (let pivot = 0; pivot < size; pivot++) {
@@ -161,7 +161,9 @@ export const NumericalMethodsLab: React.FC = () => {
         <section className={`rounded-2xl border p-5 sm:p-6 space-y-4 ${panel}`}>
           <div className="flex items-center gap-2 text-sm font-semibold"><Calculator size={16} className="text-amber-400" /> Problem definition</div>
           <label className={`block space-y-1.5 text-xs ${label}`}>Function f(x)<input className={field} value={expression} onChange={event => setExpression(event.target.value)} spellCheck={false} placeholder="e.g. x^3 - x - 2" /></label>
-          {method === 'gaussian' ? <label className={\`block space-y-1.5 text-xs \${label}\`}>Augmented matrix · one equation per line<textarea className={field} rows={5} value={matrixText} onChange={event => setMatrixText(event.target.value)} spellCheck={false} /><span className=\"block text-[10px]\">Example: 2x + y = 5; x − y = 1 becomes [2, 1, 5] and [1, -1, 1].</span></label> : null}\n          <div className=\"grid grid-cols-2 gap-3\">
+          {method === 'gaussian' ? <label className={\`block space-y-1.5 text-xs \${label}\`}>Augmented matrix · one equation per line<textarea className={field} rows={5} value={matrixText} onChange={event => setMatrixText(event.target.value)} spellCheck={false} /><span className="block text-[10px]">Example: 2x + y = 5; x − y = 1 becomes [2, 1, 5] and [1, -1, 1].</span></label> : null}
+          {method !== 'gaussian' && <label className={\`block space-y-1.5 text-xs \${label}\`}>Function f(x{method === 'euler' || method === 'rk4' ? ', y' : ''})<input className={field} value={expression} onChange={event => setExpression(event.target.value)} spellCheck={false} placeholder={method === 'euler' || method === 'rk4' ? 'e.g. x + y' : 'e.g. x^3 - x - 2'} /></label>}
+          <div className="grid grid-cols-2 gap-3">
             {(method === 'bisection' || method === 'trapezoid' || method === 'simpson' || method === 'interpolation' || method === 'euler' || method === 'rk4') && <label className={`space-y-1.5 text-xs ${label}`}>{method === 'interpolation' ? 'First X' : method === 'euler' || method === 'rk4' ? 'Initial x₀' : 'Lower limit a'}<input className={field} type="number" value={a} onChange={event => setA(event.target.value)} /></label>}
             {(method === 'bisection' || method === 'trapezoid' || method === 'simpson' || method === 'interpolation') && <label className={`space-y-1.5 text-xs ${label}`}>{method === 'interpolation' ? 'Second X' : 'Upper limit b'}<input className={field} type="number" value={b} onChange={event => setB(event.target.value)} /></label>}
             {(method === 'newton' || method === 'derivative' || method === 'interpolation' || method === 'euler' || method === 'rk4') && <label className={`space-y-1.5 text-xs ${label}`}>{method === 'interpolation' ? 'Evaluate at X' : method === 'euler' || method === 'rk4' ? 'Initial y₀' : 'Evaluation x'}<input className={field} type="number" value={x0} onChange={event => setX0(event.target.value)} /></label>}
