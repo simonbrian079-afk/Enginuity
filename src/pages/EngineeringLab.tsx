@@ -328,6 +328,20 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
   return (
     <div className="eng-lab-studio space-y-6">
+      <div className="eng-lab-workflow" aria-label="Data Studio workflow">
+        <div className="eng-lab-workflow-step">
+          <span>01</span>
+          <div><strong>Prepare data</strong><small>Enter values or import a dataset</small></div>
+        </div>
+        <div className="eng-lab-workflow-step">
+          <span>02</span>
+          <div><strong>Choose a chart</strong><small>Select the visualisation you need</small></div>
+        </div>
+        <div className="eng-lab-workflow-step">
+          <span>03</span>
+          <div><strong>Analyse results</strong><small>Review statistics and export</small></div>
+        </div>
+      </div>
 
       <details className="eng-lab-inspector group">
         <summary className="eng-lab-inspector-trigger">
@@ -720,7 +734,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                     isDark ? 'text-white' : 'text-slate-900'
                   }`}
                 >
-                  Measurement table
+                  01 / Measurement data
                 </h4>
               </div>
 
@@ -861,7 +875,11 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
         <UniversalGraph config={graphConfig} />
       </div>
 
-      <div className={studioView === 'analysis' ? '' : 'hidden'}>
+      <div className={studioView === 'analysis' ? 'eng-lab-analysis-stage' : 'hidden'}>
+        <div className="eng-lab-analysis-intro">
+          <span>STEP 03 · ANALYSIS</span>
+          <p>Import a CSV dataset or inspect the selected signal's statistical properties and linear fit.</p>
+        </div>
       <DataAnalysisPanel
         config={graphConfig}
         onImport={(importedRows) => { setRows(importedRows.map((row) => ({
