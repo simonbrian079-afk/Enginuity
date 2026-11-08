@@ -867,3 +867,50 @@
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Numerical workspace — make computation feel like the same instrument suite. */
+.eng-lab-numerical > section,
+.eng-lab-numerical > div > section {
+  border-color: var(--lab-line, rgba(216,173,88,.18));
+  border-radius: 12px;
+  box-shadow: 0 12px 34px rgba(0,0,0,.055);
+}
+.eng-lab-numerical > section:first-child {
+  background:
+    linear-gradient(120deg, rgba(216,173,88,.055), transparent 48%),
+    var(--lab-surface, transparent);
+}
+.eng-lab-numerical > section:first-child button {
+  min-height: 5.4rem;
+  background-image: linear-gradient(145deg, rgba(255,255,255,.018), transparent 70%);
+}
+.eng-lab-numerical > section:first-child button[class*="border-amber"] {
+  box-shadow: inset 0 0 0 1px rgba(216,173,88,.08), 0 8px 20px rgba(0,0,0,.08);
+}
+.eng-lab-numerical input:not([type="checkbox"]),
+.eng-lab-numerical textarea {
+  min-width: 0;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.eng-lab-numerical input:focus-visible,
+.eng-lab-numerical textarea:focus-visible,
+.eng-lab-numerical button:focus-visible {
+  outline: none;
+  border-color: rgba(216,173,88,.75);
+  box-shadow: 0 0 0 3px rgba(216,173,88,.1);
+}
+.eng-lab-numerical table {
+  font-variant-numeric: tabular-nums;
+}
+.eng-lab-numerical tbody tr:hover {
+  background: rgba(216,173,88,.035);
+}
+.eng-lab-numerical .eng-lab-graph-header {
+  border-radius: 9px;
+}
+@media (max-width: 640px) {
+  .eng-lab-numerical > section:first-child { padding: 1rem; }
+  .eng-lab-numerical > section:first-child button { min-height: 4.5rem; }
+  .eng-lab-numerical table { min-width: 540px; }
+}
