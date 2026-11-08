@@ -5,7 +5,7 @@ import { UniversalGraph } from './UniversalGraph';
 import { exportLabReport, type ExperimentReportDetails } from '../../lib/graphUtils';
 import type { TableGraphConfig } from '../../types/lab';
 
-type Module = 'rlc' | 'diode' | 'rectifier' | 'filters' | 'instruments' | 'sallen-key' | 'logic';
+type Module = 'overview' | 'rlc' | 'diode' | 'rectifier' | 'filters' | 'instruments' | 'sallen-key' | 'logic';
 type Row = { id: string; x: number; [key: string]: string | number };
 
 const makeConfig = (title: string, xLabel: string, xUnit: string, yLabel: string, yUnit: string, rows: Row[], label: string): TableGraphConfig => ({
@@ -17,7 +17,7 @@ const makeConfig = (title: string, xLabel: string, xUnit: string, yLabel: string
 export const AdvancedLab: React.FC = () => {
   const { theme } = useTheme();
   const dark = theme === 'dark';
-  const [module, setModule] = useState<Module>('instruments');
+  const [module, setModule] = useState<Module>('overview');
   const [search, setSearch] = useState('');
   const [vs, setVs] = useState(12);
   const [resistance, setResistance] = useState(100);
@@ -235,6 +235,7 @@ export const AdvancedLab: React.FC = () => {
   const downloadReport = () => exportLabReport(result.config, result.metrics, result.theory, reportDetails);
 
   const modules: { id: Module; label: string; icon: React.ReactNode }[] = [
+    { id: 'overview', label: 'Library', icon: <GitBranch size={15} /> },
     { id: 'rlc', label: 'RLC transient', icon: <CircuitBoard size={15} /> },
     { id: 'diode', label: 'Diode I–V', icon: <Activity size={15} /> },
     { id: 'rectifier', label: 'Rectifiers', icon: <RadioTower size={15} /> },
@@ -287,7 +288,14 @@ export const AdvancedLab: React.FC = () => {
         {modules.map(item => <button key={item.id} type="button" onClick={() => setModule(item.id)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${module === item.id ? 'bg-amber-500/15 text-amber-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{item.icon}{item.label}</button>)}
       </div>
 
-      {module !== 'instruments' ? (
+      {module === 'overview' ? (
+        <section className={`rounded-2xl border p-8 text-center ${panel} ${line}`}>
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/25 bg-amber-400/10 text-amber-400"><CircuitBoard size={22} /></div>
+          <h3 className="mt-4 text-base font-semibold">Your simulation bench is ready</h3>
+          <p className={`mx-auto mt-2 max-w-xl text-xs leading-relaxed ${label}`}>Search the model library above and select an available circuit, device, filter or logic model. Each selection opens its own adjustable controls, computed response, measurements and report tools.</p>
+          <p className="mt-4 text-[10px] uppercase tracking-[.15em] text-amber-400">Choose a model to begin</p>
+        </section>
+      ) : module !== 'instruments' ? (
         <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)] gap-5">
           <section className={`rounded-2xl p-5 space-y-5 ${panel}`}>
             <div className="flex items-center gap-2 text-sm font-semibold"><SlidersHorizontal size={16} className="text-amber-400" /> Bench controls</div>
@@ -339,6 +347,7 @@ export const AdvancedLab: React.FC = () => {
         </div>
       )}
 
+      {module !== 'overview' && <>
       <section className={`rounded-2xl border p-5 space-y-4 ${panel} ${line}`}>
         <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-amber-400">Report composition</p><h3 className="mt-1 text-sm font-semibold">Experiment context</h3><p className={`mt-1 text-[11px] ${label}`}>Add the details that make this a complete experiment report. Empty fields are clearly marked as not supplied in the export.</p></div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -362,6 +371,7 @@ export const AdvancedLab: React.FC = () => {
         </div>
         <p className="mt-3 text-[11px] text-slate-500">Enter a measured bench value to compare it with a theoretical reference. No simulated value is presented as a physical measurement.</p>
       </section>
+      </>}
     </div>
   );
 };
