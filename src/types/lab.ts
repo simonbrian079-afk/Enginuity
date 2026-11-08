@@ -16,7 +16,7 @@ export interface SeriesConfig {
 
 export interface DataRow {
   id: string;
-  x: number;
+  x: number | string;
   [key: string]: string | number;
 }
 
