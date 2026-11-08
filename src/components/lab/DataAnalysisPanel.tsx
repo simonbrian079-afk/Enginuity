@@ -215,9 +215,11 @@ function parseCsvForSeries(text: string, config: TableGraphConfig): DataRow[] {
 
   return records.slice(1).map((cells, rowIndex) => {
     const rawX = cells[actualXIndex] ?? '';
-    const x = rawX.trim() === '' ? NaN : Number(rawX);
-    if (!Number.isFinite(x)) {
-      throw new Error('Invalid or missing X value on CSV row ' + (rowIndex + 2) + '.');
+    const trimmedX = rawX.trim();
+    const numericX = Number(trimmedX);
+    const x: number | string = trimmedX === '' ? NaN : Number.isFinite(numericX) ? numericX : trimmedX;
+    if (typeof x === 'number' && !Number.isFinite(x)) {
+      throw new Error('Missing X value or category on CSV row ' + (rowIndex + 2) + '.');
     }
 
     const row: DataRow = { id: 'import-' + (rowIndex + 1), x };
