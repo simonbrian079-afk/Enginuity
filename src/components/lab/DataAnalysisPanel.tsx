@@ -42,7 +42,7 @@ function parseOcrTable(text: string, config: TableGraphConfig): { rows: DataRow[
   if (firstDataIndex < 0) throw new Error('No table rows with at least two numeric columns were detected. Try a sharper, straight-on image with visible column headings.');
   const heading = lines.slice(0, firstDataIndex).join(' · ') || 'Detected table';
   const headingLine = lines.slice(0, firstDataIndex).reverse().find(line => /[A-Za-z]/.test(line)) ?? '';
-  let labels = headingLine.match(/[A-Za-z][A-Za-z0-9_/-]*(?:\s*\([^)]*\))?/g) ?? [];
+  let labels: string[] = headingLine.match(/[A-Za-z][A-Za-z0-9_/-]*(?:\s*\([^)]*\))?/g) ?? [];
   if (labels.length < 2) labels = ['X', ...config.series.map(series => series.label)];
   const firstValues = numeric(lines[firstDataIndex]);
   if (labels.length !== firstValues.length) labels = Array.from({ length: firstValues.length }, (_, index) => labels[index] ?? (index === 0 ? 'X' : `Measurement ${index}`));
