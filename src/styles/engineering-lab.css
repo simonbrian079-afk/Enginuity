@@ -523,3 +523,171 @@
   .eng-lab-graph-option { flex: 1 1 auto; }
   .eng-lab-graph-export { margin-left: 0; }
 }
+
+
+/* Precision pass — clear hierarchy, calm surfaces, and reliable responsive controls. */
+.eng-lab-shell {
+  --lab-accent: #d8ad58;
+  --lab-accent-bright: #f0cd83;
+  --lab-line: rgba(216, 173, 88, .18);
+  --lab-muted: #91a0ae;
+}
+.eng-lab-shell.is-light {
+  --lab-line: rgba(154, 116, 48, .2);
+  --lab-muted: #647184;
+}
+.eng-lab-workflow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  padding: .25rem 0 .9rem;
+  border-bottom: 1px solid var(--lab-line);
+}
+.eng-lab-workflow-step {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+  padding: .45rem .85rem;
+  border-right: 1px solid var(--lab-line);
+}
+.eng-lab-workflow-step:first-child { padding-left: .15rem; }
+.eng-lab-workflow-step:last-child { border-right: 0; }
+.eng-lab-workflow-step > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid rgba(216,173,88,.42);
+  border-radius: 50%;
+  color: var(--lab-accent-bright);
+  background: rgba(216,173,88,.075);
+  font: 700 .68rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.eng-lab-workflow-step > div { display: grid; gap: .15rem; min-width: 0; }
+.eng-lab-workflow-step strong {
+  color: inherit;
+  font-size: .76rem;
+  font-weight: 650;
+  letter-spacing: -.01em;
+}
+.eng-lab-workflow-step small {
+  color: var(--lab-muted);
+  font-size: .66rem;
+  line-height: 1.4;
+}
+.eng-lab-graph-kicker,
+.eng-lab-analysis-intro > span {
+  display: block;
+  margin-bottom: .35rem;
+  color: var(--lab-accent-bright);
+  font-size: .61rem;
+  font-weight: 800;
+  letter-spacing: .15em;
+}
+.eng-lab-graph-meta {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  margin-top: .5rem;
+  color: var(--lab-muted);
+  font-size: .66rem;
+  font-variant-numeric: tabular-nums;
+}
+.eng-lab-graph-meta span { color: var(--lab-accent); }
+.eng-lab-graph-toolbar {
+  display: grid;
+  grid-template-columns: minmax(250px, 1.25fr) repeat(auto-fit, minmax(145px, max-content));
+  align-items: center;
+  gap: .65rem;
+}
+.eng-lab-chart-type-control {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  gap: .65rem;
+}
+.eng-lab-chart-type-select,
+.eng-lab-graph-option-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.eng-lab-graph-option {
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.eng-lab-equation-tools {
+  min-width: 0;
+  max-width: 100%;
+}
+.eng-lab-graph-export {
+  justify-self: end;
+  margin-left: 0;
+}
+.eng-lab-analysis-intro {
+  display: grid;
+  gap: .25rem;
+  margin-bottom: .8rem;
+  padding: .85rem 0 .95rem;
+  border-bottom: 1px solid var(--lab-line);
+}
+.eng-lab-analysis-intro p {
+  max-width: 78ch;
+  color: var(--lab-muted);
+  font-size: .74rem;
+  line-height: 1.55;
+}
+.eng-lab-shell .eng-lab-studio button,
+.eng-lab-shell .eng-lab-studio select,
+.eng-lab-shell .eng-lab-studio input {
+  min-width: 0;
+}
+.eng-lab-shell .eng-lab-studio button:disabled {
+  cursor: not-allowed;
+}
+.eng-lab-shell .eng-lab-studio :focus-visible {
+  outline-color: var(--lab-accent);
+}
+.eng-lab-shell.is-dark .eng-lab-graph-header {
+  background: linear-gradient(115deg, rgba(216,173,88,.045), transparent 62%);
+}
+.eng-lab-shell.is-light .eng-lab-graph-header {
+  background: linear-gradient(115deg, rgba(216,173,88,.07), transparent 62%);
+}
+.eng-lab-shell .eng-lab-chart-type-select:focus-visible,
+.eng-lab-shell .eng-lab-graph-option-select:focus-visible {
+  border-color: var(--lab-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .eng-lab-workflow {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: .55rem;
+  }
+  .eng-lab-workflow-step {
+    padding: .55rem .1rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--lab-line);
+  }
+  .eng-lab-workflow-step:last-child { border-bottom: 0; }
+  .eng-lab-graph-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .eng-lab-chart-type-control {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .4rem;
+  }
+  .eng-lab-graph-option { width: 100%; }
+  .eng-lab-graph-export {
+    justify-self: stretch;
+    width: 100%;
+  }
+}
