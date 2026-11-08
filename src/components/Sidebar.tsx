@@ -34,11 +34,7 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
       {/* Logo mark */}
       <div className="flex justify-center mb-10">
         <div
-          className={`w-9 h-9 rounded-lg flex items-center justify-center border
-            ${isDark
-              ? 'border-primary-500/40 bg-primary-900/20'
-              : 'border-primary-600/40 bg-primary-100/60'
-            }`}
+          className="eng-sidebar-logo w-9 h-9 rounded-lg flex items-center justify-center"
           style={{ boxShadow: isDark ? '0 0 10px rgba(240,196,110,0.2)' : undefined }}
         >
           <svg width="18" height="14" viewBox="0 0 64 48">
