@@ -38,13 +38,18 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   const svgId = `universal-graph-${id}`;
 
   const cleanRows = useMemo(() => config.rows.map(row => {
-    const output: Record<string, string | number | null> = { x: numberOrNull(row.x) };
+    const rawX = row.x;
+    const x = typeof rawX === 'string' && rawX.trim() !== '' && !Number.isFinite(Number(rawX))
+      ? rawX
+      : numberOrNull(rawX);
+    const output: Record<string, string | number | null> = { x };
     config.series.forEach(series => { output[series.id] = numberOrNull(row[series.id]); });
     return output;
-  }).filter(row => row.x !== null && (config.xScale !== 'logarithmic' || Number(row.x) > 0)), [config.rows, config.series, config.xScale]);
+  }).filter(row => row.x !== null && (typeof row.x === 'string' || config.xScale !== 'logarithmic' || Number(row.x) > 0)), [config.rows, config.series, config.xScale]);
+  const categoricalX = cleanRows.some(row => typeof row.x === 'string');
 
   const equationRows = useMemo<Record<string, string | number | null>[]>(() => {
-    if (!showEquation || !['line', 'curve', 'step', 'scatter'].includes(kind) || !equation.trim() || equationMax <= equationMin) return [];
+    if (!showEquation || categoricalX || !['line', 'curve', 'step', 'scatter'].includes(kind) || !equation.trim() || equationMax <= equationMin) return [];
     return Array.from({ length: 301 }, (_, index) => {
       const x = equationMin + (equationMax - equationMin) * index / 300;
       try {
@@ -53,7 +58,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
         return { id: `equation-${index}`, x, __equation: null };
       }
     }).filter(row => config.xScale !== 'logarithmic' || Number(row.x) > 0);
-  }, [showEquation, kind, equation, equationMin, equationMax, config.xScale]);
+  }, [showEquation, categoricalX, kind, equation, equationMin, equationMax, config.xScale]);
   const plottedSeries = useMemo(() => showEquation && equationRows.length
     ? [...config.series, { id: '__equation', label: `f(x) = ${equation}`, unit: '', color: '#F0C46E', yAxis: 'left' as const, style: 'solid' as const }]
     : config.series, [config.series, showEquation, equationRows.length, equation]);
@@ -126,7 +131,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     .map(series => {
       const points = cleanRows
         .map(row => ({ x: Number(row.x), y: numberOrNull(row[series.id]) }))
-        .filter((point): point is { x: number; y: number } => point.y !== null)
+        .filter((point): point is { x: number; y: number } => Number.isFinite(point.x) && point.y !== null)
         .sort((a, b) => a.x - b.x);
       if (points.length < 2) return null;
       const transformed = points.map(point => ({
@@ -202,7 +207,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   };
   const xAxis = kind === 'histogram'
     ? <XAxis dataKey="bin" tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} />
-    : <XAxis dataKey="x" type={kind === 'bar' || kind === 'stacked-bar' ? 'category' : 'number'} scale={config.xScale === 'logarithmic' && !['bar', 'stacked-bar', 'histogram'].includes(kind) ? 'log' : 'auto'} domain={config.xScale === 'logarithmic' && !['bar', 'stacked-bar', 'histogram'].includes(kind) ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: kind === 'spectrum' ? 'Frequency (Hz)' : `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
+    : <XAxis dataKey="x" type={categoricalX || kind === 'bar' || kind === 'stacked-bar' ? 'category' : 'number'} scale={!categoricalX && config.xScale === 'logarithmic' && !['bar', 'stacked-bar', 'histogram'].includes(kind) ? 'log' : 'auto'} domain={!categoricalX && config.xScale === 'logarithmic' && !['bar', 'stacked-bar', 'histogram'].includes(kind) ? ['auto', 'auto'] : undefined} tick={{ fill: axis, fontSize: 11 }} axisLine={{ stroke: grid }} tickLine={false} label={{ value: kind === 'spectrum' ? 'Frequency (Hz)' : `${config.xLabel} ${config.xUnit ? `(${config.xUnit})` : ''}`, position: 'insideBottom', offset: -4, fill: axis, fontSize: 11 }} />;
   const hasRightAxis = kind !== 'histogram' && activeSeries.some(series => series.yAxis === 'right');
   const yAxis = <>
     <YAxis yAxisId="left" orientation="left" tick={{ fill: axis, fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: kind === 'histogram' ? 'Frequency' : kind === 'spectrum' ? `Amplitude ${spectrumSource?.unit ? `(${spectrumSource.unit})` : ''}` : `${config.yLeftLabel} ${config.yLeftUnit ? `(${config.yLeftUnit})` : ''}`, angle: -90, position: 'insideLeft', fill: axis, fontSize: 11 }} />
