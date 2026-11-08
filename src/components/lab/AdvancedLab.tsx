@@ -292,7 +292,7 @@ export const AdvancedLab: React.FC = () => {
           <section className={`rounded-2xl p-5 space-y-5 ${panel}`}>
             <div className="flex items-center gap-2 text-sm font-semibold"><SlidersHorizontal size={16} className="text-amber-400" /> Bench controls</div>
             {(module === 'rlc' || module === 'rectifier') && control('Source voltage', vs, setVs, 1, 48, 0.5, 'V')}
-            {(module === 'rlc' || module === 'filters') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
+            {(module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
             {(module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
             {module === 'sallen-key' && control('Amplifier gain K', amplifierGain, setAmplifierGain, 1, 2.9, 0.05, 'V/V')}
             {module === 'logic' && <div className="space-y-2"><span className={`text-xs ${label}`}>Boolean gate function</span><div className="grid grid-cols-3 gap-2">{(['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'] as const).map(gate => <button key={gate} type="button" onClick={() => setLogicGate(gate)} className={`rounded-lg py-2 text-xs font-semibold ${logicGate === gate ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{gate}</button>)}</div></div>}
