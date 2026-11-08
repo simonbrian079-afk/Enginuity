@@ -124,3 +124,92 @@ textarea {
 }
 
 /* But NOT transitions for transforms and opacity (those are framer motion) */
+
+
+/* Responsive application shell: a compact instrument rail on desktop,
+   a clear bottom navigation dock on touch-sized screens. */
+.eng-sidebar {
+  background: linear-gradient(180deg, rgba(7, 14, 24, .88), rgba(5, 10, 18, .94));
+  border-right: 1px solid rgba(216, 173, 88, .12);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+html.light .eng-sidebar {
+  background: rgba(248, 250, 252, .94);
+  border-right-color: rgba(154, 116, 48, .18);
+}
+.eng-app-main {
+  padding-left: 80px;
+}
+@media (max-width: 760px) {
+  .eng-sidebar {
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 66px !important;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem;
+    padding: .35rem .45rem !important;
+    border-right: 0;
+    border-top: 1px solid rgba(216, 173, 88, .24);
+    box-shadow: 0 -12px 34px rgba(0, 0, 0, .22);
+  }
+  html.light .eng-sidebar {
+    border-top-color: rgba(154, 116, 48, .22);
+    box-shadow: 0 -10px 30px rgba(25, 35, 48, .08);
+  }
+  .eng-sidebar > div:first-child,
+  .eng-sidebar > p {
+    display: none !important;
+  }
+  .eng-sidebar nav {
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: space-around;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: .15rem !important;
+  }
+  .eng-sidebar nav button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    justify-content: center;
+    padding: .45rem .15rem !important;
+    border-radius: 10px !important;
+  }
+  .eng-sidebar nav button > span {
+    display: none;
+  }
+  .eng-sidebar nav button svg {
+    width: 19px;
+    height: 19px;
+  }
+  .eng-sidebar > button {
+    flex: 0 0 38px;
+    min-width: 38px;
+    min-height: 46px;
+    justify-content: center;
+    padding: .4rem !important;
+    border-radius: 10px !important;
+  }
+  .eng-sidebar > button span {
+    display: none;
+  }
+  .eng-app-main {
+    padding-left: 0 !important;
+    padding-bottom: 82px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eng-sidebar,
+  .eng-sidebar * {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
