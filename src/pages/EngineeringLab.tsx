@@ -331,7 +331,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
       <div className="eng-lab-workflow" aria-label="Data Studio workflow">
         <div className="eng-lab-workflow-step">
           <span>01</span>
-          <div><strong>Prepare data</strong><small>Enter values or import a dataset</small></div>
+          <div><strong>Prepare data</strong><small>Enter or edit measurement values</small></div>
         </div>
         <div className="eng-lab-workflow-step">
           <span>02</span>
@@ -339,7 +339,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
         </div>
         <div className="eng-lab-workflow-step">
           <span>03</span>
-          <div><strong>Analyse results</strong><small>Review statistics and export</small></div>
+          <div><strong>Import &amp; analyse</strong><small>Load CSV, inspect statistics, export</small></div>
         </div>
       </div>
 
@@ -712,7 +712,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
       <div className="eng-lab-view-switch" role="tablist" aria-label="Dataset workspace">
         <button type="button" role="tab" aria-selected={studioView === 'data'} className={studioView === 'data' ? 'active' : ''} onClick={() => setStudioView('data')}>Measurements <span>{rows.length}</span></button>
-        <button type="button" role="tab" aria-selected={studioView === 'analysis'} className={studioView === 'analysis' ? 'active' : ''} onClick={() => setStudioView('analysis')}>Analysis &amp; CSV import</button>
+        <button type="button" role="tab" aria-selected={studioView === 'analysis'} className={studioView === 'analysis' ? 'active' : ''} onClick={() => setStudioView('analysis')}>Import &amp; analysis</button>
       </div>
 
       {/* Editable measurements */}
@@ -1005,7 +1005,7 @@ export default function EngineeringLab() {
             <>
               <h2>Your data, your graph</h2>
               <p>Data Studio has three simple steps: enter measurements or import a CSV, choose a chart type in the graph toolbar, then open analysis for statistics and curve fitting.</p>
-              <span><strong>1 · Measurements:</strong> Edit the sample table or add rows. <strong>2 · Chart type:</strong> Use the clearly labelled selector above the graph. <strong>3 · Analysis:</strong> Open “Analysis &amp; CSV import” for file import and statistics.</span>
+              <span><strong>1 · Data:</strong> Enter or edit measurements. <strong>2 · Chart:</strong> Choose a visualisation above the graph. <strong>3 · Analysis:</strong> Open “Import &amp; analysis” to load CSV data and inspect statistics.</span>
             </>
           ) : (
             <>
