@@ -8,6 +8,7 @@ import {
   Trash2,
   Download,
   BookOpen,
+  Calculator,
   Sliders,
   Table,
   RotateCcw,
@@ -21,6 +22,7 @@ import { LabGraph } from '../components/lab/LabGraph';
 import { UniversalGraph } from '../components/lab/UniversalGraph';
 import { AdvancedLab } from '../components/lab/AdvancedLab';
 import { DataAnalysisPanel } from '../components/lab/DataAnalysisPanel';
+import { NumericalMethodsLab } from '../components/lab/NumericalMethodsLab';
 import { runSimulation } from '../services/lab/allSimulations';
 import { exportLabReport, exportToCSV } from '../lib/graphUtils';
 
@@ -106,19 +108,7 @@ const INITIAL_SERIES: CustomSeriesConfig[] = [
   },
 ];
 
-const INITIAL_ROWS: CustomTableRow[] = Array.from(
-  { length: 11 },
-  (_, i) => {
-    const t = i * 0.5;
-
-    return {
-      id: `row-${i}`,
-      x: Number(t.toFixed(1)),
-      y1: Number((10 * (1 - Math.exp(-t / 1.5))).toFixed(2)),
-      y2: Number((10 * Math.exp(-t / 1.5)).toFixed(2)),
-    };
-  }
-);
+const INITIAL_ROWS: CustomTableRow[] = [];
 
 // ── Custom Plotter & Data Studio ──────────────────────────────────────────
 
@@ -902,7 +892,7 @@ export default function EngineeringLab() {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
-  const [activeTab, setActiveTab] = useState<'simulations' | 'plotter' | 'advanced'>('simulations');
+  const [activeTab, setActiveTab] = useState<'simulations' | 'plotter' | 'advanced' | 'numerical'>('plotter');
   const [simulationType, setSimulationType] = useState<'rc' | 'rl'>('rc');
 
   const [params, setParams] = useState<RCParams>({
@@ -925,9 +915,10 @@ export default function EngineeringLab() {
   );
 
   const tabs = [
-    { id: 'simulations' as const, label: 'Simulations', icon: <FlaskConical size={15} /> },
+    { id: 'simulations' as const, label: 'Circuit Lab', icon: <FlaskConical size={15} /> },
     { id: 'plotter' as const, label: 'Data Studio', icon: <LineChart size={15} /> },
-    { id: 'advanced' as const, label: 'Experiments & Instruments', icon: <Sliders size={15} /> },
+    { id: 'advanced' as const, label: 'Simulation Studio', icon: <Sliders size={15} /> },
+    { id: 'numerical' as const, label: 'Numerical Methods', icon: <Calculator size={15} /> },
   ];
 
   return (
@@ -959,7 +950,7 @@ export default function EngineeringLab() {
             <BookOpen className="w-4 h-4" />
 
             <span>
-              Transient experiments, measurement and scientific data analysis
+              Circuit analysis · simulation · numerical computation · experimental data
             </span>
           </p>
         </div>
@@ -1001,8 +992,8 @@ export default function EngineeringLab() {
           {activeTab === 'simulations' ? (
             <>
               <h2>Model a circuit response</h2>
-              <p>Choose an RC or RL circuit, adjust its component values, then read the response on the graph. The measurement panel summarizes the key results.</p>
-              <span><strong>Start here:</strong> Select RC or RL, then change the source and component values.</span>
+              <p>Build and inspect circuit responses using adjustable component values, live calculations and engineering plots. RC and RL are starting examples—not the limits of the lab.</p>
+              <span><strong>Start here:</strong> Choose a circuit model, then adjust its source and component values.</span>
             </>
           ) : activeTab === 'plotter' ? (
             <>
@@ -1010,11 +1001,17 @@ export default function EngineeringLab() {
               <p>Data Studio has three simple steps: enter measurements or import a CSV, choose a chart type in the graph toolbar, then open analysis for statistics and curve fitting.</p>
               <span><strong>1 · Data:</strong> Enter or edit measurements. <strong>2 · Chart:</strong> Choose a visualisation above the graph. <strong>3 · Analysis:</strong> Open “Import &amp; analysis” to load CSV data and inspect statistics.</span>
             </>
+          ) : activeTab === 'advanced' ? (
+            <>
+              <h2>Explore simulation models</h2>
+              <p>Search the available experiment models, adjust their parameters and inspect computed responses. Unavailable model families must be clearly identified rather than presented as completed simulations.</p>
+              <span><strong>Start here:</strong> Choose an available model, then adjust its bench controls.</span>
+            </>
           ) : (
             <>
-              <h2>Run an advanced experiment</h2>
-              <p>Explore RLC behaviour, diode characteristics, rectifiers, filters and virtual instruments using adjustable models and live plots.</p>
-              <span><strong>Start here:</strong> Choose an experiment below, then adjust its bench controls.</span>
+              <h2>Apply numerical methods</h2>
+              <p>Solve nonlinear equations, approximate definite integrals, differentiate functions and interpolate values with visible calculation traces.</p>
+              <span><strong>Start here:</strong> Select a method, enter the function and parameters, then calculate.</span>
             </>
           )}
         </div>
@@ -1057,6 +1054,7 @@ export default function EngineeringLab() {
         )}
 
         {activeTab === 'advanced' && <AdvancedLab />}
+        {activeTab === 'numerical' && <NumericalMethodsLab />}
       </div>
     </div>
   );
