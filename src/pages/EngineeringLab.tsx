@@ -293,7 +293,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 isDark ? 'text-white' : 'text-slate-900'
               }`}
             >
-              Experiment definition
+              Axis and signal definitions
             </h3>
           </div>
 
@@ -700,7 +700,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 >
                   <tr>
                     <th className="px-3 py-3 text-primary-400 font-semibold">
-                      {xLabel || 'X'} ({xUnit || 'unit'})
+                      {xLabel || 'X'}{xUnit ? ` (${xUnit})` : ''}
                     </th>
 
                     {seriesList.map((series) => (
@@ -709,7 +709,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                         className="px-3 py-3 font-semibold"
                         style={{ color: series.color }}
                       >
-                        {series.label} ({series.unit})
+                        {series.label}{series.unit ? ` (${series.unit})` : ''}
                       </th>
                     ))}
 
