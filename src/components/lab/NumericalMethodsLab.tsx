@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calculator, CheckCircle2, ChevronDown, Sigma } from 'lucide-react';
+import { Calculator, CheckCircle2, Sigma } from 'lucide-react';
 import { evaluateMathExpression } from '../../lib/graphUtils';
 import { useTheme } from '../../lib/theme';
 
