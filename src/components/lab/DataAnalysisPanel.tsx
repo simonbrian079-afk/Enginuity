@@ -36,19 +36,19 @@ function loadOcrEngine(): Promise<NonNullable<Window['Tesseract']>> {
 }
 
 function parseOcrTable(text: string, config: TableGraphConfig): { rows: DataRow[]; columns: ImportedColumn[]; heading: string } {
-  const lines = text.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
-  const numeric = (line: string) => (line.match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?/g) ?? []).map(Number).filter(Number.isFinite);
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const numeric = (line: string) => (line.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g) ?? []).map(Number).filter(Number.isFinite);
   const firstDataIndex = lines.findIndex(line => numeric(line).length >= 2);
   if (firstDataIndex < 0) throw new Error('No table rows with at least two numeric columns were detected. Try a sharper, straight-on image with visible column headings.');
   const heading = lines.slice(0, firstDataIndex).join(' · ') || 'Detected table';
   const headingLine = lines.slice(0, firstDataIndex).reverse().find(line => /[A-Za-z]/.test(line)) ?? '';
-  let labels = headingLine.match(/[A-Za-z][A-Za-z0-9_/-]*(?:\\s*\\([^)]*\\))?/g) ?? [];
+  let labels = headingLine.match(/[A-Za-z][A-Za-z0-9_/-]*(?:\s*\([^)]*\))?/g) ?? [];
   if (labels.length < 2) labels = ['X', ...config.series.map(series => series.label)];
   const firstValues = numeric(lines[firstDataIndex]);
   if (labels.length !== firstValues.length) labels = Array.from({ length: firstValues.length }, (_, index) => labels[index] ?? (index === 0 ? 'X' : `Measurement ${index}`));
   if (labels.length < 2) throw new Error('The detected table needs an independent-variable column and at least one measurement column.');
   const columns: ImportedColumn[] = labels.slice(1, 9).map((raw, index) => {
-    const unitMatch = raw.match(/^(.*?)\\s*\\(([^)]+)\\)$/);
+    const unitMatch = raw.match(/^(.*?)\s*\(([^)]+)\)$/);
     return { id: `y${index + 1}`, label: (unitMatch?.[1] ?? raw).trim() || `Measurement ${index + 1}`, unit: unitMatch?.[2]?.trim() ?? '' };
   });
   const rows: DataRow[] = [];
@@ -295,7 +295,7 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
       });
       const parsed = parseOcrTable(result.data.text, config);
       onImport(parsed.rows, parsed.columns);
-      setOcrPreview(parsed.heading + '\\n' + result.data.text);
+      setOcrPreview(parsed.heading + '\n' + result.data.text);
       setSuccess(`Read ${parsed.rows.length} measurement rows and ${parsed.columns.length} signal column(s) from the image. OCR confidence: ${Math.round(result.data.confidence)}%. Review every imported value against the original image.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not extract a table from this image.');
