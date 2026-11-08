@@ -270,7 +270,7 @@ export function calculateLinearFit(
     .map((row) => {
       const rawX = row.x;
       const rawY = row[seriesId];
-      const x = typeof rawX === 'string' && rawX.trim() === '' ? NaN : Number(rawX);
+      const x = Number(rawX);
       const y = typeof rawY === 'string' && rawY.trim() === '' ? NaN : Number(rawY);
       return { x: xTransform(x), y };
     })
