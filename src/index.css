@@ -138,8 +138,8 @@ html.light .eng-sidebar {
   background: rgba(248, 250, 252, .94);
   border-right-color: rgba(154, 116, 48, .18);
 }
-.eng-app-main {
-  padding-left: 80px;
+ .eng-app-main {
+  padding-left: 96px;
 }
 @media (max-width: 760px) {
   .eng-sidebar {
@@ -285,3 +285,29 @@ html.light .eng-sidebar {
 
 .eng-sidebar-logo { border: 1px solid rgba(216,173,88,.38); background: linear-gradient(145deg, rgba(216,173,88,.13), rgba(216,173,88,.035)); box-shadow: inset 0 1px rgba(255,255,255,.035), 0 0 16px rgba(216,173,88,.07); }
 html.light .eng-sidebar-logo { background: linear-gradient(145deg, rgba(216,173,88,.15), rgba(216,173,88,.045)); border-color: rgba(154,116,48,.35); }
+
+
+/* Navigation rail: legible full labels and an unmistakable gold active state. */
+.eng-sidebar .eng-sidebar-item { min-height: 64px; gap: .35rem; }
+.eng-sidebar .eng-sidebar-item > span {
+  display: block;
+  max-width: 78px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  font-size: 8px;
+  line-height: 1.15;
+  letter-spacing: 0;
+}
+.eng-sidebar .eng-sidebar-item[aria-current="page"] {
+  color: #ffe0a0;
+  background: linear-gradient(135deg, rgba(216,173,88,.19), rgba(216,173,88,.055));
+  box-shadow: inset 0 0 0 1px rgba(216,173,88,.23), 0 0 18px rgba(216,173,88,.075);
+}
+.eng-sidebar .eng-sidebar-item[aria-current="page"] svg {
+  filter: drop-shadow(0 0 6px rgba(240,205,131,.38));
+}
+@media (max-width: 760px) {
+  .eng-app-main { padding-left: 0 !important; }
+  .eng-sidebar .eng-sidebar-item > span { display: none; }
+}
