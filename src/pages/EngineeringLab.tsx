@@ -812,6 +812,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                         <input
                           type="number"
                           step="any"
+                          aria-label={`X measurement, row ${rowIndex + 1}`}
                           value={row.x}
                           onChange={(e) =>
                             handleCellChange(
@@ -833,6 +834,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                           <input
                             type="number"
                             step="any"
+                            aria-label={`${series.label}, row ${rowIndex + 1}`}
                             value={row[series.id] ?? ''}
                             onChange={(e) =>
                               handleCellChange(
@@ -856,6 +858,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                           onClick={() => removeRow(rowIndex)}
                           className="text-slate-500 hover:text-red-400 p-1"
                           title="Delete row"
+                          aria-label={`Delete measurement row ${rowIndex + 1}`}
                         >
                           <Trash2 size={12} />
                         </button>
