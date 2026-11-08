@@ -17,7 +17,8 @@ const makeConfig = (title: string, xLabel: string, xUnit: string, yLabel: string
 export const AdvancedLab: React.FC = () => {
   const { theme } = useTheme();
   const dark = theme === 'dark';
-  const [module, setModule] = useState<Module>('rlc');
+  const [module, setModule] = useState<Module>('instruments');
+  const [search, setSearch] = useState('');
   const [vs, setVs] = useState(12);
   const [resistance, setResistance] = useState(100);
   const [inductance, setInductance] = useState(0.01);
@@ -184,10 +185,24 @@ export const AdvancedLab: React.FC = () => {
     { id: 'filters', label: 'Filters', icon: <Waves size={15} /> },
     { id: 'instruments', label: 'Instruments', icon: <Gauge size={15} /> },
   ];
+  const catalog: { id: string; title: string; description: string; keywords: string; module?: Module; supported: boolean }[] = [
+    { id: 'rlc', title: 'Series RLC response', description: 'Second-order transient response with damping classification.', keywords: 'resistor inductor capacitor resonance transient', module: 'rlc', supported: true },
+    { id: 'diode', title: 'Diode I–V characteristic', description: 'Shockley junction model with temperature and ideality controls.', keywords: 'semiconductor diode iv shockley', module: 'diode', supported: true },
+    { id: 'rectifier', title: 'Half / full-wave rectifier', description: 'Rectified waveform with optional reservoir-capacitor smoothing.', keywords: 'power electronics bridge rectifier ac dc', module: 'rectifier', supported: true },
+    { id: 'filters', title: 'RC filter response', description: 'First-order low-pass and high-pass Bode response.', keywords: 'signal processing bode cutoff frequency', module: 'filters', supported: true },
+    { id: 'instruments', title: 'Virtual instruments', description: 'Software oscilloscope and electrical meter reference models.', keywords: 'oscilloscope multimeter voltmeter ammeter', module: 'instruments', supported: true },
+    { id: 'sallen-key', title: 'Sallen–Key active filter', description: 'Active second-order filter model with op-amp assumptions.', keywords: 'sallen key op amp active low pass high pass butterworth', supported: false },
+    { id: 'logic', title: 'Digital logic circuits', description: 'Logic gates, truth tables, adders, flip-flops and counters.', keywords: 'logic nand nor xor xnor adder flip flop counter', supported: false },
+    { id: 'bjt', title: 'BJT amplifier', description: 'Bias point, small-signal gain and frequency response.', keywords: 'transistor common emitter common collector amplifier', supported: false },
+    { id: 'converter', title: 'DC–DC converter', description: 'Buck, boost and buck–boost switching-converter models.', keywords: 'buck boost converter power electronics pwm', supported: false },
+    { id: 'three-phase', title: 'Three-phase rectifier', description: 'Six-pulse conversion and ripple analysis.', keywords: 'three phase six pulse power systems', supported: false },
+  ];
+  const filteredCatalog = catalog.filter(item => `${item.title} ${item.description} ${item.keywords}`.toLowerCase().includes(search.trim().toLowerCase()));
+
   const panel = dark ? 'bg-[#111a23]' : 'bg-white';
   const line = dark ? 'border-white/10' : 'border-slate-200';
   const label = dark ? 'text-slate-400' : 'text-slate-600';
-  const input = `w-full accent-cyan-400 ${dark ? 'bg-transparent' : 'bg-slate-100'}`;
+  const input = `w-full accent-amber-400 ${dark ? 'bg-transparent' : 'bg-slate-100'}`;
 
   const control = (name: string, value: number, setter: (value: number) => void, min: number, max: number, step: number, unit: string) => (
     <label className="block space-y-2">
@@ -198,16 +213,27 @@ export const AdvancedLab: React.FC = () => {
 
   return (
     <div className="eng-lab-advanced space-y-6">
+      <section className={`rounded-2xl border p-5 space-y-4 ${panel} ${line}`}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-amber-400">Simulation library</p><h2 className="mt-1 text-base font-semibold">Find an engineering model</h2><p className={`mt-1 text-xs ${label}`}>Search by circuit, device, system or experiment. Only models marked available can be run today.</p></div>
+          <span className="text-[10px] text-slate-500">{filteredCatalog.length} matching models</span>
+        </div>
+        <input aria-label="Search simulation models" value={search} onChange={event => setSearch(event.target.value)} placeholder="Try “Sallen–Key”, “NAND gate”, “rectifier”…" className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-amber-400 ${dark ? 'bg-[#0b1219] border-white/10 text-white placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-900'}`} />
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+          {filteredCatalog.map(item => <button key={item.id} type="button" disabled={!item.supported} onClick={() => item.module && setModule(item.module)} className={`rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed ${item.module === module ? 'border-amber-400/50 bg-amber-400/8' : dark ? 'border-white/10 hover:border-white/20' : 'border-slate-200 hover:border-amber-300'} ${!item.supported ? 'opacity-75' : ''}`}><span className="flex items-center justify-between gap-2"><strong className="text-xs font-semibold">{item.title}</strong><span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-wide ${item.supported ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-500/10 text-slate-500'}`}>{item.supported ? 'Available' : 'Planned'}</span></span><span className={`mt-2 block text-[11px] leading-relaxed ${label}`}>{item.description}</span></button>)}
+          {!filteredCatalog.length && <p className={`col-span-full py-5 text-center text-xs ${label}`}>No matching model in the current library. Try a different term or browse the planned model families.</p>}
+        </div>
+      </section>
       <div className={`flex flex-wrap gap-1 border-b ${line} pb-3`}>
-        {modules.map(item => <button key={item.id} type="button" onClick={() => setModule(item.id)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${module === item.id ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{item.icon}{item.label}</button>)}
+        {modules.map(item => <button key={item.id} type="button" onClick={() => setModule(item.id)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${module === item.id ? 'bg-amber-500/15 text-amber-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{item.icon}{item.label}</button>)}
       </div>
 
-      <div className="flex justify-end"><button type="button" onClick={downloadReport} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-cyan-400 hover:bg-cyan-500/10 transition-colors">Download structured lab report</button></div>
+      <div className="flex justify-end"><button type="button" onClick={downloadReport} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-amber-400 hover:bg-amber-500/10 transition-colors">Download structured lab report</button></div>
 
       {module !== 'instruments' ? (
         <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)] gap-5">
           <section className={`rounded-2xl p-5 space-y-5 ${panel}`}>
-            <div className="flex items-center gap-2 text-sm font-semibold"><SlidersHorizontal size={16} className="text-cyan-400" /> Bench controls</div>
+            <div className="flex items-center gap-2 text-sm font-semibold"><SlidersHorizontal size={16} className="text-amber-400" /> Bench controls</div>
             {(module === 'rlc' || module === 'rectifier') && control('Source voltage', vs, setVs, 1, 48, 0.5, 'V')}
             {(module === 'rlc' || module === 'filters') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
             {(module === 'rlc' || module === 'filters') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
@@ -217,10 +243,10 @@ export const AdvancedLab: React.FC = () => {
             {module === 'rectifier' && control('Load resistance', resistance, setResistance, 100, 10000, 100, 'Ω')}
             {module === 'rectifier' && <>
               {control('Smoothing capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 10, 2200, 10, 'µF')}
-              <label className={`flex items-center justify-between text-xs ${label}`}><span>Reservoir capacitor</span><input type="checkbox" checked={smoothing} onChange={event => setSmoothing(event.target.checked)} className="accent-cyan-400" /></label>
+              <label className={`flex items-center justify-between text-xs ${label}`}><span>Reservoir capacitor</span><input type="checkbox" checked={smoothing} onChange={event => setSmoothing(event.target.checked)} className="accent-amber-400" /></label>
             </>}
-            {module === 'rectifier' && <div className="space-y-2"><span className={`text-xs ${label}`}>Rectifier topology</span><div className="flex gap-2">{(['half', 'full'] as const).map(value => <button key={value} onClick={() => setRectifier(value)} className={`flex-1 rounded-lg py-2 text-xs ${rectifier === value ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'half' ? 'Half-wave' : 'Full-wave'}</button>)}</div></div>}
-            {module === 'filters' && <div className="space-y-2"><span className={`text-xs ${label}`}>Filter response</span><div className="flex gap-2">{(['low', 'high'] as const).map(value => <button key={value} onClick={() => setFilter(value)} className={`flex-1 rounded-lg py-2 text-xs ${filter === value ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'low' ? 'Low-pass' : 'High-pass'}</button>)}</div></div>}
+            {module === 'rectifier' && <div className="space-y-2"><span className={`text-xs ${label}`}>Rectifier topology</span><div className="flex gap-2">{(['half', 'full'] as const).map(value => <button key={value} onClick={() => setRectifier(value)} className={`flex-1 rounded-lg py-2 text-xs ${rectifier === value ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'half' ? 'Half-wave' : 'Full-wave'}</button>)}</div></div>}
+            {module === 'filters' && <div className="space-y-2"><span className={`text-xs ${label}`}>Filter response</span><div className="flex gap-2">{(['low', 'high'] as const).map(value => <button key={value} onClick={() => setFilter(value)} className={`flex-1 rounded-lg py-2 text-xs ${filter === value ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'low' ? 'Low-pass' : 'High-pass'}</button>)}</div></div>}
             <p className="text-[11px] leading-relaxed text-slate-500">Adjust the controls to recalculate the model and refresh the plotted response.</p>
           </section>
           <div className="space-y-4 min-w-0">
@@ -236,17 +262,17 @@ export const AdvancedLab: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)] gap-5">
           <section className={`rounded-2xl p-5 space-y-5 ${panel}`}>
-            <div className="flex items-center gap-2 text-sm font-semibold"><AudioWaveform size={16} className="text-cyan-400" /> Instrument setup</div>
+            <div className="flex items-center gap-2 text-sm font-semibold"><AudioWaveform size={16} className="text-amber-400" /> Instrument setup</div>
             {control('Signal peak', vs, setVs, 1, 48, 0.5, 'V')}
             {control('Signal frequency', frequency, setFrequency, 10, 20000, 10, 'Hz')}
             {control('Load resistance', resistance, setResistance, 100, 10000, 100, 'Ω')}
-            <div className="space-y-2"><span className={`text-xs ${label}`}>Signal shape</span><div className="flex gap-2">{(['sine', 'square', 'triangle'] as const).map(shape => <button key={shape} type="button" onClick={() => setWaveform(shape)} className={`flex-1 rounded-lg py-2 text-xs capitalize ${waveform === shape ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{shape}</button>)}</div></div>
+            <div className="space-y-2"><span className={`text-xs ${label}`}>Signal shape</span><div className="flex gap-2">{(['sine', 'square', 'triangle'] as const).map(shape => <button key={shape} type="button" onClick={() => setWaveform(shape)} className={`flex-1 rounded-lg py-2 text-xs capitalize ${waveform === shape ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{shape}</button>)}</div></div>
             <p className="text-[11px] text-slate-500">Software reference source · selectable waveform</p>
           </section>
           <div className="space-y-4">
             {instrumentMode === 'scope' && <UniversalGraph config={result.config} />}
             <section className={`rounded-2xl p-5 ${panel}`}>
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div className="flex items-center gap-2 text-sm font-semibold"><Gauge size={16} className="text-cyan-400" /> Virtual instruments</div><div className="flex flex-wrap gap-1">{(['scope', 'multimeter', 'voltmeter', 'ammeter'] as const).map(mode => <button key={mode} type="button" onClick={() => setInstrumentMode(mode)} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize ${instrumentMode === mode ? 'bg-cyan-500/15 text-cyan-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{mode === 'scope' ? 'Oscilloscope' : mode}</button>)}</div></div>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div className="flex items-center gap-2 text-sm font-semibold"><Gauge size={16} className="text-amber-400" /> Virtual instruments</div><div className="flex flex-wrap gap-1">{(['scope', 'multimeter', 'voltmeter', 'ammeter'] as const).map(mode => <button key={mode} type="button" onClick={() => setInstrumentMode(mode)} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize ${instrumentMode === mode ? 'bg-amber-500/15 text-amber-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{mode === 'scope' ? 'Oscilloscope' : mode}</button>)}</div></div>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4">{result.metrics.filter(([name]) => instrumentMode === 'multimeter' || instrumentMode === 'scope' || (instrumentMode === 'voltmeter' && /voltage|peak|rms/i.test(name)) || (instrumentMode === 'ammeter' && /current|resistance/i.test(name))).map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}</div>
               <p className={`mt-4 text-xs leading-relaxed ${label}`}>{result.theory}</p>
             </section>
@@ -259,7 +285,7 @@ export const AdvancedLab: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
           <label className="space-y-1 text-xs text-slate-500">Theoretical reference<input type="number" value={theoretical} onChange={event => setTheoretical(Number(event.target.value))} className={`block w-full rounded-lg px-3 py-2 mt-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-50 text-slate-900'}`} /></label>
           <label className="space-y-1 text-xs text-slate-500">Measured bench value<input type="number" value={measured} onChange={event => setMeasured(event.target.value)} className={`block w-full rounded-lg px-3 py-2 mt-1 ${dark ? 'bg-white/5 text-white' : 'bg-slate-50 text-slate-900'}`} /></label>
-          <div><p className="text-xs text-slate-500">Percentage deviation</p><p className="text-lg font-semibold text-cyan-400">{theoretical !== 0 && measured.trim() && Number.isFinite(Number(measured)) ? `${(Math.abs((Number(measured) - theoretical) / theoretical) * 100).toFixed(3)}%` : '—'}</p></div>
+          <div><p className="text-xs text-slate-500">Percentage deviation</p><p className="text-lg font-semibold text-amber-400">{theoretical !== 0 && measured.trim() && Number.isFinite(Number(measured)) ? `${(Math.abs((Number(measured) - theoretical) / theoretical) * 100).toFixed(3)}%` : '—'}</p></div>
         </div>
         <p className="mt-3 text-[11px] text-slate-500">Enter a measured bench value to compare it with a theoretical reference. No simulated value is presented as a physical measurement.</p>
       </section>
