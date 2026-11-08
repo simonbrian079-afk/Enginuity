@@ -16,14 +16,10 @@ import {
 } from 'lucide-react';
 
 import { useTheme } from '../lib/theme';
-import { ParameterControls } from '../components/lab/ParameterControls';
-import { MeasurementPanel } from '../components/lab/MeasurementPanel';
-import { LabGraph } from '../components/lab/LabGraph';
 import { UniversalGraph } from '../components/lab/UniversalGraph';
 import { AdvancedLab } from '../components/lab/AdvancedLab';
 import { DataAnalysisPanel } from '../components/lab/DataAnalysisPanel';
 import { NumericalMethodsLab } from '../components/lab/NumericalMethodsLab';
-import { runSimulation } from '../services/lab/allSimulations';
 import { exportLabReport, exportToCSV } from '../lib/graphUtils';
 
 import type {
@@ -33,14 +29,6 @@ import type {
 } from '../types/lab';
 
 // ── Types & Interfaces ────────────────────────────────────────────────────
-
-interface RCParams {
-  vs?: number;
-  r?: number;
-  c?: number;
-  l?: number;
-  mode?: 'charging' | 'discharging' | 'energizing' | 'de-energizing';
-}
 
 interface CustomSeriesConfig {
   id: string;
@@ -59,31 +47,6 @@ interface CustomTableRow {
 }
 
 // ── Helper Functions ──────────────────────────────────────────────────────
-
-function toGraphConfig(
-  result: ReturnType<typeof runSimulation>
-): TableGraphConfig {
-  const firstIsCurrent = result.yLabel.toLowerCase().includes('current');
-  const firstUnit = firstIsCurrent ? 'mA' : 'V';
-  const secondUnit = firstIsCurrent ? 'V' : 'mA';
-  return {
-    title: result.title,
-    xLabel: result.xLabel,
-    xUnit: 'ms',
-    xScale: 'linear',
-    yLeftLabel: result.yLabel,
-    yLeftUnit: firstUnit,
-    yRightLabel: result.y2Label,
-    yRightUnit: secondUnit,
-    series: [
-      { id: 'y1', label: result.yLabel, unit: firstUnit, color: '#E7B85C', yAxis: 'left', style: 'solid' },
-      { id: 'y2', label: result.y2Label, unit: secondUnit, color: '#8FA6C4', yAxis: 'right', style: 'solid' },
-    ],
-    rows: result.data.map((d, i) => ({ id: `pt-${i}`, x: d.x, y1: d.y1, y2: d.y2 })),
-  };
-}
-
-
 
 // ── Preset Samples ────────────────────────────────────────────────────────
 
@@ -881,27 +844,6 @@ export default function EngineeringLab() {
   const isDark = theme === 'dark';
 
   const [activeTab, setActiveTab] = useState<'simulations' | 'plotter' | 'numerical'>('plotter');
-  const [simulationType, setSimulationType] = useState<'rc' | 'rl'>('rc');
-
-  const [params, setParams] = useState<RCParams>({
-    vs: 10,
-    r: 1000,
-    c: 0.000001,
-    mode: 'charging',
-  });
-
-  const simResult = useMemo(
-    () => simulationType === 'rl'
-      ? runSimulation({ type: 'rl', vs: params.vs, r: params.r, l: params.l, mode: params.mode === 'de-energizing' ? 'de-energizing' : 'energizing' })
-      : runSimulation({ type: 'rc', vs: params.vs, r: params.r, c: params.c, mode: params.mode === 'discharging' ? 'discharging' : 'charging' }),
-    [simulationType, params]
-  );
-
-  const experimentGraphConfig = useMemo(
-    () => toGraphConfig(simResult),
-    [simResult]
-  );
-
   const tabs = [
     { id: 'simulations' as const, label: 'Circuit Lab', icon: <FlaskConical size={15} /> },
     { id: 'plotter' as const, label: 'Data Studio', icon: <LineChart size={15} /> },
