@@ -117,15 +117,15 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
   // Graph metadata and axis settings
 
-  const [title, setTitle] = useState('Custom Circuit Analysis');
-  const [xLabel, setXLabel] = useState('Time');
-  const [xUnit, setXUnit] = useState('s');
+  const [title, setTitle] = useState('Untitled measurement dataset');
+  const [xLabel, setXLabel] = useState('Independent variable');
+  const [xUnit, setXUnit] = useState('');
   const [xScale, setXScale] = useState<'linear' | 'log'>('linear');
 
-  const [yLeftLabel, setYLeftLabel] = useState('Voltage');
-  const [yLeftUnit, setYLeftUnit] = useState('V');
-  const [yRightLabel, setYRightLabel] = useState('Current');
-  const [yRightUnit, setYRightUnit] = useState('mA');
+  const [yLeftLabel, setYLeftLabel] = useState('Measured value');
+  const [yLeftUnit, setYLeftUnit] = useState('');
+  const [yRightLabel, setYRightLabel] = useState('Secondary measurement');
+  const [yRightUnit, setYRightUnit] = useState('');
 
   // Series and data state
 
@@ -364,7 +364,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             onClick={() => exportLabReport(graphConfig, [], 'User-entered or imported measurement dataset. Review units, instrument calibration and source conditions before formal use.')}
             className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${isDark ? 'text-cyan-300 hover:bg-cyan-500/10' : 'text-cyan-700 hover:bg-cyan-50'}`}
           >
-            <Download size={14} /> Report
+            <Download size={14} /> Data Analysis Report
           </button>
           <button
             type="button"
@@ -757,7 +757,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             </div>
 
             <div className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-              <Database size={12} /> {dataSource === 'sample' ? 'Your measurement workspace is empty. Add rows or import a dataset to begin.' : 'Your dataset has been edited. Each row is one measurement: X is the horizontal axis and each signal column is a plotted Y value.'}
+              <Database size={12} /> {dataSource === 'sample' ? 'Your measurement workspace is empty. Add rows or import a dataset to begin.' : 'Your dataset is ready for measurements. Each row is one observation: X is the independent variable and each signal column is a plotted value.'}
             </div>
             <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl">
               <table className="w-full text-left text-xs font-mono">
