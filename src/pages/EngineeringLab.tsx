@@ -875,11 +875,21 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
         </div>
       <DataAnalysisPanel
         config={graphConfig}
-        onImport={(importedRows) => { setRows(importedRows.map((row) => ({
-          id: row.id,
-          x: row.x,
-          ...Object.fromEntries(seriesList.map((series) => [series.id, row[series.id] ?? ''])),
-        }))); setDataSource('user'); }}
+        onImport={(importedRows, importedColumns) => {
+          const palette = ['#D8AD58', '#8FA6C4', '#9B8AFB', '#68C995', '#F18B8B', '#7FA8F8', '#D68BCB', '#A5B6C4'];
+          const targetSeries: CustomSeriesConfig[] = importedColumns?.length
+            ? importedColumns.slice(0, 8).map((column, index) => ({
+                id: column.id, label: column.label, unit: column.unit, color: palette[index % palette.length],
+                yAxis: index === 1 ? 'right' : 'left', style: 'solid', showTrendline: false,
+              }))
+            : seriesList;
+          if (importedColumns?.length) setSeriesList(targetSeries);
+          setRows(importedRows.map((row) => ({
+            id: row.id, x: row.x,
+            ...Object.fromEntries(targetSeries.map((series) => [series.id, row[series.id] ?? ''])),
+          })));
+          setDataSource('user');
+        }}
       />
       </div>
     </div>
