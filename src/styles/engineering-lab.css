@@ -914,3 +914,22 @@
   .eng-lab-numerical > section:first-child button { min-height: 4.5rem; }
   .eng-lab-numerical table { min-width: 540px; }
 }
+
+
+/* Correct Data Studio hierarchy: measurements first, chart controls second. */
+.eng-lab-shell .eng-lab-studio .eng-lab-data-layout { order: 1; }
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector { order: 2; }
+.eng-lab-shell .eng-lab-studio .eng-lab-primary-graph { order: 3; }
+.eng-lab-shell .eng-lab-studio .eng-lab-analysis-stage { order: 4; }
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector { margin-top: .15rem; }
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector-trigger { padding: 1rem .15rem; }
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table > div:first-child { border: 0; }
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table button[title="Restore the illustrative sample dataset"] { color: var(--lab-muted); }
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table button[title="Clear all measurement rows"] { color: var(--lab-muted); }
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table button[title="Clear all measurement rows"]:hover { color: #df8585; }
+.eng-lab-shell .eng-lab-studio .eng-lab-data-table button:not([title]) { border-radius: 7px; }
+.eng-lab-shell .eng-lab-studio .eng-lab-inspector-action { color: var(--lab-accent-bright); }
+.eng-lab-shell .eng-lab-studio .eng-lab-analysis-stage { padding-top: .25rem; }
+/* Keep the heading and navigation indicator visually independent. */
+.eng-lab-shell > :first-child h1 { position: relative; z-index: 1; line-height: 1.2; overflow: visible; }
+.eng-lab-shell > :first-child { position: relative; isolation: isolate; }
