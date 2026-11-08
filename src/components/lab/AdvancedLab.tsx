@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, AudioWaveform, CircuitBoard, Gauge, RadioTower, SlidersHorizontal, Waves } from 'lucide-react';
+import { Activity, AudioWaveform, CircuitBoard, Gauge, RadioTower, SlidersHorizontal, Waves, GitBranch, Binary } from 'lucide-react';
 import { useTheme } from '../../lib/theme';
 import { UniversalGraph } from './UniversalGraph';
 import { exportLabReport, type ExperimentReportDetails } from '../../lib/graphUtils';
 import type { TableGraphConfig } from '../../types/lab';
 
-type Module = 'rlc' | 'diode' | 'rectifier' | 'filters' | 'instruments';
+type Module = 'rlc' | 'diode' | 'rectifier' | 'filters' | 'instruments' | 'sallen-key' | 'logic';
 type Row = { id: string; x: number; [key: string]: string | number };
 
 const makeConfig = (title: string, xLabel: string, xUnit: string, yLabel: string, yUnit: string, rows: Row[], label: string): TableGraphConfig => ({
@@ -32,6 +32,8 @@ export const AdvancedLab: React.FC = () => {
   const [instrumentMode, setInstrumentMode] = useState<'scope' | 'multimeter' | 'voltmeter' | 'ammeter'>('scope');
   const [rectifier, setRectifier] = useState<'half' | 'full'>('full');
   const [filter, setFilter] = useState<'low' | 'high'>('low');
+  const [amplifierGain, setAmplifierGain] = useState(1.5);
+  const [logicGate, setLogicGate] = useState<'AND' | 'OR' | 'NAND' | 'NOR' | 'XOR' | 'XNOR'>('AND');
   const [measured, setMeasured] = useState('');
   const [theoretical, setTheoretical] = useState(0);
   const [reportDetails, setReportDetails] = useState<ExperimentReportDetails>({ objective: '', apparatus: '', methodology: '', observations: '', conclusion: '' });
@@ -162,6 +164,59 @@ export const AdvancedLab: React.FC = () => {
         theory: 'The first-order RC Bode response is evaluated over a logarithmic frequency sweep. The cutoff frequency is fc = 1/(2πRC). Both magnitude and phase are plotted: a low-pass stage approaches −90° phase at high frequency, while a high-pass stage approaches +90° at low frequency and 0° at high frequency.',
       };
     }
+    if (module === 'sallen-key') {
+      const cutoff = 1 / (2 * Math.PI * resistance * capacitance);
+      const q = 1 / (3 - amplifierGain);
+      const rows = Array.from({ length: 260 }, (_, index) => {
+        const f = 10 ** (1 + index / 259 * 5);
+        const ratio = f / cutoff;
+        const denominator = Math.sqrt((1 - ratio * ratio) ** 2 + (ratio / q) ** 2);
+        const gain = amplifierGain / denominator;
+        const phase = -Math.atan2(ratio / q, 1 - ratio * ratio) * 180 / Math.PI;
+        return { id: `sallen-${index}`, x: f, magnitude: 20 * Math.log10(Math.max(gain, 1e-12)), phase };
+      });
+      return {
+        config: {
+          title: 'Sallen–Key · second-order active low-pass response',
+          xLabel: 'Frequency', xUnit: 'Hz', xScale: 'logarithmic' as const,
+          yLeftLabel: 'Magnitude', yLeftUnit: 'dB', yRightLabel: 'Phase', yRightUnit: '°',
+          series: [
+            { id: 'magnitude', label: 'Magnitude', unit: 'dB', color: '#D8AD58', yAxis: 'left' as const, style: 'solid' as const },
+            { id: 'phase', label: 'Phase', unit: '°', color: '#8FA6C4', yAxis: 'right' as const, style: 'solid' as const },
+          ], rows,
+        },
+        metrics: [
+          ['Topology', 'Equal-component Sallen–Key low-pass'],
+          ['Natural frequency', `${cutoff.toFixed(2)} Hz`],
+          ['Amplifier gain K', amplifierGain.toFixed(2)],
+          ['Quality factor Q', q.toFixed(3)],
+          ['Stability', amplifierGain < 3 ? 'Stable ideal model' : 'Marginal / unstable'],
+        ],
+        theory: 'This ideal equal-R, equal-C Sallen–Key low-pass model uses ω₀ = 1/RC and Q = 1/(3−K), where K is the non-inverting amplifier gain. The model excludes op-amp bandwidth, slew-rate and component-tolerance effects. Keep K below 3 for a stable ideal response.',
+      };
+    }
+    if (module === 'logic') {
+      const truth = (a: number, b: number) => {
+        const and = a === 1 && b === 1;
+        const or = a === 1 || b === 1;
+        switch (logicGate) {
+          case 'AND': return Number(and);
+          case 'OR': return Number(or);
+          case 'NAND': return Number(!and);
+          case 'NOR': return Number(!or);
+          case 'XOR': return Number(a !== b);
+          case 'XNOR': return Number(a === b);
+        }
+      };
+      const combinations = [[0, 0], [0, 1], [1, 0], [1, 1]];
+      const rows = combinations.map(([a, b], index) => ({ id: `logic-${index}`, x: index, value: truth(a, b) }));
+      const truthTable = combinations.map(([a, b]) => `${a}${b} → ${truth(a, b)}`).join('   ·   ');
+      return {
+        config: makeConfig(`${logicGate} gate · truth-table output`, 'Input combination index', '', 'Logic level', '', rows, 'Output Y'),
+        metrics: [['Logic function', logicGate], ['Input combinations', '4'], ['Truth table (AB → Y)', truthTable], ['Logic HIGH', '1'], ['Logic LOW', '0']],
+        theory: `A two-input ${logicGate} gate is evaluated for all four binary input combinations. The graph maps each input combination index to its output logic level. This is a Boolean truth-table model, not a transistor-level timing or propagation-delay simulation.`,
+      };
+    }
     const rows = Array.from({ length: 401 }, (_, index) => {
       const time = index / 400 / frequency * 4;
       const angle = 2 * Math.PI * frequency * time;
@@ -175,7 +230,7 @@ export const AdvancedLab: React.FC = () => {
       metrics: [['Waveform', waveform.charAt(0).toUpperCase() + waveform.slice(1)], ['Frequency', `${frequency} Hz`], ['AC voltage RMS', `${rms.toFixed(2)} V`], ['DC voltage', '0.00 V'], ['Peak-to-peak', `${(2 * vs).toFixed(2)} V`], ['Load current RMS', `${(rms / resistance * 1000).toFixed(3)} mA`], ['Load resistance', `${resistance} Ω`]],
       theory: 'The scope displays a generated reference signal. RMS, peak and peak-to-peak readings are calculated from the selected sine, square or triangle waveform; this is a software instrument model, not a physical hardware connection.',
     };
-  }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter, smoothing, diodeIs, ideality, temperature, waveform]);
+  }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter, smoothing, diodeIs, ideality, temperature, waveform, amplifierGain, logicGate]);
 
   const downloadReport = () => exportLabReport(result.config, result.metrics, result.theory, reportDetails);
 
@@ -185,15 +240,18 @@ export const AdvancedLab: React.FC = () => {
     { id: 'rectifier', label: 'Rectifiers', icon: <RadioTower size={15} /> },
     { id: 'filters', label: 'Filters', icon: <Waves size={15} /> },
     { id: 'instruments', label: 'Instruments', icon: <Gauge size={15} /> },
+    { id: 'sallen-key', label: 'Sallen–Key', icon: <Waves size={15} /> },
+    { id: 'logic', label: 'Logic gates', icon: <Binary size={15} /> },
   ];
   const catalog: { id: string; title: string; description: string; keywords: string; module?: Module; supported: boolean }[] = [
     { id: 'rlc', title: 'Series RLC response', description: 'Second-order transient response with damping classification.', keywords: 'resistor inductor capacitor resonance transient', module: 'rlc', supported: true },
     { id: 'diode', title: 'Diode I–V characteristic', description: 'Shockley junction model with temperature and ideality controls.', keywords: 'semiconductor diode iv shockley', module: 'diode', supported: true },
     { id: 'rectifier', title: 'Half / full-wave rectifier', description: 'Rectified waveform with optional reservoir-capacitor smoothing.', keywords: 'power electronics bridge rectifier ac dc', module: 'rectifier', supported: true },
     { id: 'filters', title: 'RC filter response', description: 'First-order low-pass and high-pass Bode response.', keywords: 'signal processing bode cutoff frequency', module: 'filters', supported: true },
+    { id: 'sallen-key', title: 'Sallen–Key active low-pass', description: 'Second-order equal-component active filter with adjustable amplifier gain.', keywords: 'sallen key op amp active low pass second order butterworth', module: 'sallen-key', supported: true },
+    { id: 'logic', title: 'Two-input digital logic gates', description: 'AND, OR, NAND, NOR, XOR and XNOR truth-table simulation.', keywords: 'logic nand nor xor xnor binary truth table', module: 'logic', supported: true },
     { id: 'instruments', title: 'Virtual instruments', description: 'Software oscilloscope and electrical meter reference models.', keywords: 'oscilloscope multimeter voltmeter ammeter', module: 'instruments', supported: true },
-    { id: 'sallen-key', title: 'Sallen–Key active filter', description: 'Active second-order filter model with op-amp assumptions.', keywords: 'sallen key op amp active low pass high pass butterworth', supported: false },
-    { id: 'logic', title: 'Digital logic circuits', description: 'Logic gates, truth tables, adders, flip-flops and counters.', keywords: 'logic nand nor xor xnor adder flip flop counter', supported: false },
+    { id: 'logic-sequential', title: 'Sequential logic systems', description: 'Adders, flip-flops, registers and counters are not yet simulated.', keywords: 'adder flip flop register counter sequential', supported: false },
     { id: 'bjt', title: 'BJT amplifier', description: 'Bias point, small-signal gain and frequency response.', keywords: 'transistor common emitter common collector amplifier', supported: false },
     { id: 'converter', title: 'DC–DC converter', description: 'Buck, boost and buck–boost switching-converter models.', keywords: 'buck boost converter power electronics pwm', supported: false },
     { id: 'three-phase', title: 'Three-phase rectifier', description: 'Six-pulse conversion and ripple analysis.', keywords: 'three phase six pulse power systems', supported: false },
@@ -235,7 +293,9 @@ export const AdvancedLab: React.FC = () => {
             <div className="flex items-center gap-2 text-sm font-semibold"><SlidersHorizontal size={16} className="text-amber-400" /> Bench controls</div>
             {(module === 'rlc' || module === 'rectifier') && control('Source voltage', vs, setVs, 1, 48, 0.5, 'V')}
             {(module === 'rlc' || module === 'filters') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
-            {(module === 'rlc' || module === 'filters') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
+            {(module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
+            {module === 'sallen-key' && control('Amplifier gain K', amplifierGain, setAmplifierGain, 1, 2.9, 0.05, 'V/V')}
+            {module === 'logic' && <div className="space-y-2"><span className={`text-xs ${label}`}>Boolean gate function</span><div className="grid grid-cols-3 gap-2">{(['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'] as const).map(gate => <button key={gate} type="button" onClick={() => setLogicGate(gate)} className={`rounded-lg py-2 text-xs font-semibold ${logicGate === gate ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{gate}</button>)}</div></div>}
             {module === 'rlc' && control('Inductance', inductance * 1000, value => setInductance(value / 1000), 1, 500, 1, 'mH')}
             {module === 'diode' && <>{control('Saturation current', diodeIs, setDiodeIs, 0.1, 20, 0.1, 'pA')}{control('Ideality factor', ideality, setIdeality, 1, 2.5, 0.05, '')}{control('Junction temperature', temperature, setTemperature, 0, 100, 1, '°C')}</>}
             {module === 'rectifier' && control('Frequency', frequency, setFrequency, module === 'rectifier' ? 20 : 10, module === 'rectifier' ? 100 : 20000, module === 'rectifier' ? 1 : 10, 'Hz')}
