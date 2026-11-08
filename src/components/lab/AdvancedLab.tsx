@@ -5,7 +5,7 @@ import { UniversalGraph } from './UniversalGraph';
 import { exportLabReport, type ExperimentReportDetails } from '../../lib/graphUtils';
 import type { TableGraphConfig } from '../../types/lab';
 
-type Module = 'overview' | 'rlc' | 'diode' | 'rectifier' | 'filters' | 'instruments' | 'sallen-key' | 'logic';
+type Module = 'overview' | 'rc' | 'rl' | 'rlc' | 'diode' | 'rectifier' | 'filters' | 'instruments' | 'sallen-key' | 'logic';
 type Row = { id: string; x: number; [key: string]: string | number };
 
 const makeConfig = (title: string, xLabel: string, xUnit: string, yLabel: string, yUnit: string, rows: Row[], label: string): TableGraphConfig => ({
@@ -34,11 +34,78 @@ export const AdvancedLab: React.FC = () => {
   const [filter, setFilter] = useState<'low' | 'high'>('low');
   const [amplifierGain, setAmplifierGain] = useState(1.5);
   const [logicGate, setLogicGate] = useState<'AND' | 'OR' | 'NAND' | 'NOR' | 'XOR' | 'XNOR'>('AND');
+  const [transientMode, setTransientMode] = useState<'charge' | 'discharge'>('charge');
   const [measured, setMeasured] = useState('');
   const [theoretical, setTheoretical] = useState(0);
   const [reportDetails, setReportDetails] = useState<ExperimentReportDetails>({ objective: '', apparatus: '', methodology: '', observations: '', conclusion: '' });
 
   const result = useMemo(() => {
+    if (module === 'rc') {
+      const tau = resistance * capacitance;
+      const duration = Math.max(5 * tau, 1e-6);
+      const rows: Row[] = Array.from({ length: 501 }, (_, index) => {
+        const time = duration * index / 500;
+        const decay = Math.exp(-time / tau);
+        const capacitorVoltage = transientMode === 'charge' ? vs * (1 - decay) : vs * decay;
+        const current = transientMode === 'charge' ? (vs / resistance) * decay : -(vs / resistance) * decay;
+        return { id: `rc-${index}`, x: time * 1000, capacitor: capacitorVoltage, current: current * 1000 };
+      });
+      return {
+        config: {
+          title: `RC transient · capacitor ${transientMode} response`,
+          xLabel: 'Time', xUnit: 'ms', xScale: 'linear' as const,
+          yLeftLabel: 'Capacitor voltage', yLeftUnit: 'V', yRightLabel: 'Circuit current', yRightUnit: 'mA',
+          series: [
+            { id: 'capacitor', label: 'Capacitor voltage', unit: 'V', color: '#D8AD58', yAxis: 'left' as const, style: 'solid' as const },
+            { id: 'current', label: 'Circuit current', unit: 'mA', color: '#8FA6C4', yAxis: 'right' as const, style: 'solid' as const },
+          ], rows,
+        },
+        metrics: [
+          ['Time constant τ', `${(tau * 1000).toFixed(3)} ms`],
+          ['Final voltage', `${(transientMode === 'charge' ? vs : 0).toFixed(3)} V`],
+          ['Initial current', `${(vs / resistance * 1000).toFixed(3)} mA`],
+          ['Resistance', `${resistance} Ω`],
+          ['Capacitance', `${(capacitance * 1e6).toFixed(2)} µF`],
+          ['Transient mode', transientMode === 'charge' ? 'Charging' : 'Discharging'],
+        ],
+        theory: transientMode === 'charge'
+          ? 'For an initially uncharged capacitor, vC(t) = Vs(1 − e^(−t/RC)) and i(t) = (Vs/R)e^(−t/RC). At one time constant the capacitor reaches approximately 63.2% of its final voltage.'
+          : 'For a capacitor initially charged to Vs and then discharged through R, vC(t) = Vs e^(−t/RC). The discharge current magnitude decays with the same time constant τ = RC.',
+      };
+    }
+    if (module === 'rl') {
+      const tau = inductance / resistance;
+      const duration = Math.max(5 * tau, 1e-6);
+      const rows: Row[] = Array.from({ length: 501 }, (_, index) => {
+        const time = duration * index / 500;
+        const decay = Math.exp(-time / tau);
+        const current = transientMode === 'charge' ? (vs / resistance) * (1 - decay) : (vs / resistance) * decay;
+        const inductorVoltage = transientMode === 'charge' ? vs * decay : -vs * decay;
+        return { id: `rl-${index}`, x: time * 1000, current: current * 1000, inductor: inductorVoltage };
+      });
+      return {
+        config: {
+          title: `RL transient · inductor ${transientMode} response`,
+          xLabel: 'Time', xUnit: 'ms', xScale: 'linear' as const,
+          yLeftLabel: 'Inductor voltage', yLeftUnit: 'V', yRightLabel: 'Circuit current', yRightUnit: 'mA',
+          series: [
+            { id: 'inductor', label: 'Inductor voltage', unit: 'V', color: '#D8AD58', yAxis: 'left' as const, style: 'solid' as const },
+            { id: 'current', label: 'Circuit current', unit: 'mA', color: '#8FA6C4', yAxis: 'right' as const, style: 'solid' as const },
+          ], rows,
+        },
+        metrics: [
+          ['Time constant τ', `${(tau * 1000).toFixed(3)} ms`],
+          ['Steady-state current', `${(vs / resistance).toFixed(3)} A`],
+          ['Initial current', `${(transientMode === 'charge' ? 0 : vs / resistance).toFixed(3)} A`],
+          ['Resistance', `${resistance} Ω`],
+          ['Inductance', `${(inductance * 1000).toFixed(2)} mH`],
+          ['Transient mode', transientMode === 'charge' ? 'Energising' : 'Current decay'],
+        ],
+        theory: transientMode === 'charge'
+          ? 'For an RL step response, i(t) = (Vs/R)(1 − e^(−tR/L)) and vL(t) = Vs e^(−tR/L). The inductor voltage decays as current approaches its steady-state value.'
+          : 'For an ideal RL decay after the source is removed, i(t) = I0 e^(−tR/L). The inductor voltage reverses polarity as the stored magnetic energy is released through the resistance.',
+      };
+    }
     if (module === 'rlc') {
       const omega0 = 1 / Math.sqrt(inductance * capacitance);
       const alpha = resistance / (2 * inductance);
@@ -230,12 +297,14 @@ export const AdvancedLab: React.FC = () => {
       metrics: [['Waveform', waveform.charAt(0).toUpperCase() + waveform.slice(1)], ['Frequency', `${frequency} Hz`], ['AC voltage RMS', `${rms.toFixed(2)} V`], ['DC voltage', '0.00 V'], ['Peak-to-peak', `${(2 * vs).toFixed(2)} V`], ['Load current RMS', `${(rms / resistance * 1000).toFixed(3)} mA`], ['Load resistance', `${resistance} Ω`]],
       theory: 'The scope displays a generated reference signal. RMS, peak and peak-to-peak readings are calculated from the selected sine, square or triangle waveform; this is a software instrument model, not a physical hardware connection.',
     };
-  }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter, smoothing, diodeIs, ideality, temperature, waveform, amplifierGain, logicGate]);
+  }, [module, vs, resistance, inductance, capacitance, frequency, rectifier, filter, smoothing, diodeIs, ideality, temperature, waveform, amplifierGain, logicGate, transientMode]);
 
   const downloadReport = () => exportLabReport(result.config, result.metrics, result.theory, reportDetails);
 
   const modules: { id: Module; label: string; icon: React.ReactNode }[] = [
     { id: 'overview', label: 'Library', icon: <GitBranch size={15} /> },
+    { id: 'rc', label: 'RC transient', icon: <CircuitBoard size={15} /> },
+    { id: 'rl', label: 'RL transient', icon: <Activity size={15} /> },
     { id: 'rlc', label: 'RLC transient', icon: <CircuitBoard size={15} /> },
     { id: 'diode', label: 'Diode I–V', icon: <Activity size={15} /> },
     { id: 'rectifier', label: 'Rectifiers', icon: <RadioTower size={15} /> },
@@ -245,6 +314,8 @@ export const AdvancedLab: React.FC = () => {
     { id: 'logic', label: 'Logic gates', icon: <Binary size={15} /> },
   ];
   const catalog: { id: string; title: string; description: string; keywords: string; module?: Module; supported: boolean }[] = [
+    { id: 'rc', title: 'RC charge / discharge', description: 'Capacitor charging and exponential decay with voltage and current traces.', keywords: 'resistor capacitor charge discharge decay time constant transient', module: 'rc', supported: true },
+    { id: 'rl', title: 'RL energising / current decay', description: 'Inductor current rise and natural decay with induced-voltage response.', keywords: 'resistor inductor energising current decay transient time constant', module: 'rl', supported: true },
     { id: 'rlc', title: 'Series RLC response', description: 'Second-order transient response with damping classification.', keywords: 'resistor inductor capacitor resonance transient', module: 'rlc', supported: true },
     { id: 'diode', title: 'Diode I–V characteristic', description: 'Shockley junction model with temperature and ideality controls.', keywords: 'semiconductor diode iv shockley', module: 'diode', supported: true },
     { id: 'rectifier', title: 'Half / full-wave rectifier', description: 'Rectified waveform with optional reservoir-capacitor smoothing.', keywords: 'power electronics bridge rectifier ac dc', module: 'rectifier', supported: true },
@@ -299,12 +370,13 @@ export const AdvancedLab: React.FC = () => {
         <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)] gap-5">
           <section className={`rounded-2xl p-5 space-y-5 ${panel}`}>
             <div className="flex items-center gap-2 text-sm font-semibold"><SlidersHorizontal size={16} className="text-amber-400" /> Bench controls</div>
-            {(module === 'rlc' || module === 'rectifier') && control('Source voltage', vs, setVs, 1, 48, 0.5, 'V')}
-            {(module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
-            {(module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
+            {(module === 'rc' || module === 'rl' || module === 'rlc' || module === 'rectifier') && control('Source / initial voltage', vs, setVs, 1, 48, 0.5, 'V')}
+            {(module === 'rc' || module === 'rl' || module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
+            {(module === 'rc' || module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e-6), 1, 1000, 1, 'µF')}
+            {(module === 'rl' || module === 'rlc') && control('Inductance', inductance * 1000, value => setInductance(value / 1000), 1, 500, 1, 'mH')}
+            {(module === 'rc' || module === 'rl') && <div className="space-y-2"><span className={`text-xs ${label}`}>Transient condition</span><div className="flex gap-2">{(['charge', 'discharge'] as const).map(value => <button key={value} type="button" onClick={() => setTransientMode(value)} className={`flex-1 rounded-lg py-2 text-xs capitalize ${transientMode === value ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'charge' ? (module === 'rc' ? 'Charging' : 'Energising') : (module === 'rc' ? 'Discharging' : 'Current decay')}</button>)}</div></div>
             {module === 'sallen-key' && control('Amplifier gain K', amplifierGain, setAmplifierGain, 1, 2.9, 0.05, 'V/V')}
             {module === 'logic' && <div className="space-y-2"><span className={`text-xs ${label}`}>Boolean gate function</span><div className="grid grid-cols-3 gap-2">{(['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'] as const).map(gate => <button key={gate} type="button" onClick={() => setLogicGate(gate)} className={`rounded-lg py-2 text-xs font-semibold ${logicGate === gate ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{gate}</button>)}</div></div>}
-            {module === 'rlc' && control('Inductance', inductance * 1000, value => setInductance(value / 1000), 1, 500, 1, 'mH')}
             {module === 'diode' && <>{control('Saturation current', diodeIs, setDiodeIs, 0.1, 20, 0.1, 'pA')}{control('Ideality factor', ideality, setIdeality, 1, 2.5, 0.05, '')}{control('Junction temperature', temperature, setTemperature, 0, 100, 1, '°C')}</>}
             {module === 'rectifier' && control('Frequency', frequency, setFrequency, module === 'rectifier' ? 20 : 10, module === 'rectifier' ? 100 : 20000, module === 'rectifier' ? 1 : 10, 'Hz')}
             {module === 'rectifier' && control('Load resistance', resistance, setResistance, 100, 10000, 100, 'Ω')}
