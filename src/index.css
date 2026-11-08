@@ -213,3 +213,14 @@ html.light .eng-sidebar {
     animation-iteration-count: 1 !important;
   }
 }
+
+@media (max-width: 760px) {
+  .eng-sidebar nav button > div {
+    left: 50% !important;
+    top: 0 !important;
+    width: 20px !important;
+    height: 2px !important;
+    transform: translateX(-50%) !important;
+    border-radius: 0 0 3px 3px !important;
+  }
+}
