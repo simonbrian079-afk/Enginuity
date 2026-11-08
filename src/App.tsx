@@ -73,7 +73,7 @@ function AppInner() {
       <Sidebar activePage={page} onNavigate={handleNavigate} onSignOut={signOut} />
 
       <main
-        className="relative z-10 min-h-screen overflow-y-auto"
+        className="eng-app-main relative z-10 min-h-screen overflow-y-auto"
         style={{ paddingLeft: '80px' }}
       >
         <AnimatePresence mode="wait">
