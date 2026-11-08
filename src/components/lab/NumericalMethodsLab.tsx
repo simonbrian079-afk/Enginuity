@@ -185,7 +185,7 @@ export const NumericalMethodsLab: React.FC = () => {
           <p className={`mt-4 text-[10px] uppercase tracking-[.16em] ${label}`}>{methodInfo[method].label}</p>
           <p className="mt-1 break-all font-mono text-3xl font-semibold tracking-tight text-amber-300">{result.error ? '—' : fmt(result.value)}</p>
           <p className={`mt-3 text-xs leading-relaxed ${label}`}>{result.error || result.note}</p>
-          {!result.error && <div className={`mt-5 border-t pt-4 ${dark ? 'border-white/10' : 'border-slate-200'}`}><div className={`text-[10px] uppercase tracking-wider ${label}`}>Function evaluated</div><div className="mt-1 font-mono text-sm">f(x) = {expression}</div></div>}
+          {!result.error && <div className={`mt-5 border-t pt-4 ${dark ? 'border-white/10' : 'border-slate-200'}`}><div className={`text-[10px] uppercase tracking-wider ${label}`}>{method === 'gaussian' ? 'Input system' : 'Function evaluated'}</div><div className="mt-1 font-mono text-sm">{method === 'gaussian' ? 'Augmented coefficient matrix' : `f(${method === 'euler' || method === 'rk4' ? 'x, y' : 'x'}) = ${expression}`}</div></div>}
         </section>
       </div>
 
