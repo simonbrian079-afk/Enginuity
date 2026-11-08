@@ -224,3 +224,48 @@ html.light .eng-sidebar {
     border-radius: 0 0 3px 3px !important;
   }
 }
+
+
+/* Solution workspace — quiet editorial hierarchy with a precise gold signal. */
+.eng-solution-workspace {
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(216,173,88,.055), transparent 42%);
+}
+.eng-solution-workspace > div.sticky {
+  border-bottom-color: rgba(216,173,88,.18);
+  box-shadow: 0 8px 24px rgba(0,0,0,.08);
+}
+.eng-solution-workspace > div.sticky button {
+  border-radius: 8px;
+  padding: .45rem .65rem;
+}
+.eng-solution-workspace > div.sticky button:hover {
+  color: #f0cd83;
+  background: rgba(216,173,88,.075);
+}
+.eng-solution-workspace > div.text-center {
+  background: linear-gradient(180deg, rgba(216,173,88,.035), transparent);
+}
+.eng-solution-workspace > div.text-center > p:first-child {
+  color: #c99a3e;
+  font-size: .62rem;
+  font-weight: 750;
+  letter-spacing: .2em;
+}
+.eng-solution-workspace .grid.border-l-2 {
+  border-left-color: rgba(216,173,88,.48);
+}
+.eng-solution-workspace figure figcaption {
+  color: #d8ad58;
+}
+.eng-solution-workspace .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: .2rem 0;
+}
+@media (max-width: 640px) {
+  .eng-solution-workspace > div.sticky { padding-left: 1rem; padding-right: 1rem; }
+  .eng-solution-workspace > div.text-center { padding: 1.25rem 1rem; }
+  .eng-solution-workspace > .mx-auto { padding: 1.75rem 1rem 0 !important; }
+  .eng-solution-workspace .grid.border-l-2 { padding-left: .85rem; column-gap: .55rem !important; }
+}
