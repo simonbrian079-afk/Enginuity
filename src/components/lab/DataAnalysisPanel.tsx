@@ -169,9 +169,9 @@ function normalizeHeader(value: string): string {
 }
 
 function parseCsvForSeries(text: string, config: TableGraphConfig): { rows: DataRow[]; columns: ImportedColumn[] } {
-  const cleanText = text.replace(/^\\uFEFF/, '');
-  const firstLine = cleanText.split(/\\r?\\n/, 1)[0] ?? '';
-  const delimiters = [',', ';', '\\t'];
+  const cleanText = text.replace(/^\uFEFF/, '');
+  const firstLine = cleanText.split(/\r?\n/, 1)[0] ?? '';
+  const delimiters = [',', ';', '\t'];
   const countOutsideQuotes = (line: string, delimiter: string) => {
     let quoted = false;
     let count = 0;
@@ -201,7 +201,7 @@ function parseCsvForSeries(text: string, config: TableGraphConfig): { rows: Data
 
   const columns: ImportedColumn[] = availableYColumns.map((columnIndex, index) => {
     const raw = headers[columnIndex] || `Signal ${index + 1}`;
-    const unitMatch = raw.match(/^(.*?)\\s*\\(([^)]+)\\)$/);
+    const unitMatch = raw.match(/^(.*?)\s*\(([^)]+)\)$/);
     return {
       id: `y${index + 1}`,
       label: (unitMatch?.[1] ?? raw).trim() || `Signal ${index + 1}`,
