@@ -9,6 +9,11 @@ type Iteration = { step: number; x: number; fx: number; error: number };
 const fmt = (value: number) => Number.isFinite(value) ? Number(value.toPrecision(9)).toString() : '—';
 
 function solve(expression: string, method: Method, a: number, b: number, x0: number, n: number, h: number) {
+  if (!expression.trim()) throw new Error('Enter a function of x before calculating.');
+  if ((method === 'bisection' || method === 'trapezoid' || method === 'simpson' || method === 'interpolation') && (!Number.isFinite(a) || !Number.isFinite(b) || a === b)) throw new Error('Enter two different finite bounds.');
+  if ((method === 'newton' || method === 'derivative' || method === 'interpolation') && !Number.isFinite(x0)) throw new Error('Enter a finite evaluation point.');
+  if ((method === 'derivative') && (!Number.isFinite(h) || h <= 0)) throw new Error('The step size h must be greater than zero.');
+  if ((method === 'trapezoid' || method === 'simpson') && (!Number.isFinite(n) || n < 2)) throw new Error('Use at least two subintervals.');
   const f = (x: number) => evaluateMathExpression(expression, { x });
   const rows: Iteration[] = [];
   if (method === 'bisection') {
