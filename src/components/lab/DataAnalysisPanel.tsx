@@ -168,10 +168,10 @@ function normalizeHeader(value: string): string {
   return value.toLowerCase().replace(/\s*\([^)]*\)\s*/g, '').replace(/[^a-z0-9]/g, '');
 }
 
-function parseCsvForSeries(text: string, config: TableGraphConfig): DataRow[] {
-  const cleanText = text.replace(/^\uFEFF/, '');
-  const firstLine = cleanText.split(/\r?\n/, 1)[0] ?? '';
-  const delimiters = [',', ';', '\t'];
+function parseCsvForSeries(text: string, config: TableGraphConfig): { rows: DataRow[]; columns: ImportedColumn[] } {
+  const cleanText = text.replace(/^\\uFEFF/, '');
+  const firstLine = cleanText.split(/\\r?\\n/, 1)[0] ?? '';
+  const delimiters = [',', ';', '\\t'];
   const countOutsideQuotes = (line: string, delimiter: string) => {
     let quoted = false;
     let count = 0;
@@ -187,33 +187,29 @@ function parseCsvForSeries(text: string, config: TableGraphConfig): DataRow[] {
     .map((candidate) => ({ candidate, count: countOutsideQuotes(firstLine, candidate) }))
     .sort((a, b) => b.count - a.count)[0].candidate;
   const records = parseDelimited(cleanText, delimiter);
-
-  if (records.length < 2) {
-    throw new Error('The CSV needs a header row and at least one measurement row.');
-  }
+  if (records.length < 2) throw new Error('The CSV needs a header row and at least one measurement row.');
 
   const headers = records[0];
   const normalizedHeaders = headers.map(normalizeHeader);
   const normalizedXLabel = normalizeHeader(config.xLabel || 'x');
   const xIndex = normalizedHeaders.findIndex((header) =>
-    ['x', 'time', 'frequency', 'independentvariable'].includes(header) || header === normalizedXLabel
+    ['x', 'time', 'frequency', 'category', 'independentvariable'].includes(header) || header === normalizedXLabel
   );
   const actualXIndex = xIndex >= 0 ? xIndex : 0;
-  const availableYColumns = headers.map((_, index) => index).filter((index) => index !== actualXIndex);
+  const availableYColumns = headers.map((_, index) => index).filter((index) => index !== actualXIndex).slice(0, 8);
+  if (!availableYColumns.length) throw new Error('Include one category or X column and at least one measured signal column.');
 
-  const mappings = config.series.map((series, seriesIndex) => {
-    const byId = headers.findIndex((header) => header.trim().toLowerCase() === series.id.toLowerCase());
-    const normalizedLabel = normalizeHeader(series.label);
-    const byLabel = normalizedHeaders.findIndex((header) => header === normalizedLabel || (normalizedLabel.length > 2 && header.startsWith(normalizedLabel)));
-    const index = byId >= 0 ? byId : byLabel >= 0 ? byLabel : (availableYColumns[seriesIndex] ?? -1);
-    return { id: series.id, index };
+  const columns: ImportedColumn[] = availableYColumns.map((columnIndex, index) => {
+    const raw = headers[columnIndex] || `Signal ${index + 1}`;
+    const unitMatch = raw.match(/^(.*?)\\s*\\(([^)]+)\\)$/);
+    return {
+      id: `y${index + 1}`,
+      label: (unitMatch?.[1] ?? raw).trim() || `Signal ${index + 1}`,
+      unit: unitMatch?.[2]?.trim() ?? '',
+    };
   });
 
-  if (!config.series.length || availableYColumns.length < 1 || mappings.every((mapping) => mapping.index < 0 || mapping.index === actualXIndex)) {
-    throw new Error('Could not find a numeric measurement column. Include an X/time column and at least one measurement column.');
-  }
-
-  return records.slice(1).map((cells, rowIndex) => {
+  const rows: DataRow[] = records.slice(1).map((cells, rowIndex) => {
     const rawX = cells[actualXIndex] ?? '';
     const trimmedX = rawX.trim();
     const numericX = Number(trimmedX);
@@ -221,26 +217,20 @@ function parseCsvForSeries(text: string, config: TableGraphConfig): DataRow[] {
     if (typeof x === 'number' && !Number.isFinite(x)) {
       throw new Error('Missing X value or category on CSV row ' + (rowIndex + 2) + '.');
     }
-
     const row: DataRow = { id: 'import-' + (rowIndex + 1), x };
-    mappings.forEach((mapping) => {
-      if (mapping.index < 0 || mapping.index === actualXIndex) {
-        row[mapping.id] = '';
-        return;
-      }
-      const rawValue = cells[mapping.index] ?? '';
+    columns.forEach((column, columnIndex) => {
+      const rawValue = cells[availableYColumns[columnIndex]] ?? '';
       if (rawValue.trim() === '') {
-        row[mapping.id] = '';
+        row[column.id] = '';
         return;
       }
       const value = Number(rawValue);
-      if (!Number.isFinite(value)) {
-        throw new Error('Invalid value for ' + mapping.id + ' on CSV row ' + (rowIndex + 2) + '.');
-      }
-      row[mapping.id] = value;
+      if (!Number.isFinite(value)) throw new Error('Invalid value for ' + column.label + ' on CSV row ' + (rowIndex + 2) + '.');
+      row[column.id] = value;
     });
     return row;
   });
+  return { rows, columns };
 }
 
 const format = (value: number) => Number(value.toPrecision(5)).toString();
@@ -270,9 +260,9 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
     setSuccess('');
 
     try {
-      const importedRows = parseCsvForSeries(await file.text(), config);
-      onImport(importedRows);
-      setSuccess('Imported ' + importedRows.length + ' measurement rows.');
+      const imported = parseCsvForSeries(await file.text(), config);
+      onImport(imported.rows, imported.columns);
+      setSuccess(`Imported ${imported.rows.length} observations across ${imported.columns.length} signals.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not read this CSV file.');
     } finally {
