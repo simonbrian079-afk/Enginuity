@@ -9,6 +9,7 @@ type Iteration = { step: number; x: number; fx: number; error: number };
 const fmt = (value: number) => Number.isFinite(value) ? Number(value.toPrecision(9)).toString() : '—';
 
 function solve(expression: string, method: Method, a: number, b: number, x0: number, n: number, h: number, matrixText: string) {
+  const rows: Iteration[] = [];
   if (method !== 'gaussian' && !expression.trim()) throw new Error('Enter a function before calculating.');
   if (method === 'gaussian') {
     const matrix = matrixText.trim().split(/\\r?\\n/).map(line => line.trim()).filter(Boolean).map(line => line.split(/[ ,;]+/).map(Number));
@@ -56,7 +57,6 @@ function solve(expression: string, method: Method, a: number, b: number, x0: num
   if ((method === 'derivative') && (!Number.isFinite(h) || h <= 0)) throw new Error('The step size h must be greater than zero.');
   if ((method === 'trapezoid' || method === 'simpson') && (!Number.isFinite(n) || n < 2)) throw new Error('Use at least two subintervals.');
   const f = (x: number) => evaluateMathExpression(expression, { x });
-  const rows: Iteration[] = [];
   if (method === 'bisection') {
     let left = a, right = b, fl = f(left), fr = f(right);
     if (fl * fr > 0) throw new Error('The interval must bracket a root: f(a) and f(b) need opposite signs.');
@@ -162,10 +162,10 @@ export const NumericalMethodsLab: React.FC = () => {
           <div className="flex items-center gap-2 text-sm font-semibold"><Calculator size={16} className="text-amber-400" /> Problem definition</div>
           <label className={`block space-y-1.5 text-xs ${label}`}>Function f(x)<input className={field} value={expression} onChange={event => setExpression(event.target.value)} spellCheck={false} placeholder="e.g. x^3 - x - 2" /></label>
           {method === 'gaussian' ? <label className={\`block space-y-1.5 text-xs \${label}\`}>Augmented matrix · one equation per line<textarea className={field} rows={5} value={matrixText} onChange={event => setMatrixText(event.target.value)} spellCheck={false} /><span className=\"block text-[10px]\">Example: 2x + y = 5; x − y = 1 becomes [2, 1, 5] and [1, -1, 1].</span></label> : null}\n          <div className=\"grid grid-cols-2 gap-3\">
-            {(method === 'bisection' || method === 'trapezoid' || method === 'simpson' || method === 'interpolation' || method === 'euler' || method === 'rk4') && <label className={`space-y-1.5 text-xs ${label}`}>{method === 'interpolation' ? 'First X' : 'Lower limit a'}<input className={field} type="number" value={a} onChange={event => setA(event.target.value)} /></label>}
+            {(method === 'bisection' || method === 'trapezoid' || method === 'simpson' || method === 'interpolation' || method === 'euler' || method === 'rk4') && <label className={`space-y-1.5 text-xs ${label}`}>{method === 'interpolation' ? 'First X' : method === 'euler' || method === 'rk4' ? 'Initial x₀' : 'Lower limit a'}<input className={field} type="number" value={a} onChange={event => setA(event.target.value)} /></label>}
             {(method === 'bisection' || method === 'trapezoid' || method === 'simpson' || method === 'interpolation') && <label className={`space-y-1.5 text-xs ${label}`}>{method === 'interpolation' ? 'Second X' : 'Upper limit b'}<input className={field} type="number" value={b} onChange={event => setB(event.target.value)} /></label>}
-            {(method === 'newton' || method === 'derivative' || method === 'interpolation' || method === 'euler' || method === 'rk4') && <label className={`space-y-1.5 text-xs ${label}`}>{method === 'interpolation' ? 'Evaluate at X' : 'Initial y₀ / evaluation x'}<input className={field} type="number" value={x0} onChange={event => setX0(event.target.value)} /></label>}
-            {(method === 'trapezoid' || method === 'simpson' || method === 'euler' || method === 'rk4') && <label className={`space-y-1.5 text-xs ${label}`}>Steps / subintervals n<input className={field} type="number" min="2" max="10000" value={n} onChange={event => setN(event.target.value)} /></label>}
+            {(method === 'newton' || method === 'derivative' || method === 'interpolation' || method === 'euler' || method === 'rk4') && <label className={`space-y-1.5 text-xs ${label}`}>{method === 'interpolation' ? 'Evaluate at X' : method === 'euler' || method === 'rk4' ? 'Initial y₀' : 'Evaluation x'}<input className={field} type="number" value={x0} onChange={event => setX0(event.target.value)} /></label>}
+            {(method === 'trapezoid' || method === 'simpson' || method === 'euler' || method === 'rk4') && <label className={`space-y-1.5 text-xs ${label}`}>Number of steps / subintervals<input className={field} type="number" min="2" max="10000" value={n} onChange={event => setN(event.target.value)} /></label>}
             {(method === 'derivative' || method === 'euler' || method === 'rk4') && <label className={`space-y-1.5 text-xs ${label}`}>Step size h<input className={field} type="number" step="any" value={h} onChange={event => setH(event.target.value)} /></label>}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><p className={`text-[11px] ${label}`}>Method: {methodInfo[method].label}</p><button type="button" onClick={() => setRunKey(value => value + 1)} className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-4 py-2.5 text-xs font-bold text-[#17130b] hover:bg-amber-300"><Calculator size={14} /> Calculate</button></div>
