@@ -52,7 +52,7 @@ export const ParameterControls: React.FC<Props> = ({ params, onChange, experimen
     <section className={`rounded-2xl border p-5 ${surface}`}>
       <div className="flex items-center justify-between mb-5">
         <div>
-          <div className="flex items-center gap-2 text-sm font-semibold text-white"><SlidersHorizontal size={16} className="text-primary-400" /> Experiment setup</div>
+          <div className={`flex items-center gap-2 text-sm font-semibold ${dark ? "text-slate-100" : "text-slate-900"}`}><SlidersHorizontal size={16} className="text-primary-400" /> Experiment setup</div>
           <p className="text-xs text-slate-500 mt-1">Change component values to update the response.</p>
         </div>
         <span className="text-[10px] uppercase tracking-[0.16em] text-slate-500">{experimentType.toUpperCase()} MODEL</span>
