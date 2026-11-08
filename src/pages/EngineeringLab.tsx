@@ -53,7 +53,7 @@ interface CustomTableRow {
 const INITIAL_SERIES: CustomSeriesConfig[] = [
   {
     id: 'y1',
-    label: 'Measurement A',
+    label: 'Signal 1',
     unit: '',
     color: '#F0C46E',
     yAxis: 'left',
@@ -62,7 +62,7 @@ const INITIAL_SERIES: CustomSeriesConfig[] = [
   },
   {
     id: 'y2',
-    label: 'Measurement B',
+    label: 'Signal 2',
     unit: '',
     color: '#8FA6C4',
     yAxis: 'right',
@@ -150,13 +150,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
     while (seriesList.some((series) => series.id === `y${suffix}`)) suffix += 1;
     const newId = `y${suffix}`;
 
-    const colors = [
-      '#f43f5e',
-      '#a855f7',
-      '#10b981',
-      '#3b82f6',
-      '#f59e0b',
-    ];
+    const colors = ['#D8AD58', '#8FA6C4', '#9B8AFB', '#68C995', '#F18B8B', '#7FA8F8', '#D68BCB', '#A5B6C4'];
 
     const color = colors[seriesList.length % colors.length];
 
@@ -279,11 +273,11 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
   return (
     <div className="eng-lab-studio space-y-6">
-      <details className="eng-lab-inspector group">
-        <summary className="eng-lab-inspector-trigger">
-          <span><strong>Advanced chart settings</strong><small>Optional: edit axis labels, units, signal names, colours and trendlines</small></span>
-          <span className="eng-lab-inspector-action">Open settings <span className="eng-lab-chevron">⌄</span></span>
-        </summary>
+      <section className="eng-lab-inspector eng-lab-setup-panel">
+        <div className="eng-lab-inspector-trigger">
+          <span><strong>01 / Experiment setup</strong><small>Define the independent variable, measured signals, units and colours before entering observations.</small></span>
+          <span className="eng-lab-inspector-action">SETUP</span>
+        </div>
       <div className="space-y-6">
         <div className="flex items-center justify-between pb-4 border-b border-slate-700/20">
           <div className="flex items-center gap-2">
@@ -301,7 +295,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 isDark ? 'text-white' : 'text-slate-900'
               }`}
             >
-              Plot Configuration
+              Experiment definition
             </h3>
           </div>
 
@@ -328,7 +322,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
           </button>
         </div>
 
-        {/* Plot Title and X-Axis Controls */}
+        {/* Experiment / dataset title and X-Axis Controls */}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
@@ -347,7 +341,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-400">
-              X-Axis Label
+              Horizontal axis
             </label>
 
             <input
@@ -360,7 +354,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-400">
-              X-Axis Unit
+              Horizontal unit
             </label>
 
             <input
@@ -373,7 +367,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-400">
-              X Scale Type
+              Horizontal scale
             </label>
 
             <select
@@ -395,7 +389,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-400">
-              Y-Left Label
+              Vertical axis label
             </label>
 
             <input
@@ -408,7 +402,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-400">
-              Y-Left Unit
+              Vertical unit
             </label>
 
             <input
@@ -421,7 +415,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-400">
-              Y-Right Label (Dual Axis)
+              Secondary vertical axis
             </label>
 
             <input
@@ -434,7 +428,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-400">
-              Y-Right Unit
+              Secondary unit
             </label>
 
             <input
@@ -452,7 +446,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-widest">
-              Plot series
+              Measured signals
             </span>
 
             <button
@@ -463,7 +457,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
               className="flex items-center gap-1 text-xs font-semibold text-primary-400 hover:text-primary-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <Plus size={14} />
-              Add Y-Series
+              Add signal
             </button>
           </div>
 
@@ -644,7 +638,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
           </div>
         </div>
       </div>
-      </details>
+      </section>
 
       {/* Editable measurements */}
       <div className="eng-lab-data-layout">
@@ -665,7 +659,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                     isDark ? 'text-white' : 'text-slate-900'
                   }`}
                 >
-                  01 / Measurement data
+                  02 / Measurement table
                 </h4>
               </div>
 
@@ -698,7 +692,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             </div>
 
             <div className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-              <Database size={12} /> {dataSource === 'sample' ? 'Your measurement workspace is empty. Add rows or import a dataset to begin.' : 'Your dataset is ready for measurements. Each row is one observation: X is the independent variable and each signal column is a plotted value.'}
+              <Database size={12} /> {rows.length === 0 ? 'Your axes and signals are configured. Add observations below or import a CSV dataset to populate the table.' : `${rows.length} observations · ${seriesList.length} measured signals. Edit any cell or add more observations.`}
             </div>
             <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl">
               <table className="w-full text-left text-xs font-mono">
@@ -708,7 +702,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 >
                   <tr>
                     <th className="px-3 py-3 text-primary-400 font-semibold">
-                      X ({xUnit || 'val'})
+                      {xLabel || 'X'} ({xUnit || 'unit'})
                     </th>
 
                     {seriesList.map((series) => (
@@ -727,7 +721,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
                 <tbody className="divide-y divide-white/5">
                   {rows.length === 0 && (
-                    <tr><td colSpan={seriesList.length + 2} className="px-3 py-8 text-center text-xs text-slate-500">No measurements yet. Add a row or import a CSV file.</td></tr>
+                    <tr><td colSpan={seriesList.length + 2} className="px-3 py-8 text-center text-xs text-slate-500">No observations yet. Add your first measurement row or import a dataset.</td></tr>
                   )}
 
                   {rows.map((row, rowIndex) => (
@@ -811,7 +805,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
       <div className="eng-lab-analysis-stage">
         <div className="eng-lab-analysis-intro">
-          <span>STEP 03 · ANALYSIS</span>
+          <span>STEP 04 · ANALYSIS</span>
           <p>Import a dataset or inspect the selected signal's statistical properties and linear fit.</p>
         </div>
       <DataAnalysisPanel
@@ -915,8 +909,8 @@ export default function EngineeringLab() {
           ) : activeTab === 'plotter' ? (
             <>
               <h2>Work with measurements and visualise results</h2>
-              <p>Enter or import measurements, configure the chart when needed, then inspect the graph and statistical analysis. The chart toolbar controls the graph type; measurement rows remain strictly for measured values.</p>
-              <span><strong>Workflow:</strong> Measurements → Advanced chart settings → Graph → Analysis.</span>
+              <p>Define the axes and measured signals first. Give each signal a distinct colour, enter or import observations, then choose line, curve, grouped or stacked bars, pie, histogram and other visualisations.</p>
+              <span><strong>Workflow:</strong> Define variables → Enter observations → Choose a visualisation → Analyze and report.</span>
             </>
           ) : (
             <>
