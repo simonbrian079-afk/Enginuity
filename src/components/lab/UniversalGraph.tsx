@@ -156,7 +156,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
 
   const spectrumRows = useMemo<Record<string, string | number | null>[]>(() => {
     const source = cleanRows.map(row => ({ x: Number(row.x), y: numberOrNull(row[activeHistogramSeries]) }))
-      .filter((point): point is { x: number; y: number } => point.y !== null)
+       .filter((point): point is { x: number; y: number } => Number.isFinite(point.x) && point.y !== null)
       .sort((a, b) => a.x - b.x);
     if (source.length < 8) return [];
     const count = Math.min(512, source.length);
@@ -270,7 +270,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     <section className={`overflow-hidden rounded-2xl border ${dark ? 'border-white/[0.08] bg-[#101820]' : 'border-slate-200 bg-white'}`}>
       <div className="eng-lab-graph-header">
         <div className="eng-lab-graph-heading">
-          <div className="eng-lab-graph-kicker">STEP 02 · VISUALISE</div>
+          <div className="eng-lab-graph-kicker">STEP 03 · VISUALISE</div>
           <div className={`flex items-center gap-2 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}><Activity size={16} className="text-primary-400" /> {config.title || 'Graph workspace'}</div>
           <p className="mt-1 text-[11px] text-slate-500">Choose a chart type to change how your measurements are displayed. Your source data stays unchanged.</p>
           <div className="eng-lab-graph-meta">{cleanRows.length} valid measurement{cleanRows.length === 1 ? '' : 's'} <span>·</span> {config.series.length} signal{config.series.length === 1 ? '' : 's'}</div>
