@@ -937,7 +937,7 @@ export default function EngineeringLab() {
             <BookOpen className="w-4 h-4" />
 
             <span>
-              Circuit analysis · simulation · numerical computation · experimental data
+              Circuit modelling · virtual instruments · numerical computation · experimental data
             </span>
           </p>
         </div>
@@ -960,16 +960,36 @@ export default function EngineeringLab() {
         ))}
       </div>
 
-      {/* First-time orientation: explain each workspace before showing its controls. */}
+      {/* Workspace orientation */}
       <section className="eng-lab-guide" aria-live="polite">
         <div className="eng-lab-guide-kicker">WORKSPACE GUIDE</div>
         <div className="eng-lab-guide-copy">
-          {activeTab === 'simulations' && <AdvancedLab />}
+          {activeTab === 'simulations' ? (
+            <>
+              <h2>Build and investigate circuit models</h2>
+              <p>Search the circuit library for transient networks, RLC systems, semiconductor characteristics, rectifiers, filters and digital logic. Select a supported model to configure its parameters and inspect the computed response.</p>
+              <span><strong>Start here:</strong> Search for a circuit or choose a model from the library.</span>
+            </>
+          ) : activeTab === 'plotter' ? (
+            <>
+              <h2>Work with measurements and visualise results</h2>
+              <p>Enter or import measurements, configure the chart when needed, then inspect the graph and statistical analysis. The chart toolbar controls the graph type; measurement rows remain strictly for measured values.</p>
+              <span><strong>Workflow:</strong> Measurements → Advanced chart settings → Graph → Analysis.</span>
+            </>
+          ) : (
+            <>
+              <h2>Apply numerical methods</h2>
+              <p>Solve nonlinear equations, approximate definite integrals, differentiate functions and interpolate values with visible calculation traces.</p>
+              <span><strong>Start here:</strong> Select a method, enter the function and parameters, then calculate.</span>
+            </>
+          )}
+        </div>
+      </section>
 
-        {activeTab === 'plotter' && (
-          <CustomPlotterTab isDark={isDark} />
-        )}
-
+      {/* Active engineering workspace */}
+      <div className="pt-2">
+        {activeTab === 'simulations' && <AdvancedLab />}
+        {activeTab === 'plotter' && <CustomPlotterTab isDark={isDark} />}
         {activeTab === 'numerical' && <NumericalMethodsLab />}
       </div>
     </div>
