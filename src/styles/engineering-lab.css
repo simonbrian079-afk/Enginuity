@@ -933,3 +933,108 @@
 /* Keep the heading and navigation indicator visually independent. */
 .eng-lab-shell > :first-child h1 { position: relative; z-index: 1; line-height: 1.2; overflow: visible; }
 .eng-lab-shell > :first-child { position: relative; isolation: isolate; }
+
+
+/* Data Studio: experiment definition is the first, always-visible stage. */
+.eng-lab-shell .eng-lab-setup-panel {
+  display: block;
+  padding: 1.15rem 1.25rem 1.25rem;
+  border: 1px solid var(--lab-line);
+  border-radius: 13px;
+  background: linear-gradient(145deg, rgba(216,173,88,.055), transparent 58%);
+}
+.eng-lab-shell .eng-lab-setup-panel .eng-lab-inspector-trigger {
+  padding: 0 0 1rem;
+  margin-bottom: .2rem;
+  border-bottom: 1px solid var(--lab-line);
+}
+.eng-lab-shell .eng-lab-setup-panel .eng-lab-inspector-trigger strong {
+  color: var(--lab-accent-bright);
+  font-size: .78rem;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.eng-lab-shell .eng-lab-setup-panel .eng-lab-inspector-trigger small {
+  max-width: 72ch;
+  line-height: 1.55;
+}
+.eng-lab-shell .eng-lab-setup-panel h3 {
+  color: var(--lab-accent-bright);
+  font-size: .78rem;
+  letter-spacing: .04em;
+}
+.eng-lab-shell .eng-lab-setup-panel input:not([type="color"]),
+.eng-lab-shell .eng-lab-setup-panel select {
+  min-height: 2.5rem;
+  border: 1px solid var(--lab-line);
+  border-radius: 8px;
+  padding: .55rem .7rem;
+}
+.eng-lab-shell .eng-lab-setup-panel input[type="color"] {
+  width: 1.65rem;
+  height: 1.65rem;
+  border: 1px solid var(--lab-line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.eng-lab-shell .eng-lab-setup-panel button:hover {
+  color: var(--lab-accent-bright);
+}
+.eng-lab-shell .eng-lab-data-table thead th {
+  border-bottom-color: var(--lab-line);
+}
+.eng-lab-shell .eng-lab-data-table thead th:first-child {
+  color: var(--lab-accent-bright);
+}
+.eng-lab-shell .eng-lab-data-table tbody input:focus {
+  border-color: rgba(216,173,88,.58);
+  background: rgba(216,173,88,.045);
+}
+.eng-lab-shell .eng-lab-active-bench {
+  scroll-margin-top: 24px;
+}
+.eng-lab-shell .eng-lab-model-card {
+  position: relative;
+  min-height: 116px;
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.eng-lab-shell .eng-lab-model-card:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(216,173,88,.55);
+}
+.eng-lab-shell .eng-lab-model-card-active {
+  border-color: rgba(240,205,131,.9) !important;
+  background: linear-gradient(135deg, rgba(216,173,88,.17), rgba(216,173,88,.055)) !important;
+  box-shadow: inset 0 0 0 1px rgba(240,205,131,.22), 0 0 0 2px rgba(216,173,88,.10), 0 8px 24px rgba(216,173,88,.09);
+}
+.eng-lab-shell .eng-lab-model-card-active strong {
+  color: var(--lab-accent-bright);
+}
+.eng-lab-shell .eng-lab-module-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: .45rem 0 .7rem;
+  background: var(--lab-surface, transparent);
+  backdrop-filter: blur(12px);
+}
+.eng-lab-shell .eng-lab-module-button {
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.eng-lab-shell .eng-lab-module-button.eng-lab-module-active {
+  color: #ffe0a0 !important;
+  border-color: rgba(216,173,88,.42);
+  background: linear-gradient(135deg, rgba(216,173,88,.19), rgba(216,173,88,.07)) !important;
+  box-shadow: inset 0 0 0 1px rgba(216,173,88,.12), 0 0 16px rgba(216,173,88,.09);
+}
+.eng-lab-shell .eng-lab-module-button.eng-lab-module-active svg {
+  filter: drop-shadow(0 0 5px rgba(240,205,131,.38));
+}
+@media (max-width: 720px) {
+  .eng-lab-shell .eng-lab-setup-panel { padding: .9rem; }
+  .eng-lab-shell .eng-lab-setup-panel .eng-lab-inspector-trigger { flex-direction: column; }
+  .eng-lab-shell .eng-lab-model-card { min-height: 0; }
+  .eng-lab-shell .eng-lab-module-nav { position: static; overflow-x: auto; flex-wrap: nowrap; }
+  .eng-lab-shell .eng-lab-module-button { flex: 0 0 auto; }
+}
