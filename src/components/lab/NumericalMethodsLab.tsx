@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Calculator, CheckCircle2, Sigma } from 'lucide-react';
 import { evaluateMathExpression, exportLabReport } from '../../lib/graphUtils';
 import { useTheme } from '../../lib/theme';
+import { UniversalGraph } from './UniversalGraph';
 
 type Method = 'bisection' | 'newton' | 'trapezoid' | 'simpson' | 'derivative' | 'interpolation' | 'gaussian' | 'euler' | 'rk4';
 type Iteration = { step: number; x: number; fx: number; error: number };
@@ -30,7 +31,8 @@ function solve(expression: string, method: Method, a: number, b: number, x0: num
       rows.push({ step: pivot + 1, x: pivot + 1, fx: matrix[pivot][size], error: Math.abs(matrix[pivot][size]) });
     }
     const solution = matrix.map(row => row[size]);
-    return { value: solution[0], rows, note: `Gauss–Jordan elimination with partial pivoting. Solution vector: [${solution.map(value => fmt(value)).join(', ')}]. The displayed result is x₁; all unknowns are listed here.` };
+    const solutionRows = solution.map((value, index) => ({ step: index + 1, x: index + 1, fx: value, error: 0 }));
+    return { value: solution[0], rows: solutionRows, note: `Gauss–Jordan elimination with partial pivoting. Solution vector: [${solution.map(value => fmt(value)).join(', ')}]. The displayed result is x₁; all unknowns are listed here.` };
   }
   if (method === 'euler' || method === 'rk4') {
     if (!Number.isFinite(a) || !Number.isFinite(x0) || !Number.isFinite(h) || h === 0 || !Number.isFinite(n) || n < 1) throw new Error('Enter finite initial conditions, a non-zero step size and at least one step.');
@@ -59,6 +61,8 @@ function solve(expression: string, method: Method, a: number, b: number, x0: num
   const f = (x: number) => evaluateMathExpression(expression, { x });
   if (method === 'bisection') {
     let left = a, right = b, fl = f(left), fr = f(right);
+    if (Math.abs(fl) < 1e-12) return { value: left, rows: [{ step: 0, x: left, fx: fl, error: 0 }], note: 'The lower endpoint is already a root.' };
+    if (Math.abs(fr) < 1e-12) return { value: right, rows: [{ step: 0, x: right, fx: fr, error: 0 }], note: 'The upper endpoint is already a root.' };
     if (fl * fr > 0) throw new Error('The interval must bracket a root: f(a) and f(b) need opposite signs.');
     let mid = left;
     for (let step = 1; step <= 100; step++) {
@@ -74,6 +78,7 @@ function solve(expression: string, method: Method, a: number, b: number, x0: num
     let x = x0;
     for (let step = 1; step <= 100; step++) {
       const fx = f(x);
+      if (!Number.isFinite(fx)) throw new Error('The function is not finite at the current estimate. Try a different initial value.');
       const derivative = (f(x + 1e-6) - f(x - 1e-6)) / 2e-6;
       if (Math.abs(derivative) < 1e-12) throw new Error('The derivative is too close to zero. Try a different initial estimate.');
       const next = x - fx / derivative;
@@ -153,7 +158,7 @@ export const NumericalMethodsLab: React.FC = () => {
   const label = dark ? 'text-slate-400' : 'text-slate-600';
 
   return (
-    <div className="space-y-5">
+    <div className="eng-lab-numerical space-y-5">
       <section className={`rounded-2xl border p-5 sm:p-6 ${panel}`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-amber-400"><Sigma size={15} /> Numerical workspace</div><h2 className="mt-2 text-lg font-semibold">Choose a numerical method</h2><p className={`mt-1 max-w-2xl text-xs leading-relaxed ${label}`}>Evaluate engineering functions with transparent inputs, iteration traces and calculated results. Expressions support arithmetic, powers, x/y variables and functions such as sin, cos, exp, log and sqrt. Includes root finding, integration, differentiation, interpolation, linear systems and first-order ODE solvers.</p></div>
@@ -189,10 +194,12 @@ export const NumericalMethodsLab: React.FC = () => {
         </section>
       </div>
 
+      {result.rows.length > 1 && <section className={`overflow-hidden rounded-2xl border p-3 sm:p-4 ${panel}`}><div className="mb-3 px-2"><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-amber-400">Numerical visualisation</p><h3 className="mt-1 text-sm font-semibold">Computed response</h3><p className={`mt-1 text-[11px] ${label}`}>Plot of the calculated values across the iteration or independent-variable range.</p></div><UniversalGraph config={reportConfig} /></section>}
+
       <section className={`overflow-hidden rounded-2xl border ${panel}`}>
         <div className="flex items-center justify-between gap-3 border-b border-inherit px-5 py-4"><div><h3 className="text-sm font-semibold">Iteration / calculation trace</h3><p className={`mt-1 text-[11px] ${label}`}>Intermediate values used to obtain the result</p></div><span className={`text-[10px] ${label}`}>{result.rows.length} record(s)</span></div>
         <div className="max-h-[340px] overflow-auto">
-          <table className="w-full text-xs"><thead className={dark ? 'sticky top-0 bg-[#0d151d] text-slate-400' : 'sticky top-0 bg-slate-50 text-slate-500'}><tr><th className="px-4 py-3 text-left">Step</th><th className="px-4 py-3 text-right">x / h</th><th className="px-4 py-3 text-right">f(x) / result</th><th className="px-4 py-3 text-right">Error / tolerance</th></tr></thead><tbody>{result.rows.map(row => <tr key={row.step} className={dark ? 'border-t border-white/5' : 'border-t border-slate-100'}><td className="px-4 py-2.5">{row.step}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.x)}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.fx)}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.error)}</td></tr>)}{!result.rows.length && <tr><td colSpan={4} className={`px-4 py-8 text-center ${label}`}>A valid calculation trace will appear here.</td></tr>}</tbody></table>
+          <table className="w-full text-xs"><thead className={dark ? 'sticky top-0 bg-[#0d151d] text-slate-400' : 'sticky top-0 bg-slate-50 text-slate-500'}><tr><th className="px-4 py-3 text-left">Step</th><th className="px-4 py-3 text-right">x / h</th><th className="px-4 py-3 text-right">f(x) / result</th><th className="px-4 py-3 text-right">Step metric</th></tr></thead><tbody>{result.rows.map(row => <tr key={row.step} className={dark ? 'border-t border-white/5' : 'border-t border-slate-100'}><td className="px-4 py-2.5">{row.step}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.x)}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.fx)}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.error)}</td></tr>)}{!result.rows.length && <tr><td colSpan={4} className={`px-4 py-8 text-center ${label}`}>A valid calculation trace will appear here.</td></tr>}</tbody></table>
         </div>
       </section>
     </div>
