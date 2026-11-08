@@ -69,22 +69,13 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
               title={item.label}
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
-              className={`group relative flex flex-col items-center gap-1 px-2 py-3 rounded-xl transition-all duration-200
-                ${isActive
-                  ? isDark
-                    ? 'text-primary-400 bg-primary-900/30'
-                    : 'text-primary-700 bg-primary-100/70'
-                  : isDark
-                    ? 'text-slate-500 hover:text-primary-300 hover:bg-white/5'
-                    : 'text-slate-400 hover:text-primary-700 hover:bg-primary-50/60'
-                }`}
-              style={isActive ? { boxShadow: isDark ? '0 0 12px rgba(240,196,110,0.15)' : undefined } : undefined}
+              data-active={isActive ? 'true' : 'false'}
+              className="eng-sidebar-item group relative flex flex-col items-center gap-1 px-2 py-3 rounded-xl transition-all duration-200"
             >
               {isActive && (
                 <motion.div
                   layoutId="sidebar-active"
-                  className={`absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-6 rounded-r
-                    ${isDark ? 'bg-primary-400' : 'bg-primary-600'}`}
+                  className="eng-sidebar-active-indicator"
                 />
               )}
               <Icon size={18} strokeWidth={1.8} />
