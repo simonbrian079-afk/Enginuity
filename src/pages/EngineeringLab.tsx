@@ -125,7 +125,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
     event.preventDefault();
     const rowStart = Number(input.dataset.gridRow);
     const colStart = Number(input.dataset.gridCol);
-    const matrix = raw.replaceAll(String.fromCharCode(13), '').split(newline).filter(Boolean).map((line) => line.split(tab));
+    const matrix = raw.split(String.fromCharCode(13)).join('').split(newline).filter(Boolean).map((line) => line.split(tab));
     const keys = ['x', ...seriesList.map((series) => series.id)];
     setRows((current) => {
       const next = [...current];
