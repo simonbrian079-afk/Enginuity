@@ -80,12 +80,6 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
               data-active={isActive ? 'true' : 'false'}
               className="eng-sidebar-item group relative flex flex-col items-center gap-1 px-2 py-3 rounded-xl transition-all duration-200"
             >
-              {isActive && (
-                <motion.div
-                  layoutId="sidebar-active"
-                  className="eng-sidebar-active-indicator"
-                />
-              )}
               <Icon size={18} strokeWidth={1.8} />
               <span className="text-[9px] font-medium leading-none text-center">
                 {item.label}
@@ -95,41 +89,31 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
         })}
       </nav>
 
-      {/* Theme toggle */}
-      <motion.button
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.8 }}
-        onClick={toggleTheme}
-        title={isDark ? 'Light mode' : 'Dark mode'}
-        aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-        className={`eng-sidebar-utility flex flex-col items-center gap-1 px-2 py-3 rounded-xl transition-all duration-200
-          ${isDark
-            ? 'text-slate-500 hover:text-amber-400 hover:bg-amber-400/10'
-            : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
-          }`}
-      >
-        {isDark ? <Sun size={16} strokeWidth={1.8} /> : <Moon size={16} strokeWidth={1.8} />}
-        <span className="text-[9px]">{isDark ? 'Light' : 'Dark'}</span>
-      </motion.button>
-
-      {/* Sign out */}
-      <motion.button
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.85 }}
-        onClick={onSignOut}
-        title="Sign out"
-        aria-label="Sign out"
-        className={`eng-sidebar-utility flex items-center justify-center gap-1 px-2 py-3 rounded-xl transition-all duration-200 ${
-          isDark
-            ? 'text-slate-500 hover:text-red-400 hover:bg-red-400/10'
-            : 'text-slate-400 hover:text-red-600 hover:bg-red-50'
-        }`}
-      >
-        <LogOut size={16} strokeWidth={1.8} />
-        <span className="text-[9px]">Sign out</span>
-      </motion.button>
+      {/* Brand-coloured theme switch */}
+      <div className="eng-sidebar-bottom">
+        <div className="eng-theme-row">
+          <span className="eng-theme-label">{isDark ? 'Dark appearance' : 'Light appearance'}</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!isDark}
+            onClick={toggleTheme}
+            title={isDark ? 'Switch to light appearance' : 'Switch to dark appearance'}
+            aria-label={isDark ? 'Switch to light appearance' : 'Switch to dark appearance'}
+            className="eng-theme-switch"
+          >
+            <span className="eng-theme-switch-track">
+              <Sun className="eng-theme-sun" size={12} />
+              <Moon className="eng-theme-moon" size={12} />
+              <span className="eng-theme-switch-thumb" />
+            </span>
+          </button>
+        </div>
+        <button type="button" onClick={onSignOut} title="Sign out" aria-label="Sign out" className="eng-sidebar-utility eng-sidebar-signout">
+          <LogOut size={16} strokeWidth={1.8} />
+          <span>Sign out</span>
+        </button>
+      </div>
 
       {/* Version */}
       <p className={`text-center text-[9px] mt-3 font-mono ${isDark ? 'text-slate-700' : 'text-slate-400'}`}>
