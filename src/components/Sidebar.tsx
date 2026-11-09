@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Terminal, Calculator, CircuitBoard, FlaskConical,
-  History, Sun, Moon, LogOut,
+  History, Sun, Moon, LogOut, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { useTheme } from '../lib/theme';
 
@@ -22,6 +23,7 @@ const navItems = [
 export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarProps) {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === 'dark';
+  const [collapsed, setCollapsed] = useState(false);
 
   return (
     <motion.aside
@@ -29,10 +31,10 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
       animate={{ x: 0, opacity: 1 }}
       transition={{ duration: 0.6, ease: 'easeOut', delay: 0.2 }}
       className="eng-sidebar fixed left-0 top-0 h-full z-30 flex flex-col pt-8 pb-6 px-3"
-      style={{ width: '88px' }}
+      data-collapsed={collapsed ? 'true' : 'false'}
     >
       {/* Logo mark */}
-      <div className="flex justify-center mb-10">
+      <div className="eng-sidebar-brand flex items-center justify-between mb-10">
         <div
           className="eng-sidebar-logo w-9 h-9 rounded-lg flex items-center justify-center"
           style={{ boxShadow: isDark ? '0 0 10px rgba(240,196,110,0.2)' : undefined }}
@@ -48,6 +50,16 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
             />
           </svg>
         </div>
+        <button
+          type="button"
+          onClick={() => setCollapsed(value => !value)}
+          className="eng-sidebar-collapse"
+          title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+          aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+          aria-expanded={!collapsed}
+        >
+          {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+        </button>
       </div>
 
       {/* Nav items */}
@@ -91,7 +103,7 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
         onClick={toggleTheme}
         title={isDark ? 'Light mode' : 'Dark mode'}
         aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-        className={`flex flex-col items-center gap-1 px-2 py-3 rounded-xl transition-all duration-200
+        className={`eng-sidebar-utility flex flex-col items-center gap-1 px-2 py-3 rounded-xl transition-all duration-200
           ${isDark
             ? 'text-slate-500 hover:text-amber-400 hover:bg-amber-400/10'
             : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
@@ -109,7 +121,7 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
         onClick={onSignOut}
         title="Sign out"
         aria-label="Sign out"
-        className={`flex items-center justify-center gap-1 px-2 py-3 rounded-xl transition-all duration-200 ${
+        className={`eng-sidebar-utility flex items-center justify-center gap-1 px-2 py-3 rounded-xl transition-all duration-200 ${
           isDark
             ? 'text-slate-500 hover:text-red-400 hover:bg-red-400/10'
             : 'text-slate-400 hover:text-red-600 hover:bg-red-50'
