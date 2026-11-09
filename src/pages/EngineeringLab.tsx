@@ -71,7 +71,7 @@ const INITIAL_SERIES: CustomSeriesConfig[] = [
   },
 ];
 
-const INITIAL_ROWS: CustomTableRow[] = [];
+const INITIAL_ROWS: CustomTableRow[] = Array.from({ length: 8 }, (_, index) => ({ id: 'row-entry-' + (index + 1), x: '', ...Object.fromEntries(INITIAL_SERIES.map((series) => [series.id, ''])) }));
 
 // ── Custom Plotter & Data Studio ──────────────────────────────────────────
 
@@ -124,11 +124,11 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
     const newRow: CustomTableRow = {
       id: `row-${Date.now()}-${rows.length}`,
-      x: rows.length ? lastX + 1 : xScale === 'log' ? 1 : 0,
+      x: '',
     };
 
     seriesList.forEach((series) => {
-      newRow[series.id] = 0;
+      newRow[series.id] = '';
     });
 
     setRows([...rows, newRow]);
@@ -167,7 +167,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
     setRows(
       rows.map((row) => ({
         ...row,
-        [newId]: 0,
+        [newId]: '',
       }))
     );
   };
@@ -672,7 +672,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
               </button>
               <button
                 type="button"
-                onClick={() => { setRows([]); setDataSource('user'); }}
+                onClick={() => { setRows(INITIAL_ROWS.map((row, index) => ({ ...row, id: 'clear-' + Date.now() + '-' + index }))); setDataSource('user'); }}
                 className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-500/20 text-slate-400 hover:text-rose-400 transition-all"
                 title="Clear all measurement rows"
               >
