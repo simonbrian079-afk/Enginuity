@@ -117,11 +117,6 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
   const addRow = () => {
     setDataSource('user');
-    const lastX =
-      rows.length > 0
-        ? Number(rows[rows.length - 1].x) || 0
-        : 0;
-
     const newRow: CustomTableRow = {
       id: `row-${Date.now()}-${rows.length}`,
       x: '',
@@ -731,6 +726,8 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                       <td className="eng-grid-row-index">{String(rowIndex + 1).padStart(2, "0")}</td>
                       <td className="px-2 py-1.5">
                         <input
+                          data-grid-row={rowIndex}
+                          data-grid-col={0}
                           type="text"
                           inputMode="decimal"
                           aria-label={`X value or category, row ${rowIndex + 1}`}
@@ -753,7 +750,10 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                       {seriesList.map((series) => (
                         <td key={series.id} className="p-1">
                           <input
-                            type="number"
+                            data-grid-row={rowIndex}
+                            data-grid-col={seriesList.findIndex((item) => item.id === series.id) + 1}
+                            type="text"
+                            inputMode="decimal"
                             step="any"
                             aria-label={`${series.label}, row ${rowIndex + 1}`}
                             value={row[series.id] ?? ''}
