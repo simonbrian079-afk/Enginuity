@@ -690,15 +690,16 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             </div>
 
             <div className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-              <Database size={12} /> {rows.length === 0 ? 'Your axes and signals are configured. Add observations below or import a CSV dataset to populate the table.' : `${rows.length} observations · ${seriesList.length} measured signals. Edit any cell or add more observations.`}
+              <Database size={12} /> {rows.filter((row) => row.x !== '' || seriesList.some((series) => row[series.id] !== '')).length} entered rows · {seriesList.length} signals · type directly or paste a block from Excel
             </div>
-            <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl">
-              <table className="w-full text-left text-xs font-mono">
+            <div className="eng-data-grid-wrap overflow-x-auto max-h-[460px] overflow-y-auto rounded-xl"><div className="eng-data-grid-hint">DATA GRID <span>·</span> Click any cell to edit <span>·</span> Paste tabular data from Excel</div>
+              <table className="eng-data-grid w-full text-left text-xs font-mono">
 
                 <thead
                   className={`sticky top-0 backdrop-blur-md ${isDark ? 'bg-[#101820]/95 text-slate-400' : 'bg-white/95 text-slate-600'}`}
                 >
                   <tr>
+                    <th className="eng-grid-index-head">#</th>
                     <th className="px-3 py-3 text-primary-400 font-semibold">
                       {xLabel || 'X'}{xUnit ? ` (${xUnit})` : ''}
                     </th>
@@ -718,10 +719,6 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                 </thead>
 
                 <tbody className="divide-y divide-white/5">
-                  {rows.length === 0 && (
-                    <tr><td colSpan={seriesList.length + 2} className="px-3 py-8 text-center text-xs text-slate-500">No observations yet. Add your first measurement row or import a dataset.</td></tr>
-                  )}
-
                   {rows.map((row, rowIndex) => (
                     <tr
                       key={row.id}
@@ -731,6 +728,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
                           : 'hover:bg-slate-50'
                       }
                     >
+                      <td className="eng-grid-row-index">{String(rowIndex + 1).padStart(2, "0")}</td>
                       <td className="px-2 py-1.5">
                         <input
                           type="text"
