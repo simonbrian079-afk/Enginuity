@@ -384,3 +384,72 @@ html.light .eng-sidebar-logo { background: linear-gradient(145deg, rgba(216,173,
     padding-left: 240px !important;
   }
 }
+
+
+/* Unified workstation navigation: same charcoal + gold language as the Lab. */
+@media (min-width: 761px) {
+  .eng-sidebar {
+    width: 224px !important;
+    padding: 1.5rem .85rem 1.1rem !important;
+    align-items: stretch;
+    background: linear-gradient(180deg, #0c0d0f 0%, #090a0c 100%) !important;
+    border-right: 1px solid rgba(216,173,88,.2) !important;
+    box-shadow: 12px 0 36px rgba(0,0,0,.16);
+  }
+  html.light .eng-sidebar {
+    background: linear-gradient(180deg, #f5f1e8 0%, #eeeadf 100%) !important;
+    border-right-color: rgba(154,116,48,.2) !important;
+  }
+  .eng-sidebar[data-collapsed="true"] { width: 76px !important; padding-inline: .55rem !important; }
+  .eng-sidebar-brand { justify-content: space-between; padding: 0 .3rem; margin-bottom: 2rem !important; min-height: 40px; }
+  .eng-sidebar[data-collapsed="true"] .eng-sidebar-brand { justify-content: center; }
+  .eng-sidebar[data-collapsed="true"] .eng-sidebar-logo { display: none; }
+  .eng-sidebar-collapse {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px;
+    color: #a5a09a; border: 1px solid rgba(216,173,88,.16);
+    background: rgba(216,173,88,.045);
+  }
+  .eng-sidebar-collapse:hover { color: #f0cd83; border-color: rgba(216,173,88,.42); background: rgba(216,173,88,.1); }
+  .eng-sidebar nav { gap: .35rem !important; }
+  .eng-sidebar .eng-sidebar-item {
+    min-height: 48px; flex-direction: row !important; justify-content: flex-start;
+    gap: .85rem !important; padding: .75rem .85rem !important;
+    border-radius: 9px !important; text-align: left;
+    color: #a09b92; background: transparent;
+  }
+  .eng-sidebar .eng-sidebar-item:hover { color: #f3d38f; background: rgba(216,173,88,.07); }
+  .eng-sidebar .eng-sidebar-item[aria-current="page"] {
+    color: #f5d797;
+    background: linear-gradient(100deg, rgba(216,173,88,.17), rgba(216,173,88,.055)) !important;
+    box-shadow: inset 0 0 0 1px rgba(216,173,88,.22), 0 5px 18px rgba(0,0,0,.12);
+  }
+  .eng-sidebar .eng-sidebar-item svg { flex: 0 0 19px; width: 19px; height: 19px; }
+  .eng-sidebar .eng-sidebar-item > span { display: block; max-width: none; font-size: 12px; line-height: 1.25; font-weight: 550; white-space: nowrap; text-align: left; }
+  .eng-sidebar-active-indicator {
+    position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; height: auto;
+    transform: none !important; border-radius: 0 3px 3px 0;
+    background: #e0b75e; box-shadow: 0 0 12px rgba(224,183,94,.35);
+  }
+  .eng-sidebar[data-collapsed="true"] .eng-sidebar-item { justify-content: center; padding-inline: .5rem !important; }
+  .eng-sidebar[data-collapsed="true"] .eng-sidebar-item > span { display: none; }
+  .eng-sidebar[data-collapsed="true"] .eng-sidebar-item { gap: 0 !important; }
+  .eng-sidebar-utility { color: #a09b92 !important; flex-direction: row !important; justify-content: flex-start !important; gap: .8rem !important; padding: .75rem .85rem !important; min-height: 44px; border-radius: 9px !important; }
+  .eng-sidebar-utility:hover { color: #f3d38f !important; background: rgba(216,173,88,.07) !important; }
+  .eng-sidebar-utility span { display: inline !important; font-size: 12px !important; }
+  .eng-sidebar[data-collapsed="true"] .eng-sidebar-utility { justify-content: center !important; padding-inline: .5rem !important; }
+  .eng-sidebar[data-collapsed="true"] .eng-sidebar-utility span,
+  .eng-sidebar[data-collapsed="true"] > p { display: none !important; }
+  .eng-sidebar[data-collapsed="true"] .eng-sidebar-collapse { display: none; }
+  .eng-sidebar[data-collapsed="true"] + .eng-app-main { padding-left: 92px !important; }
+  .eng-sidebar:not([data-collapsed="true"]) + .eng-app-main { padding-left: 240px !important; }
+  html.light .eng-sidebar .eng-sidebar-item { color: #746c5d; }
+  html.light .eng-sidebar .eng-sidebar-item[aria-current="page"] { color: #76551d; }
+  html.light .eng-sidebar-utility { color: #746c5d !important; }
+}
+@media (max-width: 760px) {
+  .eng-sidebar { background: #0b0c0e !important; }
+  html.light .eng-sidebar { background: #f3efe6 !important; }
+  .eng-sidebar-collapse { display: none !important; }
+  .eng-sidebar-active-indicator { left: 50% !important; top: 1px !important; bottom: auto !important; width: 22px !important; height: 3px !important; transform: translateX(-50%) !important; }
+}
