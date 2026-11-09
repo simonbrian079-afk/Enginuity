@@ -440,7 +440,6 @@ html.light .eng-sidebar-logo { background: linear-gradient(145deg, rgba(216,173,
   .eng-sidebar[data-collapsed="true"] .eng-sidebar-utility { justify-content: center !important; padding-inline: .5rem !important; }
   .eng-sidebar[data-collapsed="true"] .eng-sidebar-utility span,
   .eng-sidebar[data-collapsed="true"] > p { display: none !important; }
-  .eng-sidebar[data-collapsed="true"] .eng-sidebar-collapse { display: none; }
   .eng-sidebar[data-collapsed="true"] + .eng-app-main { padding-left: 92px !important; }
   .eng-sidebar:not([data-collapsed="true"]) + .eng-app-main { padding-left: 240px !important; }
   html.light .eng-sidebar .eng-sidebar-item { color: #746c5d; }
