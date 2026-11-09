@@ -1138,3 +1138,21 @@
   .eng-lab-shell .eng-lab-data-table > div > div:first-child { flex-wrap: wrap; gap: .6rem; }
   .eng-lab-shell .eng-lab-data-table > div > div:first-child > div:last-child { flex-wrap: wrap; }
 }
+
+/* Spreadsheet-style measurement workspace */
+.eng-lab-shell .eng-data-grid-wrap { border: 1px solid var(--lab-line); border-radius: 12px; background: rgba(10,12,14,.34); }
+.eng-lab-shell.is-light .eng-data-grid-wrap { background: rgba(255,255,255,.72); }
+.eng-lab-shell .eng-data-grid-hint { padding: 10px 14px; border-bottom: 1px solid var(--lab-line); color: var(--lab-muted); font-size: 10px; letter-spacing: .11em; font-weight: 650; }
+.eng-lab-shell .eng-data-grid-hint span { color: var(--lab-accent); padding: 0 5px; }
+.eng-lab-shell .eng-data-grid { border-collapse: separate; border-spacing: 0; min-width: 560px; }
+.eng-lab-shell .eng-data-grid thead th { position: sticky; top: 0; z-index: 2; background: #17191b; border-bottom: 1px solid rgba(216,173,88,.22); padding: 12px 14px; font-size: 11px; letter-spacing: .04em; }
+.eng-lab-shell.is-light .eng-data-grid thead th { background: #eee8dc; }
+.eng-lab-shell .eng-data-grid .eng-grid-index-head, .eng-lab-shell .eng-data-grid .eng-grid-row-index { width: 48px; min-width: 48px; text-align: center; color: #817a6d; background: rgba(216,173,88,.035); font-size: 10px; }
+.eng-lab-shell .eng-data-grid tbody tr { height: 43px; border-bottom: 1px solid rgba(255,255,255,.055); }
+.eng-lab-shell .eng-data-grid tbody tr:hover { background: rgba(216,173,88,.045); }
+.eng-lab-shell .eng-data-grid tbody td { border-bottom: 1px solid rgba(255,255,255,.045); }
+.eng-lab-shell .eng-data-grid tbody input { width: 100%; min-width: 110px; height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; color: #e9e2d4; background: rgba(255,255,255,.018); font-size: 12px; font-variant-numeric: tabular-nums; transition: border-color .12s ease, background .12s ease; }
+.eng-lab-shell.is-light .eng-data-grid tbody input { color: #28251f; background: rgba(30,25,15,.025); }
+.eng-lab-shell .eng-data-grid tbody input:hover { border-color: rgba(216,173,88,.2); }
+.eng-lab-shell .eng-data-grid tbody input:focus { outline: none; border-color: rgba(216,173,88,.68); background: rgba(216,173,88,.075); box-shadow: 0 0 0 2px rgba(216,173,88,.08); }
+.eng-lab-shell .eng-data-grid tbody input::placeholder { color: #6d675d; }
