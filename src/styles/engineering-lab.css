@@ -1038,3 +1038,27 @@
   .eng-lab-shell .eng-lab-module-nav { position: static; overflow-x: auto; flex-wrap: nowrap; }
   .eng-lab-shell .eng-lab-module-button { flex: 0 0 auto; }
 }
+
+
+/* Correct the actual DOM order: define axes/signals before showing the table. */
+.eng-lab-shell .eng-lab-studio > .eng-lab-setup-panel {
+  order: 0 !important;
+}
+.eng-lab-shell .eng-lab-studio > .eng-lab-data-layout {
+  order: 1 !important;
+}
+.eng-lab-shell .eng-lab-studio > .eng-lab-inspector:not(.eng-lab-setup-panel) {
+  order: 2 !important;
+}
+.eng-lab-shell .eng-lab-studio > .eng-lab-primary-graph {
+  order: 3 !important;
+}
+.eng-lab-shell .eng-lab-studio > .eng-lab-analysis-stage {
+  order: 4 !important;
+}
+.eng-lab-shell .eng-lab-studio > .eng-lab-setup-panel {
+  margin-bottom: .15rem;
+}
+.eng-lab-shell .eng-lab-studio > .eng-lab-data-layout {
+  margin-top: .1rem;
+}
