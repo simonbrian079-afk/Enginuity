@@ -115,6 +115,34 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
     setRows(updated);
   };
 
+  const handleGridPaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
+    const input = event.target as HTMLInputElement;
+    if (input.dataset.gridRow === undefined || input.dataset.gridCol === undefined) return;
+    const raw = event.clipboardData.getData('text');
+    const tab = String.fromCharCode(9);
+    const newline = String.fromCharCode(10);
+    if (!raw.includes(tab) && !raw.includes(newline)) return;
+    event.preventDefault();
+    const rowStart = Number(input.dataset.gridRow);
+    const colStart = Number(input.dataset.gridCol);
+    const matrix = raw.replaceAll(String.fromCharCode(13), '').split(newline).filter(Boolean).map((line) => line.split(tab));
+    const keys = ['x', ...seriesList.map((series) => series.id)];
+    setRows((current) => {
+      const next = [...current];
+      while (next.length < rowStart + matrix.length) {
+        const blank: CustomTableRow = { id: 'paste-' + Date.now() + '-' + next.length, x: '' };
+        seriesList.forEach((series) => { blank[series.id] = ''; });
+        next.push(blank);
+      }
+      matrix.forEach((line, r) => line.forEach((value, col) => {
+        const key = keys[colStart + col];
+        if (key) next[rowStart + r] = { ...next[rowStart + r], [key]: value.trim() === '' ? '' : Number.isFinite(Number(value)) ? Number(value) : value };
+      }));
+      return next;
+    });
+    setDataSource('user');
+  };
+
   const addRow = () => {
     setDataSource('user');
     const newRow: CustomTableRow = {
@@ -687,7 +715,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
             <div className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
               <Database size={12} /> {rows.filter((row) => row.x !== '' || seriesList.some((series) => row[series.id] !== '')).length} entered rows · {seriesList.length} signals · type directly or paste a block from Excel
             </div>
-            <div className="eng-data-grid-wrap overflow-x-auto max-h-[460px] overflow-y-auto rounded-xl"><div className="eng-data-grid-hint">DATA GRID <span>·</span> Click any cell to edit <span>·</span> Paste tabular data from Excel</div>
+            <div className="eng-data-grid-wrap overflow-x-auto max-h-[460px] overflow-y-auto rounded-xl" onPaste={handleGridPaste}><div className="eng-data-grid-hint">DATA GRID <span>·</span> Click any cell to edit <span>·</span> Paste tabular data from Excel</div>
               <table className="eng-data-grid w-full text-left text-xs font-mono">
 
                 <thead
