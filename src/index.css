@@ -311,3 +311,76 @@ html.light .eng-sidebar-logo { background: linear-gradient(145deg, rgba(216,173,
   .eng-app-main { padding-left: 0 !important; }
   .eng-sidebar .eng-sidebar-item > span { display: none; }
 }
+
+
+/* Desktop navigation: replace the cramped icon rail with a legible workstation sidebar. */
+@media (min-width: 761px) {
+  .eng-sidebar {
+    width: 224px !important;
+    padding: 1.5rem .85rem 1.1rem !important;
+    align-items: stretch;
+    background: linear-gradient(180deg, rgba(8,15,25,.97), rgba(5,10,18,.985));
+    border-right-color: rgba(216,173,88,.2);
+  }
+  html.light .eng-sidebar {
+    background: rgba(249,247,241,.98);
+    border-right-color: rgba(154,116,48,.2);
+  }
+  .eng-sidebar > div:first-child {
+    justify-content: flex-start !important;
+    padding: 0 .65rem;
+    margin-bottom: 2rem !important;
+  }
+  .eng-sidebar nav {
+    gap: .35rem !important;
+  }
+  .eng-sidebar .eng-sidebar-item {
+    min-height: 48px;
+    flex-direction: row !important;
+    justify-content: flex-start;
+    gap: .85rem !important;
+    padding: .75rem .85rem !important;
+    border-radius: 9px !important;
+    text-align: left;
+  }
+  .eng-sidebar .eng-sidebar-item svg {
+    flex: 0 0 19px;
+    width: 19px;
+    height: 19px;
+  }
+  .eng-sidebar .eng-sidebar-item > span {
+    max-width: none;
+    font-size: 12px;
+    line-height: 1.25;
+    font-weight: 550;
+    white-space: nowrap;
+    text-align: left;
+    letter-spacing: 0;
+  }
+  .eng-sidebar-active-indicator {
+    left: 0;
+    top: 50%;
+    width: 2px;
+    height: 24px;
+    transform: translateY(-50%);
+  }
+  .eng-sidebar > button {
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    gap: .8rem !important;
+    padding: .75rem .85rem !important;
+    min-height: 44px;
+    border-radius: 9px !important;
+  }
+  .eng-sidebar > button span {
+    display: inline !important;
+    font-size: 12px !important;
+  }
+  .eng-sidebar > p {
+    text-align: left !important;
+    padding-left: .85rem;
+  }
+  .eng-app-main {
+    padding-left: 240px !important;
+  }
+}
