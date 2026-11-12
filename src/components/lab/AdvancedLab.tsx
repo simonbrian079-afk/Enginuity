@@ -383,7 +383,6 @@ export const AdvancedLab: React.FC = () => {
             {(module === 'rl' || module === 'rlc') && control('Inductance', inductance * 1000, value => setInductance(value / 1000), 1, 500, 1, 'mH')}
             {(module === 'rc' || module === 'rl') && <div className="space-y-2"><span className={`text-xs ${label}`}>Transient condition</span><div className="flex gap-2">{(['charge', 'discharge'] as const).map(value => <button key={value} type="button" onClick={() => setTransientMode(value)} className={`flex-1 rounded-lg py-2 text-xs capitalize ${transientMode === value ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'charge' ? (module === 'rc' ? 'Charging' : 'Energising') : (module === 'rc' ? 'Discharging' : 'Current decay')}</button>)}</div></div>}
             {module === 'sallen-key' && control('Amplifier gain K', amplifierGain, setAmplifierGain, 1, 2.9, 0.05, 'V/V')}
-            {module === 'logic' && <div className="space-y-2"><span className={`text-xs ${label}`}>Boolean gate function</span><div className="grid grid-cols-3 gap-2">{(['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'] as const).map(gate => <button key={gate} type="button" onClick={() => setLogicGate(gate)} className={`rounded-lg py-2 text-xs font-semibold ${logicGate === gate ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{gate}</button>)}</div></div>}
             {module === 'diode' && <>{control('Saturation current', diodeIs, setDiodeIs, 0.1, 20, 0.1, 'pA')}{control('Ideality factor', ideality, setIdeality, 1, 2.5, 0.05, '')}{control('Junction temperature', temperature, setTemperature, 0, 100, 1, '°C')}</>}
             {module === 'rectifier' && control('Frequency', frequency, setFrequency, module === 'rectifier' ? 20 : 10, module === 'rectifier' ? 100 : 20000, module === 'rectifier' ? 1 : 10, 'Hz')}
             {module === 'rectifier' && control('Load resistance', resistance, setResistance, 100, 10000, 100, 'Ω')}
@@ -397,12 +396,12 @@ export const AdvancedLab: React.FC = () => {
           </section>
           <div className="space-y-4 min-w-0">
             {module === 'logic' ? <LogicCircuitBuilder dark={dark} /> : <><CircuitSchematic kind={module as 'sallen-key' | 'filters' | 'rc' | 'rl' | 'rlc' | 'rectifier'} dark={dark} resistance={resistance} capacitance={capacitance} inductance={inductance} gain={amplifierGain} frequency={frequency} /><UniversalGraph config={result.config} /></>}
-            <section className={`rounded-2xl p-5 ${panel}`}>
+            {module !== 'logic' && <section className={`rounded-2xl p-5 ${panel}`}>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {result.metrics.map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}
               </div>
               <p className={`mt-4 pt-4 border-t ${line} text-xs leading-relaxed ${label}`}>{result.theory}</p>
-            </section>
+            </section>}
           </div>
         </div>
       ) : (
