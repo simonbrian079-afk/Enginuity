@@ -374,9 +374,9 @@ export const AdvancedLab: React.FC = () => {
           <p className="mt-4 text-[10px] uppercase tracking-[.15em] text-amber-400">Choose a model to begin</p>
         </section>
       ) : module !== 'instruments' ? (
-        <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)] gap-5">
-          <section className={`rounded-2xl p-5 space-y-5 ${panel}`}>
-            <div className="flex items-center gap-2 text-sm font-semibold"><SlidersHorizontal size={16} className="text-amber-400" /> Bench controls</div>
+        <div className="space-y-4">
+          <section className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end rounded-2xl border p-4 ${panel} ${line}`}>
+            <div className="col-span-full flex items-center justify-between gap-3"><div className="flex items-center gap-2 text-xs font-semibold"><SlidersHorizontal size={15} className="text-amber-400" /> Model parameters</div><span className="text-[10px] text-slate-500">Changes update the response live</span></div>
             {(module === 'rc' || module === 'rl' || module === 'rlc' || module === 'rectifier') && control('Source / initial voltage', vs, setVs, 1, 48, 0.5, 'V')}
             {(module === 'rc' || module === 'rl' || module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
             {(module === 'rc' || module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
@@ -392,7 +392,6 @@ export const AdvancedLab: React.FC = () => {
             </>}
             {module === 'rectifier' && <div className="space-y-2"><span className={`text-xs ${label}`}>Rectifier topology</span><div className="flex gap-2">{(['half', 'full'] as const).map(value => <button key={value} onClick={() => setRectifier(value)} className={`flex-1 rounded-lg py-2 text-xs ${rectifier === value ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'half' ? 'Half-wave' : 'Full-wave'}</button>)}</div></div>}
             {module === 'filters' && <div className="space-y-2"><span className={`text-xs ${label}`}>Filter response</span><div className="flex gap-2">{(['low', 'high'] as const).map(value => <button key={value} onClick={() => setFilter(value)} className={`flex-1 rounded-lg py-2 text-xs ${filter === value ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'low' ? 'Low-pass' : 'High-pass'}</button>)}</div></div>}
-            <p className="text-[11px] leading-relaxed text-slate-500">Adjust the controls to recalculate the model and refresh the plotted response.</p>
           </section>
           <div className="space-y-4 min-w-0">
             {module === 'logic' ? <LogicCircuitBuilder dark={dark} /> : <><CircuitEditor dark={dark} initialKind={module} /><UniversalGraph config={result.config} /></>}
@@ -405,16 +404,15 @@ export const AdvancedLab: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)] gap-5">
-          <section className={`rounded-2xl p-5 space-y-5 ${panel}`}>
-            <div className="flex items-center gap-2 text-sm font-semibold"><AudioWaveform size={16} className="text-amber-400" /> Instrument setup</div>
+        <div className="space-y-4">
+          <section className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end rounded-2xl border p-4 ${panel} ${line}`}>
+            <div className="col-span-full flex items-center gap-2 text-xs font-semibold"><AudioWaveform size={15} className="text-amber-400" /> Instrument setup</div>
             {control('Signal peak', vs, setVs, 1, 48, 0.5, 'V')}
             {control('Signal frequency', frequency, setFrequency, 10, 20000, 10, 'Hz')}
             {control('Load resistance', resistance, setResistance, 100, 10000, 100, 'Ω')}
             <div className="space-y-2"><span className={`text-xs ${label}`}>Signal shape</span><div className="flex gap-2">{(['sine', 'square', 'triangle'] as const).map(shape => <button key={shape} type="button" onClick={() => setWaveform(shape)} className={`flex-1 rounded-lg py-2 text-xs capitalize ${waveform === shape ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{shape}</button>)}</div></div>
-            <p className="text-[11px] text-slate-500">Software reference source · selectable waveform</p>
           </section>
-          <div className="space-y-4">
+          <div className="space-y-4 min-w-0">
             {instrumentMode === 'scope' && <UniversalGraph config={result.config} />}
             <section className={`rounded-2xl p-5 ${panel}`}>
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div className="flex items-center gap-2 text-sm font-semibold"><Gauge size={16} className="text-amber-400" /> Virtual instruments</div><div className="flex flex-wrap gap-1">{(['scope', 'multimeter', 'voltmeter', 'ammeter'] as const).map(mode => <button key={mode} type="button" onClick={() => setInstrumentMode(mode)} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize ${instrumentMode === mode ? 'bg-amber-500/15 text-amber-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{mode === 'scope' ? 'Oscilloscope' : mode}</button>)}</div></div>
