@@ -1,6 +1,18 @@
 import React from 'react';
 
 type Props = { kind: 'sallen-key' | 'filters' | 'rc' | 'rl' | 'rlc' | 'rectifier'; dark: boolean; resistance: number; capacitance: number; inductance: number; gain: number; frequency: number };
+
+const Resistor = ({ x, y, width = 74, color }: { x: number; y: number; width?: number; color: string }) => {
+  const points = Array.from({ length: 8 }, (_, i) => `${x + 10 + i * (width - 20) / 7},${y + (i % 2 ? 9 : -9)}`).join(' ');
+  return <><path d={`M${x} ${y} H${x + 10} M${x + width - 10} ${y} H${x + width}`} stroke={color} strokeWidth="2" fill="none"/><polyline points={points} stroke={color} strokeWidth="2.5" fill="none" strokeLinejoin="round"/></>;
+};
+const Capacitor = ({ x, y, color, vertical = true }: { x: number; y: number; color: string; vertical?: boolean }) => vertical
+  ? <g stroke={color} strokeWidth="2.5" fill="none"><path d={`M${x} ${y - 24} V${y - 6} M${x - 13} ${y - 6} H${x + 13} M${x - 13} ${y + 6} H${x + 13} M${x} ${y + 6} V${y + 24}`}/></g>
+  : <g stroke={color} strokeWidth="2.5" fill="none"><path d={`M${x - 24} ${y} H${x - 6} M${x - 6} ${y - 13} V${y + 13} M${x + 6} ${y - 13} V${y + 13} M${x + 6} ${y} H${x + 24}`}/></g>;
+const Inductor = ({ x, y, color, width = 100 }: { x: number; y: number; color: string; width?: number }) => <path d={`M${x} ${y} ${Array.from({length:4},(_,i)=>`c 0 -22 ${width/8} -22 ${width/8} 0 s ${width/8} 22 ${width/8} 0`).join(' ')}`} stroke={color} strokeWidth="2.5" fill="none"/>;
+const Ground = ({ x, y, color }: { x: number; y: number; color: string }) => <g stroke={color} strokeWidth="1.7"><path d={`M${x} ${y} v8 m-12 0 h24 m-8 5 h-8 m-5 5 h18`}/></g>;
+const Diode = ({ x, y, color, rotate = 0 }: { x: number; y: number; color: string; rotate?: number }) => <g transform={`translate(${x} ${y}) rotate(${rotate})`} stroke={color} strokeWidth="2.2" fill="none"><path d="M-22 0 H-12 M12 0 H22"/><path d="M-12 -13 L10 0 L-12 13 Z" fill={color} fillOpacity=".16"/><path d="M12 -14 V14"/></g>;
+
 export const CircuitSchematic: React.FC<Props> = ({ kind, dark, resistance, capacitance, inductance, gain, frequency }) => {
   const wire = dark ? '#aeb8c2' : '#687585';
   const gold = '#d8ad58';
@@ -11,43 +23,45 @@ export const CircuitSchematic: React.FC<Props> = ({ kind, dark, resistance, capa
   const isRL = kind === 'rl';
   const isRectifier = kind === 'rectifier';
   const isRC = kind === 'rc' || kind === 'filters';
+  const title = isSallen ? 'Sallen–Key active low-pass' : isRectifier ? 'Bridge rectifier' : isRLC ? 'Series RLC network' : isRL ? 'Series RL network' : 'RC network';
   return <section className={`rounded-2xl border p-4 sm:p-5 ${dark?'border-white/10 bg-[#10161d]':'border-slate-200 bg-white'}`}>
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] uppercase tracking-[.16em] text-amber-400">Circuit topology</p><h3 className="mt-1 text-sm font-semibold">Component-level schematic</h3></div><span className={`text-[10px] ${dark?'text-slate-500':'text-slate-400'}`}>Idealised teaching diagram</span></div>
-    <div className="overflow-x-auto"><svg viewBox="0 0 760 250" role="img" aria-label={isSallen?'Sallen-Key active low-pass filter schematic':isRectifier?'Full-wave bridge rectifier schematic':isRLC?'Series RLC circuit schematic':isRL?'Series RL circuit schematic':'RC filter schematic'} className="w-full min-w-[580px]" style={{maxHeight:250}}>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] uppercase tracking-[.16em] text-amber-400">Circuit topology</p><h3 className="mt-1 text-sm font-semibold">{title}</h3></div><span className={`text-[10px] ${dark?'text-slate-500':'text-slate-400'}`}>IEC-style teaching symbols</span></div>
+    <div className="overflow-x-auto"><svg viewBox="0 0 760 260" role="img" aria-label={`${title} circuit schematic with resistor, capacitor and semiconductor symbols`} className="w-full min-w-[580px]" style={{maxHeight:270}}>
       <defs><marker id="schematic-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill={gold}/></marker></defs>
       {isSallen ? <>
-        <path d="M38 105 H88 M128 105 H208 M248 105 H328 M368 105 H420" stroke={wire} strokeWidth="2" fill="none"/>
-        <path d="M88 105 l8 -14 h24 l8 28 h24 l8 -28 h24 l8 14" stroke={gold} strokeWidth="2" fill="none"/>
-        <path d="M208 105 l8 -14 h24 l8 28 h24 l8 -28 h24 l8 14" stroke={gold} strokeWidth="2" fill="none"/>
-        <circle cx="208" cy="105" r="4" fill={gold}/><circle cx="328" cy="105" r="4" fill={gold}/>
-        <path d="M208 105 V165 M198 165 H218 M198 174 H218 M208 174 V202" stroke={wire} strokeWidth="2" fill="none"/>
-        <path d="M328 105 V165 M318 165 H338 M318 174 H338 M328 174 V202" stroke={wire} strokeWidth="2" fill="none"/>
-        <path d="M420 105 H500 V55 H610 V105" stroke={wire} strokeWidth="2" fill="none"/>
-        <path d="M420 105 V125" stroke={wire} strokeWidth="2"/>
-        <path d="M420 125 L478 155 L420 185 Z" fill={dark?'#202a34':'#f3f4f6'} stroke={gold} strokeWidth="2"/>
-        <path d="M478 155 H610 V105" stroke={wire} strokeWidth="2" fill="none"/>
-        <path d="M420 143 H407 M420 169 H407" stroke={wire} strokeWidth="2"/>
-        <path d="M407 143 H380 V202 M407 169 H390 V55 H500" stroke={wire} strokeWidth="2" fill="none"/>
-        <path d="M380 202 H390 M375 207 H395 M380 212 H390" stroke={wire} strokeWidth="1.5"/>
-        <path d="M610 105 H700" stroke={gold} strokeWidth="2.5" markerEnd="url(#schematic-arrow)"/>
-        <text x="35" y="88" fill={text} fontSize="12">Vin</text><text x="111" y="75" fill={gold} fontSize="12" textAnchor="middle">R₁</text><text x="288" y="75" fill={gold} fontSize="12" textAnchor="middle">R₂</text><text x="226" y="190" fill={gold} fontSize="12">C₁</text><text x="346" y="190" fill={gold} fontSize="12">C₂</text><text x="448" y="144" fill={text} fontSize="10">−</text><text x="448" y="174" fill={text} fontSize="10">+</text><text x="525" y="42" fill={gold} fontSize="12">Non-inverting feedback</text><text x="700" y="88" fill={text} fontSize="12">Vout</text><text x="515" y="190" fill={faint} fontSize="11">Op-amp gain K = {gain.toFixed(2)}</text>
+        <path d="M38 112 H82 M156 112 H205 M279 112 H330 M404 112 H440" stroke={wire} strokeWidth="2" fill="none"/>
+        <Resistor x={82} y={112} color={gold}/><Resistor x={205} y={112} color={gold}/>
+        <path d="M205 112 V158 M330 112 V158 M205 206 V222 M330 206 V222" stroke={wire} strokeWidth="2" fill="none"/>
+        <Capacitor x={205} y={182} color={gold}/><Capacitor x={330} y={182} color={gold}/>
+        <Ground x={205} y={222} color={wire}/><Ground x={330} y={222} color={wire}/>
+        <path d="M440 112 H510 V55 H620 V112 M440 112 V132" stroke={wire} strokeWidth="2" fill="none"/>
+        <path d="M440 132 L500 162 L440 192 Z" fill={dark?'#202a34':'#f3f4f6'} stroke={gold} strokeWidth="2"/>
+        <path d="M500 162 H620 V112 M440 150 H425 M440 176 H425 M425 150 H385 V222 M425 176 H395 V55 H510" stroke={wire} strokeWidth="2" fill="none"/>
+        <path d="M385 222 h20 m-16 5 h12 m-8 5 h4" stroke={wire} strokeWidth="1.5"/>
+        <path d="M620 112 H700" stroke={gold} strokeWidth="2.5" markerEnd="url(#schematic-arrow)"/>
+        <text x="38" y="94" fill={text} fontSize="12">Vin</text><text x="119" y="82" fill={gold} fontSize="12" textAnchor="middle">R₁ · {resistance} Ω</text><text x="242" y="82" fill={gold} fontSize="12" textAnchor="middle">R₂ · {resistance} Ω</text><text x="222" y="194" fill={gold} fontSize="11">C₁</text><text x="347" y="194" fill={gold} fontSize="11">C₂</text><text x="466" y="151" fill={text} fontSize="10">−</text><text x="466" y="183" fill={text} fontSize="10">+</text><text x="530" y="42" fill={gold} fontSize="12">Feedback</text><text x="700" y="94" fill={text} fontSize="12">Vout</text><text x="520" y="207" fill={faint} fontSize="11">K = {gain.toFixed(2)}</text>
       </> : isRectifier ? <>
-        <path d="M45 125 H135 M135 125 L190 65 L245 125 L190 185 Z" fill="none" stroke={wire} strokeWidth="2"/>
-        <path d="M190 65 L250 125 L190 185 L130 125 Z" fill="none" stroke={gold} strokeWidth="2"/>
-        <path d="M135 125 L190 65 M190 65 L245 125 M245 125 L190 185 M190 185 L135 125" stroke={wire} strokeWidth="2" fill="none"/>
-        <path d="M245 125 H360 M360 125 V165 M350 165 H370 M350 174 H370 M360 174 V205" stroke={wire} strokeWidth="2" fill="none"/>
-        <path d="M360 125 H470 M470 125 V160 M458 160 H482 M458 170 H482 M470 170 V205" stroke={wire} strokeWidth="2" fill="none"/>
-        <path d="M470 125 H680" stroke={gold} strokeWidth="2.5" markerEnd="url(#schematic-arrow)"/>
-        <text x="45" y="108" fill={text} fontSize="12">AC input</text><text x="190" y="42" fill={gold} fontSize="12" textAnchor="middle">Bridge diodes</text><text x="350" y="112" fill={text} fontSize="12">+VDC</text><text x="680" y="108" fill={text} fontSize="12">Load</text><text x="365" y="228" fill={faint} fontSize="11">Reservoir C / load return</text>
+        <path d="M42 130 H118 M118 130 L205 54 L292 130 L205 206 Z" stroke={wire} strokeWidth="2" fill="none"/>
+        <Diode x={160} y={92} color={gold} rotate={-41}/><Diode x={250} y={92} color={gold} rotate={41}/><Diode x={160} y={168} color={gold} rotate={41}/><Diode x={250} y={168} color={gold} rotate={-41}/>
+        <path d="M205 54 V32 H510 V130 M205 206 V228 H510 V130 M292 130 H510 M510 130 H690" stroke={wire} strokeWidth="2" fill="none"/>
+        <Capacitor x={570} y={130} color={gold} vertical={false}/>
+        <Resistor x={620} y={130} width={65} color={gold}/>
+        <text x="42" y="112" fill={text} fontSize="12">AC input</text><text x="205" y="24" fill={gold} fontSize="12" textAnchor="middle">Bridge · D1–D4</text><text x="555" y="100" fill={gold} fontSize="11">C</text><text x="645" y="100" fill={gold} fontSize="11" textAnchor="middle">Rload</text><text x="690" y="112" fill={text} fontSize="12">VDC</text>
       </> : <>
-        <path d="M45 125 H90 M90 125 l8 -14 h24 l8 28 h24 l8 -28 h24 l8 14 H260" stroke={gold} strokeWidth="2" fill="none"/>
-        <path d={isRLC?'M260 125 l8 -14 h24 l8 28 h24 l8 -28 h24 l8 14 H430':'M260 125 H430'} stroke={gold} strokeWidth="2" fill="none"/>
-        <path d="M430 125 V165 M418 165 H442 M418 174 H442 M430 174 V205" stroke={wire} strokeWidth="2" fill="none"/>
-        {isRL||isRLC ? <path d="M260 125 c0 -22 20 -22 20 0 s20 22 20 0 s20 -22 20 0 s20 22 20 0" stroke={gold} strokeWidth="2" fill="none"/>:null}
-        <path d="M45 125 V205 H430" stroke={wire} strokeWidth="2" fill="none"/>
-        <text x="45" y="108" fill={text} fontSize="12">Vin</text><text x="145" y="92" fill={gold} fontSize="12" textAnchor="middle">R = {resistance} Ω</text>{isRL||isRLC?<text x="300" y="88" fill={gold} fontSize="12" textAnchor="middle">L = {(inductance*1000).toFixed(1)} mH</text>:null}<text x="448" y="190" fill={gold} fontSize="12">C = {(capacitance*1e6).toFixed(1)} µF</text><text x="45" y="228" fill={faint} fontSize="11">{isRC?'First-order RC network':isRLC?'Series RLC network':'Series RL network'} · source frequency {frequency} Hz</text>
+        <path d="M42 130 H82 M156 130 H245 M345 130 H435 M435 130 V188 M435 236 V246 H42 V130" stroke={wire} strokeWidth="2" fill="none"/>
+        <Resistor x={82} y={130} color={gold}/>
+        {isRL || isRLC ? <><path d="M245 130 H255" stroke={wire} strokeWidth="2"/><Inductor x={255} y={130} color={gold} width={96}/></> : <path d="M245 130 H345" stroke={wire} strokeWidth="2"/>}
+        {isRC || isRLC ? <><path d="M435 130 V164" stroke={wire} strokeWidth="2"/><Capacitor x={435} y={188} color={gold}/></> : <path d="M435 130 V236" stroke={wire} strokeWidth="2"/>}
+        {isRL ? <path d="M435 130 V236" stroke={wire} strokeWidth="2"/> : null}
+        <Ground x={435} y={236} color={wire}/>
+        <text x="42" y="110" fill={text} fontSize="12">Vin</text><text x="119" y="94" fill={gold} fontSize="12" textAnchor="middle">R = {resistance} Ω</text>
+        {isRL || isRLC ? <text x="302" y="92" fill={gold} fontSize="12" textAnchor="middle">L = {(inductance*1000).toFixed(1)} mH</text> : null}
+        {isRC || isRLC ? <text x="455" y="194" fill={gold} fontSize="12">C = {(capacitance*1e6).toFixed(1)} µF</text> : null}
+        <text x="42" y="250" fill={faint} fontSize="11">{isRC?'First-order RC network':isRLC?'Series RLC network':'Series RL network'} · source frequency {frequency} Hz</text>
       </>}
+      <g transform="translate(560 248)" opacity=".85"><path d="M0 0 h22 l4 -7 l8 14 l8 -14 l8 14 l4 -7 h22" stroke={gold} strokeWidth="2" fill="none"/><text x="82" y="4" fill={faint} fontSize="9">Resistor symbol</text></g>
     </svg></div>
-    <p className={`mt-2 text-[10px] leading-relaxed ${faint}`}>{isSallen?'Equal-component Sallen–Key low-pass topology. The schematic is a teaching representation; component values and ideal op-amp assumptions are shown alongside the response.':isRectifier?'Simplified bridge-rectifier topology. The simulation uses an idealised diode-drop approximation; consult the model notes for its assumptions.':'Simplified topology diagram showing the components represented by the selected transient or filter model.'}</p>
+    <div className={`mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[10px] ${faint}`}><span className="inline-flex items-center gap-1.5"><svg width="34" height="14" viewBox="0 0 34 14"><path d="M0 7 H4 L8 1 L13 13 L18 1 L23 13 L28 7 H34" stroke={gold} strokeWidth="1.8" fill="none"/></svg>Resistor</span><span className="inline-flex items-center gap-1.5"><svg width="28" height="14" viewBox="0 0 28 14"><path d="M14 0 V4 M5 4 H23 M5 9 H23 M14 9 V14" stroke={gold} strokeWidth="1.8"/></svg>Capacitor</span><span className="inline-flex items-center gap-1.5"><svg width="34" height="14" viewBox="0 0 34 14"><path d="M0 7 H2 C2 -2 10 -2 10 7 S18 16 18 7 S26 -2 26 7 H34" stroke={gold} strokeWidth="1.8" fill="none"/></svg>Inductor</span></div>
+    <p className={`mt-2 text-[10px] leading-relaxed ${faint}`}>{isSallen?'Equal-component Sallen–Key low-pass topology. The diagram uses standard resistor and capacitor marks with an idealised op-amp feedback path.':isRectifier?'Bridge rectifier teaching topology with four diode symbols, reservoir capacitor and load. The response uses an idealised diode-drop approximation.':'The schematic now uses recognizable electrical symbols; values are shown as annotations. It is an idealised teaching model, not a SPICE netlist.'}</p>
   </section>;
 };
