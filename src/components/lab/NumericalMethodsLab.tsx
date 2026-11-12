@@ -148,6 +148,18 @@ export const NumericalMethodsLab: React.FC = () => {
     series: [{ id: 'value', label: method === 'euler' || method === 'rk4' ? 'Numerical solution y' : 'Calculated value', unit: '', color: '#D8AD58', yAxis: 'left' as const, style: 'solid' as const }],
     rows: result.rows.map((row, index) => ({ id: `method-${index}`, x: row.x, value: row.fx })),
   };
+  const applyEngineeringPreset = (preset: 'rl' | 'nodal' | 'energy' | 'root') => {
+    if (preset === 'rl') {
+      setMethod('rk4'); setExpression('(12/100-y)/(0.01/100)'); setA('0'); setX0('0'); setH('0.0001'); setN('50');
+    } else if (preset === 'nodal') {
+      setMethod('gaussian'); setMatrixText(['0.03, -0.01, 0.01, 0.12', '-0.01, 0.03, -0.01, 0', '0, -0.01, 0.03, 0.06'].join(String.fromCharCode(10)));
+    } else if (preset === 'energy') {
+      setMethod('simpson'); setExpression('sin(x)^2'); setA('0'); setB('3.141592653589793'); setN('100');
+    } else {
+      setMethod('bisection'); setExpression('x^2-25'); setA('0'); setB('10');
+    }
+    setRunKey(value => value + 1);
+  };
   const chooseMethod = (next: Method) => {
     setMethod(next);
     setExpression(methodInfo[next].expression);
@@ -161,8 +173,17 @@ export const NumericalMethodsLab: React.FC = () => {
     <div className="eng-lab-numerical space-y-5">
       <section className={`rounded-2xl border p-5 sm:p-6 ${panel}`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-amber-400"><Sigma size={15} /> Numerical workspace</div><h2 className="mt-2 text-lg font-semibold">Choose a numerical method</h2><p className={`mt-1 max-w-2xl text-xs leading-relaxed ${label}`}>Evaluate engineering functions with transparent inputs, iteration traces and calculated results. Expressions support arithmetic, powers, x/y variables and functions such as sin, cos, exp, log and sqrt. Includes root finding, integration, differentiation, interpolation, linear systems and first-order ODE solvers.</p></div>
+          <div><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-amber-400"><Sigma size={15} /> Engineering computation lab</div><h2 className="mt-2 text-lg font-semibold">Solve engineering problems numerically</h2><p className={`mt-1 max-w-2xl text-xs leading-relaxed ${label}`}>Use numerical techniques for circuit transients, nodal equations, signal calculations and mathematical modelling. Start from an engineering example or choose a method and define your own problem. Inspect iterations, verify results and export a calculation record.</p></div>
           <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-[11px] text-amber-300">Local computation · no data upload</div>
+        </div>
+        <div className="mt-5">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-amber-400">Engineering problem starters</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+            <button type="button" onClick={() => applyEngineeringPreset("rl")} className="rounded-xl border border-amber-400/20 p-3 text-left hover:border-amber-400/50"><strong className="block text-xs">RL transient current</strong><span className={"mt-1 block text-[10px] " + label}>Solve a first-order circuit ODE using RK4</span></button>
+            <button type="button" onClick={() => applyEngineeringPreset("nodal")} className="rounded-xl border border-amber-400/20 p-3 text-left hover:border-amber-400/50"><strong className="block text-xs">Nodal voltage analysis</strong><span className={"mt-1 block text-[10px] " + label}>Solve a 3-node conductance system</span></button>
+            <button type="button" onClick={() => applyEngineeringPreset("energy")} className="rounded-xl border border-amber-400/20 p-3 text-left hover:border-amber-400/50"><strong className="block text-xs">Signal energy integral</strong><span className={"mt-1 block text-[10px] " + label}>Integrate a squared sinusoidal signal</span></button>
+            <button type="button" onClick={() => applyEngineeringPreset("root")} className="rounded-xl border border-amber-400/20 p-3 text-left hover:border-amber-400/50"><strong className="block text-xs">Nonlinear operating point</strong><span className={"mt-1 block text-[10px] " + label}>Find the positive root of an equation</span></button>
+          </div>
         </div>
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {(Object.keys(methodInfo) as Method[]).map(key => <button key={key} type="button" onClick={() => chooseMethod(key)} className={`rounded-xl border p-3 text-left transition-colors ${method === key ? 'border-amber-400/60 bg-amber-400/10' : dark ? 'border-white/10 hover:border-white/20' : 'border-slate-200 hover:border-amber-300'}`}><span className={`block text-xs font-semibold ${method === key ? 'text-amber-300' : ''}`}>{methodInfo[key].label}</span><span className={`mt-1 block text-[10px] ${label}`}>{methodInfo[key].group}</span><span className={`mt-2 block text-[11px] leading-relaxed ${label}`}>{methodInfo[key].description}</span></button>)}
