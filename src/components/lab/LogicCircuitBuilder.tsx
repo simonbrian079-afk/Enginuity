@@ -1,0 +1,58 @@
+import React, { useMemo, useState } from 'react';
+
+type Gate = 'AND' | 'OR' | 'NAND' | 'NOR' | 'XOR' | 'XNOR';
+type Source = 'A' | 'B' | 'C' | 'G1' | 'G2';
+type Stage = { id: number; gate: Gate; left: Source; right: Source };
+const gateValue = (gate: Gate, a: number, b: number) => {
+  const value = gate === 'AND' ? a & b : gate === 'OR' ? a | b : gate === 'NAND' ? Number(!(a & b)) : gate === 'NOR' ? Number(!(a | b)) : gate === 'XOR' ? a ^ b : Number(a === b);
+  return value;
+};
+
+export const LogicCircuitBuilder: React.FC<{ dark: boolean }> = ({ dark }) => {
+  const [stages, setStages] = useState<Stage[]>([{ id: 1, gate: 'AND', left: 'A', right: 'B' }]);
+  const [output, setOutput] = useState('G1');
+  const [inputCount, setInputCount] = useState<2 | 3>(2);
+  const panel = dark ? 'bg-[#111a23] border-white/10' : 'bg-white border-slate-200';
+  const muted = dark ? 'text-slate-400' : 'text-slate-600';
+  const sources: Source[] = inputCount === 3 ? ['A', 'B', 'C'] : ['A', 'B'];
+  const sourceOptions = [...sources, ...stages.slice(0, -1).map(stage => `G${stage.id}` as Source)];
+  const rows = useMemo(() => {
+    const combos = inputCount === 2 ? [[0,0,0],[0,1,0],[1,0,0],[1,1,0]] : [[0,0,0],[0,0,1],[0,1,0],[0,1,1],[1,0,0],[1,0,1],[1,1,0],[1,1,1]];
+    return combos.map(([A,B,C]) => {
+      const values: Record<string, number> = { A, B, C };
+      stages.forEach(stage => {
+        values[`G${stage.id}`] = gateValue(stage.gate, values[stage.left] ?? 0, values[stage.right] ?? 0);
+      });
+      return { A, B, C, Y: values[output] ?? 0 };
+    });
+  }, [inputCount, stages, output]);
+  const kmap = inputCount === 3 ? [[0,1,3,2],[4,5,7,6]].map(indexes => indexes.map(index => rows[index]?.Y ?? 0)) : [[0,1],[2,3]].map(indexes => indexes.map(index => rows[index]?.Y ?? 0));
+  const addStage = () => {
+    if (stages.length >= 3) return;
+    const id = stages.length + 1;
+    setStages(current => [...current, { id, gate: 'OR', left: current[current.length - 1] ? `G${current[current.length - 1].id}` as Source : 'A', right: inputCount === 3 ? 'C' : 'B' }]);
+    setOutput(`G${id}`);
+  };
+  const updateStage = (id: number, key: keyof Stage, value: string) => setStages(current => current.map(stage => stage.id === id ? { ...stage, [key]: value } as Stage : stage));
+  const select = (value: string, onChange: (value: string) => void, options: string[]) => <select value={value} onChange={event => onChange(event.target.value)} className={`rounded-md border px-2 py-1.5 text-xs ${dark ? 'bg-[#0b1219] border-white/15 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`}>{options.map(option => <option key={option}>{option}</option>)}</select>;
+  return <section className={`rounded-2xl border p-5 space-y-5 ${panel}`}>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] uppercase tracking-[.16em] text-amber-400">Digital design bench</p><h3 className="mt-1 text-base font-semibold">Build a combinational logic circuit</h3><p className={`mt-1 text-xs ${muted}`}>Connect gate stages, choose the inputs and inspect the resulting Boolean behaviour.</p></div><div className="flex gap-2">{([2,3] as const).map(count => <button key={count} onClick={() => {setInputCount(count); setStages([{id:1,gate:'AND',left:'A',right:'B'}]);setOutput('G1');}} className={`rounded-lg border px-3 py-2 text-xs ${inputCount===count?'border-amber-400/50 bg-amber-400/10 text-amber-300':muted}`}>{count} inputs</button>)}</div></div>
+    <div className="grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-4">
+      <div className={`rounded-xl border p-4 ${dark?'border-white/10 bg-black/15':'border-slate-200 bg-slate-50'}`}>
+        <div className="mb-4 flex items-center justify-between"><span className="text-[10px] font-semibold tracking-widest text-amber-400">CIRCUIT CANVAS</span><span className={`text-[10px] ${muted}`}>{stages.length} gate stage(s)</span></div>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="grid gap-3">{sources.map(source=><div key={source} className="flex h-12 w-16 items-center justify-center rounded-lg border border-amber-400/35 bg-amber-400/10 font-mono text-sm text-amber-300">{source}</div>)}</div>
+          <div className="text-amber-500/60">⟶</div>
+          <div className="flex flex-wrap items-center gap-2">{stages.map((stage,index)=><React.Fragment key={stage.id}><div className={`min-w-[150px] rounded-xl border p-3 ${dark?'border-amber-400/30 bg-[#1b1b19]':'border-amber-500/30 bg-white'}`}><div className="mb-2 text-[10px] uppercase tracking-wider text-amber-400">Gate G{stage.id}</div><div className="font-mono text-lg font-semibold">{stage.gate}</div><div className={`mt-1 text-[10px] ${muted}`}>{stage.left} · {stage.right}</div></div>{index<stages.length-1&&<span className="text-amber-500/60">⟶</span>}</React.Fragment>)}</div>
+          <div className="rounded-lg border border-emerald-400/35 bg-emerald-400/10 px-4 py-3 font-mono text-sm text-emerald-300">Y = {output}</div>
+        </div>
+        <p className={`mt-4 text-[10px] ${muted}`}>Logical connection view · ideal Boolean gates · propagation delay is not modelled.</p>
+      </div>
+      <div className="space-y-3"><div className="text-xs font-semibold">Gate connections</div>{stages.map(stage=><div key={stage.id} className={`rounded-lg border p-3 space-y-2 ${dark?'border-white/10':'border-slate-200'}`}><div className="text-[10px] uppercase tracking-wider text-amber-400">Stage {stage.id}</div>{select(stage.gate,value=>updateStage(stage.id,'gate',value),['AND','OR','NAND','NOR','XOR','XNOR'])}<div className="flex gap-2">{select(stage.left,value=>updateStage(stage.id,'left',value),sourceOptions)}{select(stage.right,value=>updateStage(stage.id,'right',value),sourceOptions)}</div></div>)}<button onClick={addStage} disabled={stages.length>=3} className="w-full rounded-lg border border-amber-400/35 px-3 py-2 text-xs font-semibold text-amber-300 disabled:opacity-40">+ Add gate stage</button><label className={`block space-y-1 text-xs ${muted}`}>Circuit output{select(output,setOutput,stages.map(stage=>`G${stage.id}`))}</label></div>
+    </div>
+    <div className="grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-4">
+      <div className={`overflow-auto rounded-xl border ${dark?'border-white/10':'border-slate-200'}`}><div className="px-4 py-3 text-xs font-semibold">Generated truth table</div><table className="w-full text-xs"><thead><tr className={dark?'bg-white/5 text-slate-400':'bg-slate-100 text-slate-600'}>{sources.map(source=><th key={source} className="px-4 py-2 text-center">{source}</th>)}<th className="px-4 py-2 text-center text-amber-400">Y</th></tr></thead><tbody>{rows.map((row,index)=><tr key={index} className={`border-t ${dark?'border-white/5':'border-slate-100'}`}>{sources.map(source=><td key={source} className="px-4 py-2 text-center font-mono">{row[source]}</td>)}<td className="px-4 py-2 text-center font-mono font-bold text-amber-400">{row.Y}</td></tr>)}</tbody></table></div>
+      <div className={`rounded-xl border p-3 ${dark?'border-white/10':'border-slate-200'}`}><div className="text-xs font-semibold">Karnaugh map</div><p className={`mt-1 text-[10px] ${muted}`}>{inputCount===3?'3-variable · rows A, columns BC in Gray order':'2-variable · A by B'}</p><table className="mt-3 w-full text-center text-xs"><tbody>{kmap.map((row,index)=><tr key={index}>{row.map((value,col)=><td key={col} className={`h-10 border font-mono font-bold ${value?'border-amber-400/40 bg-amber-400/15 text-amber-300':dark?'border-white/10 text-slate-500':'border-slate-200 text-slate-500'}`}>{value}</td>)}</tr>)}</tbody></table><p className={`mt-3 text-[10px] ${muted}`}>Map cells follow Gray-code ordering. Use adjacent 1s to identify simplified product terms.</p></div>
+    </div>
+  </section>;
+};
