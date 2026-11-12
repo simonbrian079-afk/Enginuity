@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, Cable, CircleDot, Plus, RotateCw, Trash2, Zap } from 'lucide-react';
+import { Activity, Cable, Plus, Trash2, Zap } from 'lucide-react';
 
 type Kind = 'source' | 'resistor' | 'capacitor' | 'inductor' | 'diode' | 'led' | 'ground';
 type Part = { id: number; kind: Kind; name: string; value: string };
@@ -63,7 +63,7 @@ export const CircuitEditor: React.FC<{ dark: boolean; initialKind: string }> = (
     if(selected===id)setSelected(parts.find(item=>item.id!==id)?.id??0);
   };
   return <section className={`rounded-2xl border p-4 sm:p-5 space-y-4 ${panel}`}>
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] uppercase tracking-[.16em] text-amber-400">Interactive circuit workbench</p><h3 className="mt-1 text-base font-semibold">Build and edit your circuit</h3><p className={`mt-1 text-xs ${muted}`}>Add real component symbols, select a part to edit its reference and value, then define terminal-to-terminal connections.</p></div><span className="rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1.5 text-[10px] text-amber-300">{parts.length} components · {wires.length} connections</span></div>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] uppercase tracking-[.16em] text-amber-400">Interactive circuit workbench</p><h3 className="mt-1 text-base font-semibold">Build and edit your circuit</h3><p className={`mt-1 text-xs ${muted}`}>Starting from the {initialKind} bench, add real component symbols, select a part to edit its reference and value, then define terminal-to-terminal connections.</p></div><span className="rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1.5 text-[10px] text-amber-300">{parts.length} components · {wires.length} connections</span></div>
     <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2">{catalog.map(item=><button key={item.kind} type="button" onClick={()=>addPart(item.kind)} className={`group rounded-xl border p-2 text-left transition hover:border-amber-400/60 ${dark?'border-white/10 bg-white/[.025] hover:bg-amber-400/[.06]':'border-slate-200 bg-slate-50 hover:bg-amber-50'}`}><div className="flex items-center justify-between"><span className="text-[10px] font-semibold">{item.label}</span><Plus size={13} className="text-amber-400"/></div><div className="mt-1 flex justify-center"><Symbol kind={item.kind}/></div></button>)}</div>
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_260px] gap-4">
       <div className={`min-w-0 rounded-xl border p-3 sm:p-4 ${dark?'border-white/10 bg-[#0b1219]':'border-slate-200 bg-slate-50'}`}>
