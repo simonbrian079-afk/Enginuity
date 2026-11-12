@@ -13,14 +13,15 @@ const catalog: { kind: Kind; label: string; value: string; unit: string }[] = [
   { kind: 'led', label: 'LED', value: 'Red', unit: '' },
   { kind: 'ground', label: 'Ground', value: '0', unit: 'V' },
 ];
-const Symbol: React.FC<{ kind: Kind }> = ({ kind }) => {
+const Symbol: React.FC<{ kind: Kind; compact?: boolean }> = ({ kind, compact = false }) => {
   const stroke = '#d8ad58';
-  if (kind === 'resistor') return <svg viewBox="0 0 100 44" className="h-10 w-20 shrink-0"><path d="M2 22 H18 L25 8 L36 36 L47 8 L58 36 L69 8 L76 22 H98" fill="none" stroke={stroke} strokeWidth="2.8" strokeLinejoin="round"/></svg>;
-  if (kind === 'capacitor') return <svg viewBox="0 0 100 44" className="h-10 w-20 shrink-0"><path d="M2 22 H43 M43 5 V39 M57 5 V39 M57 22 H98" fill="none" stroke={stroke} strokeWidth="2.8"/></svg>;
-  if (kind === 'inductor') return <svg viewBox="0 0 100 44" className="h-10 w-20 shrink-0"><path d="M2 22 H12 C12 2 32 2 32 22 S52 42 52 22 S72 2 72 22 S92 42 92 22 H98" fill="none" stroke={stroke} strokeWidth="2.8"/></svg>;
-  if (kind === 'diode' || kind === 'led') return <svg viewBox="0 0 100 44" className="h-10 w-20 shrink-0"><path d="M2 22 H35 M65 22 H98 M35 7 L65 22 L35 37 Z M65 7 V37" fill="none" stroke={stroke} strokeWidth="2.6" strokeLinejoin="round"/>{kind === 'led' && <path d="M47 5 L58 -5 M54 12 L66 2" stroke={stroke} strokeWidth="2" />}</svg>;
-  if (kind === 'source') return <svg viewBox="0 0 100 44" className="h-10 w-20 shrink-0"><path d="M2 22 H35 M65 22 H98 M50 5 A17 17 0 1 0 50 39 A17 17 0 1 0 50 5 M50 11 V20 M45 15.5 H55 M44 29 H56" fill="none" stroke={stroke} strokeWidth="2.4"/></svg>;
-  return <svg viewBox="0 0 100 44" className="h-10 w-20 shrink-0"><path d="M50 3 V20 M30 20 H70 M36 27 H64 M43 34 H57" fill="none" stroke={stroke} strokeWidth="2.4"/></svg>;
+  const symbolSize = compact ? 'h-7 w-14' : 'h-10 w-20';
+  if (kind === 'resistor') return <svg viewBox="0 0 100 44" className={`${symbolSize} shrink-0`}><path d="M2 22 H18 L25 8 L36 36 L47 8 L58 36 L69 8 L76 22 H98" fill="none" stroke={stroke} strokeWidth="2.8" strokeLinejoin="round"/></svg>;
+  if (kind === 'capacitor') return <svg viewBox="0 0 100 44" className={`${symbolSize} shrink-0`}><path d="M2 22 H43 M43 5 V39 M57 5 V39 M57 22 H98" fill="none" stroke={stroke} strokeWidth="2.8"/></svg>;
+  if (kind === 'inductor') return <svg viewBox="0 0 100 44" className={`${symbolSize} shrink-0`}><path d="M2 22 H12 C12 2 32 2 32 22 S52 42 52 22 S72 2 72 22 S92 42 92 22 H98" fill="none" stroke={stroke} strokeWidth="2.8"/></svg>;
+  if (kind === 'diode' || kind === 'led') return <svg viewBox="0 0 100 44" className={`${symbolSize} shrink-0`}><path d="M2 22 H35 M65 22 H98 M35 7 L65 22 L35 37 Z M65 7 V37" fill="none" stroke={stroke} strokeWidth="2.6" strokeLinejoin="round"/>{kind === 'led' && <path d="M47 5 L58 -5 M54 12 L66 2" stroke={stroke} strokeWidth="2" />}</svg>;
+  if (kind === 'source') return <svg viewBox="0 0 100 44" className={`${symbolSize} shrink-0`}><path d="M2 22 H35 M65 22 H98 M50 5 A17 17 0 1 0 50 39 A17 17 0 1 0 50 5 M50 11 V20 M45 15.5 H55 M44 29 H56" fill="none" stroke={stroke} strokeWidth="2.4"/></svg>;
+  return <svg viewBox="0 0 100 44" className={`${symbolSize} shrink-0`}><path d="M50 3 V20 M30 20 H70 M36 27 H64 M43 34 H57" fill="none" stroke={stroke} strokeWidth="2.4"/></svg>;
 };
 
 export const CircuitEditor: React.FC<{ dark: boolean; initialKind: string }> = ({ dark, initialKind }) => {
@@ -92,7 +93,7 @@ export const CircuitEditor: React.FC<{ dark: boolean; initialKind: string }> = (
       <aside className={`rounded-xl border p-2.5 ${dark?'border-white/10 bg-[#0b1219]':'border-slate-200 bg-slate-50'}`}>
         <div className="mb-2 flex items-center gap-2 px-1 text-[10px] font-semibold uppercase tracking-wider text-amber-400"><Boxes size={13}/> Parts library</div>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-1">
-          {catalog.map(item=><button key={item.kind} type="button" onClick={()=>addPart(item.kind)} className={`flex min-w-0 items-center gap-1.5 rounded-lg border px-1.5 py-2 text-left transition hover:border-amber-400/60 ${dark?'border-white/10 bg-white/[.025] hover:bg-amber-400/[.06]':'border-slate-200 bg-white hover:bg-amber-50'}`}><Symbol kind={item.kind}/><span className="min-w-0 flex-1 text-[10px] font-medium leading-tight">{item.label}</span><Plus size={12} className="shrink-0 text-amber-400"/></button>)}
+          {catalog.map(item=><button key={item.kind} type="button" onClick={()=>addPart(item.kind)} className={`flex min-w-0 items-center gap-1.5 rounded-lg border px-1.5 py-2 text-left transition hover:border-amber-400/60 ${dark?'border-white/10 bg-white/[.025] hover:bg-amber-400/[.06]':'border-slate-200 bg-white hover:bg-amber-50'}`}><Symbol kind={item.kind} compact/><span className="min-w-0 flex-1 text-[10px] font-medium leading-tight">{item.label}</span><Plus size={12} className="shrink-0 text-amber-400"/></button>)}
         </div>
         <p className={`mt-2 px-1 text-[9px] leading-relaxed ${muted}`}>Select a part to add it to the canvas.</p>
       </aside>
