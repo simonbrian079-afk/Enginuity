@@ -375,7 +375,7 @@ export const AdvancedLab: React.FC = () => {
         </section>
       ) : module !== 'instruments' ? (
         <div className="space-y-4">
-          <section className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end rounded-2xl border p-4 ${panel} ${line}`}>
+          <section className={`${module === 'logic' ? 'hidden' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'} gap-4 items-end rounded-2xl border p-4 ${panel} ${line}`}>
             <div className="col-span-full flex items-center justify-between gap-3"><div className="flex items-center gap-2 text-xs font-semibold"><SlidersHorizontal size={15} className="text-amber-400" /> Model parameters</div><span className="text-[10px] text-slate-500">Changes update the response live</span></div>
             {(module === 'rc' || module === 'rl' || module === 'rlc' || module === 'rectifier') && control('Source / initial voltage', vs, setVs, 1, 48, 0.5, 'V')}
             {(module === 'rc' || module === 'rl' || module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
