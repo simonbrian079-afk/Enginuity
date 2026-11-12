@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, AudioWaveform, CircuitBoard, Gauge, RadioTower, SlidersHorizontal, Waves, GitBranch, Binary } from 'lucide-react';
 import { useTheme } from '../../lib/theme';
 import { UniversalGraph } from './UniversalGraph';
+import { LogicCircuitBuilder } from './LogicCircuitBuilder';
+import { CircuitSchematic } from './CircuitSchematic';
 import { exportLabReport, type ExperimentReportDetails } from '../../lib/graphUtils';
 import type { TableGraphConfig } from '../../types/lab';
 
@@ -394,7 +396,7 @@ export const AdvancedLab: React.FC = () => {
             <p className="text-[11px] leading-relaxed text-slate-500">Adjust the controls to recalculate the model and refresh the plotted response.</p>
           </section>
           <div className="space-y-4 min-w-0">
-            <UniversalGraph config={result.config} />
+            {module === 'logic' ? <LogicCircuitBuilder dark={dark} /> : <><CircuitSchematic kind={module as 'sallen-key' | 'filters' | 'rc' | 'rl' | 'rlc' | 'rectifier'} dark={dark} resistance={resistance} capacitance={capacitance} inductance={inductance} gain={amplifierGain} frequency={frequency} /><UniversalGraph config={result.config} /></>}
             <section className={`rounded-2xl p-5 ${panel}`}>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {result.metrics.map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}
