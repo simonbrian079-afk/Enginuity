@@ -8,6 +8,24 @@ const gateValue = (gate: Gate, a: number, b: number) => {
   return value;
 };
 
+const GateSymbol: React.FC<{ gate: Gate; dark: boolean }> = ({ gate, dark }) => {
+  const stroke = '#d8ad58';
+  const fill = dark ? '#201d16' : '#fffaf0';
+  const inverted = gate === 'NAND' || gate === 'NOR' || gate === 'XNOR';
+  const shape = gate === 'AND' || gate === 'NAND'
+    ? 'M8 7 H30 A19 17 0 0 1 30 41 H8 Z'
+    : gate === 'OR' || gate === 'NOR'
+      ? 'M8 7 Q24 24 8 41 Q30 41 49 24 Q30 7 8 7 Z'
+      : 'M8 7 Q24 24 8 41 Q30 41 49 24 Q30 7 8 7 Z';
+  return <svg viewBox="0 0 66 48" width="66" height="48" aria-label={`${gate} logic gate symbol`} role="img">
+    {gate === 'XOR' || gate === 'XNOR' ? <path d="M2 7 Q18 24 2 41" stroke={stroke} strokeWidth="2" fill="none"/> : null}
+    <path d={shape} stroke={stroke} strokeWidth="2.2" fill={fill} strokeLinejoin="round"/>
+    {inverted ? <circle cx="54" cy="24" r="4.5" stroke={stroke} strokeWidth="2" fill={fill}/> : null}
+    <path d={`M0 15 H8 M0 33 H8 M${inverted ? 59 : 49} 24 H66`} stroke={stroke} strokeWidth="2" fill="none"/>
+    <text x="29" y="27" fontSize="8" fill={stroke} textAnchor="middle" fontWeight="700">{gate}</text>
+  </svg>;
+};
+
 export const LogicCircuitBuilder: React.FC<{ dark: boolean }> = ({ dark }) => {
   const [stages, setStages] = useState<Stage[]>([{ id: 1, gate: 'AND', left: 'A', right: 'B' }]);
   const [output, setOutput] = useState('G1');
@@ -46,12 +64,12 @@ export const LogicCircuitBuilder: React.FC<{ dark: boolean }> = ({ dark }) => {
         <div className="flex flex-wrap items-center gap-3">
           <div className="grid gap-3">{sources.map(source=><div key={source} className="flex h-12 w-16 items-center justify-center rounded-lg border border-amber-400/35 bg-amber-400/10 font-mono text-sm text-amber-300">{source}</div>)}</div>
           <div className="text-amber-500/60">⟶</div>
-          <div className="flex flex-wrap items-center gap-2">{stages.map((stage,index)=><React.Fragment key={stage.id}><div className={`min-w-[150px] rounded-xl border p-3 ${dark?'border-amber-400/30 bg-[#1b1b19]':'border-amber-500/30 bg-white'}`}><div className="mb-2 text-[10px] uppercase tracking-wider text-amber-400">Gate G{stage.id}</div><div className="font-mono text-lg font-semibold">{stage.gate}</div><div className={`mt-1 text-[10px] ${muted}`}>{stage.left} · {stage.right}</div></div>{index<stages.length-1&&<span className="text-amber-500/60">⟶</span>}</React.Fragment>)}</div>
+          <div className="flex flex-wrap items-center gap-2">{stages.map((stage,index)=><React.Fragment key={stage.id}><div className={`min-w-[150px] rounded-xl border p-3 ${dark?'border-amber-400/30 bg-[#1b1b19]':'border-amber-500/30 bg-white'}`}><div className="mb-2 text-[10px] uppercase tracking-wider text-amber-400">Gate G{stage.id}</div><div className="my-2 flex justify-center"><GateSymbol gate={stage.gate} dark={dark} /></div><div className={`mt-1 text-center text-[10px] ${muted}`}>{stage.left} · {stage.right}</div></div>{index<stages.length-1&&<span className="text-amber-500/60">⟶</span>}</React.Fragment>)}</div>
           <div className="rounded-lg border border-emerald-400/35 bg-emerald-400/10 px-4 py-3 font-mono text-sm text-emerald-300">Y = {output}</div>
         </div>
         <p className={`mt-4 text-[10px] ${muted}`}>Logical connection view · ideal Boolean gates · propagation delay is not modelled.</p>
       </div>
-      <div className="space-y-3"><div className="text-xs font-semibold">Gate connections</div>{stages.map(stage=><div key={stage.id} className={`rounded-lg border p-3 space-y-2 ${dark?'border-white/10':'border-slate-200'}`}><div className="text-[10px] uppercase tracking-wider text-amber-400">Stage {stage.id}</div>{select(stage.gate,value=>updateStage(stage.id,'gate',value),['AND','OR','NAND','NOR','XOR','XNOR'])}<div className="flex gap-2">{select(stage.left,value=>updateStage(stage.id,'left',value),sourceOptionsFor(stage.id))}{select(stage.right,value=>updateStage(stage.id,'right',value),sourceOptionsFor(stage.id))}</div></div>)}<button onClick={addStage} disabled={stages.length>=3} className="w-full rounded-lg border border-amber-400/35 px-3 py-2 text-xs font-semibold text-amber-300 disabled:opacity-40">+ Add gate stage</button><label className={`block space-y-1 text-xs ${muted}`}>Circuit output{select(output,setOutput,stages.map(stage=>`G${stage.id}`))}</label></div>
+      <div className="space-y-3"><div className="text-xs font-semibold">Gate connections</div>{stages.map(stage=><div key={stage.id} className={`rounded-lg border p-3 space-y-2 ${dark?'border-white/10':'border-slate-200'}`}><div className="flex items-center justify-between"><div className="text-[10px] uppercase tracking-wider text-amber-400">Stage {stage.id}</div>{index===stages.length-1&&stages.length>1&&<button type="button" onClick={()=>{setStages(current=>current.slice(0,-1));setOutput(`G${stages.length-1}`);}} className="text-[10px] text-slate-500 hover:text-rose-400">Remove</button>}</div>{select(stage.gate,value=>updateStage(stage.id,'gate',value),['AND','OR','NAND','NOR','XOR','XNOR'])}<div className="grid grid-cols-2 gap-2"><label className={`space-y-1 text-[10px] ${muted}`}>Input 1{select(stage.left,value=>updateStage(stage.id,'left',value),sourceOptionsFor(stage.id))}</label><label className={`space-y-1 text-[10px] ${muted}`}>Input 2{select(stage.right,value=>updateStage(stage.id,'right',value),sourceOptionsFor(stage.id))}</label></div></div>)}<button onClick={addStage} disabled={stages.length>=3} className="w-full rounded-lg border border-amber-400/35 px-3 py-2 text-xs font-semibold text-amber-300 disabled:opacity-40">+ Add gate stage</button><label className={`block space-y-1 text-xs ${muted}`}>Circuit output{select(output,setOutput,stages.map(stage=>`G${stage.id}`))}</label></div>
     </div>
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-4">
       <div className={`overflow-auto rounded-xl border ${dark?'border-white/10':'border-slate-200'}`}><div className="px-4 py-3 text-xs font-semibold">Generated truth table</div><table className="w-full text-xs"><thead><tr className={dark?'bg-white/5 text-slate-400':'bg-slate-100 text-slate-600'}>{sources.map(source=><th key={source} className="px-4 py-2 text-center">{source}</th>)}<th className="px-4 py-2 text-center text-amber-400">Y</th></tr></thead><tbody>{rows.map((row,index)=><tr key={index} className={`border-t ${dark?'border-white/5':'border-slate-100'}`}>{sources.map(source=><td key={source} className="px-4 py-2 text-center font-mono">{row[source as 'A' | 'B' | 'C']}</td>)}<td className="px-4 py-2 text-center font-mono font-bold text-amber-400">{row.Y}</td></tr>)}</tbody></table></div>
