@@ -15,7 +15,10 @@ export const LogicCircuitBuilder: React.FC<{ dark: boolean }> = ({ dark }) => {
   const panel = dark ? 'bg-[#111a23] border-white/10' : 'bg-white border-slate-200';
   const muted = dark ? 'text-slate-400' : 'text-slate-600';
   const sources: Source[] = inputCount === 3 ? ['A', 'B', 'C'] : ['A', 'B'];
-  const sourceOptions = [...sources, ...stages.slice(0, -1).map(stage => `G${stage.id}` as Source)];
+  const sourceOptionsFor = (stageId: number) => [
+    ...sources,
+    ...stages.filter(stage => stage.id < stageId).map(stage => `G${stage.id}` as Source),
+  ];
   const rows = useMemo(() => {
     const combos = inputCount === 2 ? [[0,0,0],[0,1,0],[1,0,0],[1,1,0]] : [[0,0,0],[0,0,1],[0,1,0],[0,1,1],[1,0,0],[1,0,1],[1,1,0],[1,1,1]];
     return combos.map(([A,B,C]) => {
@@ -48,7 +51,7 @@ export const LogicCircuitBuilder: React.FC<{ dark: boolean }> = ({ dark }) => {
         </div>
         <p className={`mt-4 text-[10px] ${muted}`}>Logical connection view · ideal Boolean gates · propagation delay is not modelled.</p>
       </div>
-      <div className="space-y-3"><div className="text-xs font-semibold">Gate connections</div>{stages.map(stage=><div key={stage.id} className={`rounded-lg border p-3 space-y-2 ${dark?'border-white/10':'border-slate-200'}`}><div className="text-[10px] uppercase tracking-wider text-amber-400">Stage {stage.id}</div>{select(stage.gate,value=>updateStage(stage.id,'gate',value),['AND','OR','NAND','NOR','XOR','XNOR'])}<div className="flex gap-2">{select(stage.left,value=>updateStage(stage.id,'left',value),sourceOptionsFor(stage.id))}{select(stage.right,value=>updateStage(stage.id,'right',value),sourceOptions)}</div></div>)}<button onClick={addStage} disabled={stages.length>=3} className="w-full rounded-lg border border-amber-400/35 px-3 py-2 text-xs font-semibold text-amber-300 disabled:opacity-40">+ Add gate stage</button><label className={`block space-y-1 text-xs ${muted}`}>Circuit output{select(output,setOutput,stages.map(stage=>`G${stage.id}`))}</label></div>
+      <div className="space-y-3"><div className="text-xs font-semibold">Gate connections</div>{stages.map(stage=><div key={stage.id} className={`rounded-lg border p-3 space-y-2 ${dark?'border-white/10':'border-slate-200'}`}><div className="text-[10px] uppercase tracking-wider text-amber-400">Stage {stage.id}</div>{select(stage.gate,value=>updateStage(stage.id,'gate',value),['AND','OR','NAND','NOR','XOR','XNOR'])}<div className="flex gap-2">{select(stage.left,value=>updateStage(stage.id,'left',value),sourceOptionsFor(stage.id))}{select(stage.right,value=>updateStage(stage.id,'right',value),sourceOptionsFor(stage.id))}</div></div>)}<button onClick={addStage} disabled={stages.length>=3} className="w-full rounded-lg border border-amber-400/35 px-3 py-2 text-xs font-semibold text-amber-300 disabled:opacity-40">+ Add gate stage</button><label className={`block space-y-1 text-xs ${muted}`}>Circuit output{select(output,setOutput,stages.map(stage=>`G${stage.id}`))}</label></div>
     </div>
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-4">
       <div className={`overflow-auto rounded-xl border ${dark?'border-white/10':'border-slate-200'}`}><div className="px-4 py-3 text-xs font-semibold">Generated truth table</div><table className="w-full text-xs"><thead><tr className={dark?'bg-white/5 text-slate-400':'bg-slate-100 text-slate-600'}>{sources.map(source=><th key={source} className="px-4 py-2 text-center">{source}</th>)}<th className="px-4 py-2 text-center text-amber-400">Y</th></tr></thead><tbody>{rows.map((row,index)=><tr key={index} className={`border-t ${dark?'border-white/5':'border-slate-100'}`}>{sources.map(source=><td key={source} className="px-4 py-2 text-center font-mono">{row[source as 'A' | 'B' | 'C']}</td>)}<td className="px-4 py-2 text-center font-mono font-bold text-amber-400">{row.Y}</td></tr>)}</tbody></table></div>
