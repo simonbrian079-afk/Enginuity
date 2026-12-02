@@ -3,6 +3,7 @@ import { Activity, AudioWaveform, CircuitBoard, Gauge, RadioTower, SlidersHorizo
 import { useTheme } from '../../lib/theme';
 import { UniversalGraph } from './UniversalGraph';
 import { LogicCircuitBuilder } from './LogicCircuitBuilder';
+import { CircuitSchematic } from './CircuitSchematic';
 import { CircuitEditor } from './CircuitEditor';
 import { exportLabReport, type ExperimentReportDetails } from '../../lib/graphUtils';
 import type { TableGraphConfig } from '../../types/lab';
@@ -394,7 +395,7 @@ export const AdvancedLab: React.FC = () => {
             {module === 'filters' && <div className="space-y-2"><span className={`text-xs ${label}`}>Filter response</span><div className="flex gap-2">{(['low', 'high'] as const).map(value => <button key={value} onClick={() => setFilter(value)} className={`flex-1 rounded-lg py-2 text-xs ${filter === value ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'low' ? 'Low-pass' : 'High-pass'}</button>)}</div></div>}
           </section>
           <div className="space-y-4 min-w-0">
-            {module === 'logic' ? <LogicCircuitBuilder dark={dark} /> : <><CircuitEditor dark={dark} initialKind={module} /><UniversalGraph config={result.config} /></>}
+            {module === 'logic' ? <LogicCircuitBuilder dark={dark} /> : <>{['rc', 'rl', 'rlc', 'sallen-key', 'rectifier'].includes(module) ? <CircuitSchematic kind={module as 'rc' | 'rl' | 'rlc' | 'sallen-key' | 'rectifier'} dark={dark} resistance={resistance} capacitance={capacitance} inductance={inductance} gain={amplifierGain} frequency={frequency} /> : <CircuitEditor dark={dark} initialKind={module} />}<UniversalGraph config={result.config} /></>}
             {module !== 'logic' && <section className={`rounded-2xl p-5 ${panel}`}>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {result.metrics.map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}
@@ -424,7 +425,7 @@ export const AdvancedLab: React.FC = () => {
       )}
       </div>
 
-      {module !== 'overview' && <>
+      {module !== 'overview' && module !== 'logic' && <>
       <section className={`rounded-2xl border p-5 space-y-4 ${panel} ${line}`}>
         <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-amber-400">Report composition</p><h3 className="mt-1 text-sm font-semibold">Experiment context</h3><p className={`mt-1 text-[11px] ${label}`}>Add the details that make this a complete experiment report. Empty fields are clearly marked as not supplied in the export.</p></div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

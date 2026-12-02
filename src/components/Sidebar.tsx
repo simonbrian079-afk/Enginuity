@@ -5,6 +5,7 @@ import {
   History, Sun, Moon, LogOut, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { useTheme } from '../lib/theme';
+import EnginuityMark from './EnginuityMark';
 
 interface SidebarProps {
   activePage: string;
@@ -37,18 +38,8 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
       <div className="eng-sidebar-brand flex items-center justify-between mb-10">
         <div
           className="eng-sidebar-logo w-9 h-9 rounded-lg flex items-center justify-center"
-          style={{ boxShadow: isDark ? '0 0 10px rgba(240,196,110,0.2)' : undefined }}
         >
-          <svg width="18" height="14" viewBox="0 0 64 48">
-            <polyline
-              points="0.157 23.954, 14 23.954, 21.843 48, 43 0, 50 24, 64 24"
-              fill="none"
-              stroke={isDark ? '#F0C46E' : '#C99A3E'}
-              strokeWidth="6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <EnginuityMark size={28} ink={isDark ? '#f3efe4' : '#26262a'} />
         </div>
         <button
           type="button"

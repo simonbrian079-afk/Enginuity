@@ -1,7 +1,8 @@
+// deno-lint-ignore-file no-explicit-any
 // supabase/functions/ask/index.ts
 //
 // POST { message: "..." }  or  { messages: [{ role, content }, ...] }
-//      optional: { mode: "problem" | "theory" | "extract" | "followup" | "netlist", images: [{ mimeType, data }], hard: true }
+//      optional: { mode: "problem" | "theory" | "extract" | "followup" | "netlist" | "theorem" | "ac" | "transient", images: [{ mimeType, data }], hard: true }
 // Returns { answer, model, provider }. All API keys stay here, never in the browser.
 //
 // Three providers (Gemini, OpenRouter, Claude). Gemini goes first for everyday questions.
@@ -21,7 +22,7 @@ interface ChatMessage {
   content: string;
 }
 
-type Mode = 'problem' | 'theory' | 'extract' | 'followup' | 'netlist' | 'theorem';
+type Mode = 'problem' | 'theory' | 'extract' | 'followup' | 'netlist' | 'theorem' | 'ac' | 'transient';
 
 // What the function tells a streaming client: text as it is written, status notes, and a reset
 // when a different provider takes over after a failure.
@@ -68,6 +69,7 @@ Solve the problem the student gives you.
 How to answer:
 - Work through it in this order: Given, Applying (the law or method, and why it fits), Substituting (the numbers), Therefore (the answer with units).
 - Put each final answer on its own line as $$\\boxed{...}$$.
+- Box only a number, an expression or a symbolic result. Never put a sentence of words inside \\boxed.
 - Keep each step short: one or two sentences per label, and let the equations carry the work.
 - After the maths, add one plain sentence saying what the result means.
 - Carry units through the working and check the arithmetic twice. If you are not sure, say so instead of guessing.
@@ -84,6 +86,7 @@ Method and consistency:
 - Before you finish, check the working against the boxed answer. The last line of the working must equal the boxed result, every sign must carry through every step, and a real quantity must not end up with an imaginary part. If anything disagrees, fix the working before you answer.
 - These standard results may be quoted without derivation, for $a>0$: the inverse Laplace transform of $\\frac{1}{(s^2+a^2)^2}$ is $\\frac{\\sin(at)-at\\cos(at)}{2a^3}$, of $\\frac{s}{(s^2+a^2)^2}$ is $\\frac{t\\sin(at)}{2a}$, of $\\frac{s^2}{(s^2+a^2)^2}$ is $\\frac{\\sin(at)+at\\cos(at)}{2a}$, and of $\\frac{1}{(s+a)^n}$ is $\\frac{t^{n-1}e^{-at}}{(n-1)!}$. The residue of $\\frac{g(z)}{h(z)}$ at a simple pole $z_0$ is $\\frac{g(z_0)}{h'(z_0)}$.
 - Write the closing sentence as one complete statement that ends with a full stop and says something specific about this result. Never end a paragraph with a colon, and never write a generic line such as "this result represents the answer".
+- Never write a paragraph that starts with "Check:". The app adds that line itself, and only when the computer has really confirmed the working.
 
 Complex analysis:
 - For a contour integral, find every singularity of the integrand, say which ones lie inside the contour, find each residue, and apply the residue theorem: the integral equals $2\\pi i$ times the sum of the residues inside.
@@ -207,6 +210,62 @@ or
 {"ok":true,"theorem":"wye_delta","resistors":[Ra,Rb,Rc]}
 
 If the circuit has capacitors, inductors, AC, dependent sources, or anything you cannot read with certainty, or the question is not one of these theorems, reply {"ok":false}. Never guess a value or a connection.`;
+
+const SYSTEM_AC = `You read an AC circuit problem into JSON. You do NOT solve it and you never compute results. Reply with JSON only: no prose, no code fences.
+
+The problem must be a sinusoidal steady-state circuit at ONE frequency, built from resistors, inductors, capacitors and independent sources. Reply in this shape:
+{"ok":true,"ground":"0","frequency":50,"amplitude":"peak","elements":[
+  {"id":"V1","type":"V","n1":"1","n2":"0","value":10,"phase":0},
+  {"id":"R1","type":"R","n1":"1","n2":"2","value":100},
+  {"id":"L1","type":"L","n1":"2","n2":"3","value":0.1},
+  {"id":"C1","type":"C","n1":"3","n2":"0","value":0.00001}],
+ "targets":[{"what":"current","element":"R1"},{"what":"voltage","element":"C1"},{"what":"impedance"}]}
+
+Rules for elements:
+- type is "R" (resistor, ohms), "L" (inductor, henries), "C" (capacitor, farads), "V" (voltage source) or "I" (current source). Give every element a unique id (use the names in the question).
+- Ids and node names use only letters, digits and underscores, at most 12 characters: R1, L_1, a, n3. Never use spaces, dashes or Greek letters.
+- Values in base units: 4.7 kΩ is 4700, 20 mH is 0.02, 10 µF is 0.00001.
+- V: n1 is the positive terminal, n2 the negative. I: the arrow inside the source points from n1 to n2, so current is taken out of n1 and pushed into n2. R, L and C: n1 and n2 are its two ends.
+- A source's "value" is its amplitude and "phase" its angle in degrees, with COSINE as the reference. 10cos(ωt+30°) is value 10, phase 30. A sine source 10sin(ωt+30°) equals 10cos(ωt−60°), so give phase −60. A phasor 10∠30° is value 10, phase 30. Leave "phase" out when it is 0.
+- "amplitude" is "rms" when the problem gives rms values (or says rms), otherwise "peak". Keep the source values exactly as the problem gives them.
+- Give the frequency as "frequency" in hertz, or as "omega" in rad/s when the problem gives rad/s. Use only one of the two. Every source must have the same frequency.
+- Name the nodes with short labels. A plain wire joins its two ends into one node, so both ends get the same name. Choose the common or bottom node as ground and call it "0". It must appear in the elements.
+
+Targets (what the problem asks for). Use [] when it asks for nothing specific:
+- {"what":"current","element":"R1"}: the current through that element. For the current drawn from a source, give the source's id.
+- {"what":"voltage","element":"C1"}: the voltage across that element.
+- {"what":"voltage","from":"a","to":"b"}: the voltage between two nodes.
+- {"what":"impedance"}: the total impedance seen by the voltage source. {"what":"impedance","from":"a","to":"b"}: the impedance seen looking into two nodes.
+- {"what":"power","element":"R1"}: the real, reactive and apparent power of that element and the power factor. Give a source's id for the power it delivers.
+
+If the circuit has more than one frequency, dependent sources, op-amps, transformers or coupled coils, diodes, transistors, a switch or a transient, or a value or connection you cannot read with certainty, or the question is not a sinusoidal steady-state analysis, reply {"ok":false}. Never guess a value or a connection.`;
+
+const SYSTEM_TRANSIENT = `You read a first-order circuit problem into JSON. You do NOT solve it and you never compute results. Reply with JSON only: no prose, no code fences.
+
+The problem must be a DC circuit with resistors, constant sources, exactly ONE capacitor or ONE inductor, and optionally switches that change state at t = 0 (charging, discharging, switching, step response). Reply in this shape:
+{"ok":true,"ground":"0","elements":[
+  {"id":"V1","type":"V","n1":"1","n2":"0","value":12},
+  {"id":"S1","type":"S","n1":"1","n2":"2","closed_before":false,"closed_after":true},
+  {"id":"R1","type":"R","n1":"2","n2":"3","value":1000},
+  {"id":"C1","type":"C","n1":"3","n2":"0","value":0.0001,"initial":0}],
+ "targets":[{"what":"voltage","element":"C1"},{"what":"time_constant"},{"what":"voltage","element":"C1","at":0.2},{"what":"time_to","element":"C1","quantity":"voltage","value":9}]}
+
+Rules for elements:
+- type is "R" (resistor, ohms), "V" or "I" (constant voltage or current source), "C" (capacitor, farads), "L" (inductor, henries) or "S" (switch). Give every element a unique id (use the names in the question).
+- Ids and node names use only letters, digits and underscores, at most 12 characters: R1, L_1, a, n3. Never use spaces, dashes or Greek letters.
+- Values in base units: 4.7 kΩ is 4700, 20 mH is 0.02, 10 µF is 0.00001.
+- V: n1 is the positive terminal, n2 the negative. I: the arrow inside the source points from n1 to n2. R, C and L: n1 and n2 are its two ends.
+- Every switch has "closed_before" and "closed_after", each true or false: its state just before t = 0 and from t = 0 on. Give both even when the switch does not change. Use S only for a switch, never for a plain wire.
+- The circuit has exactly one C or one L. Its "initial" is the starting voltage (capacitor, in volts) or the starting current (inductor, in amps, flowing from n1 to n2), as a number. Use "steady" when the circuit has been connected for a long time before a switch changes at t = 0, so the starting value comes from the circuit as it was before t = 0. Use 0 when the problem says the capacitor is uncharged, the inductor has no initial current or the circuit is relaxed, or when a source is simply switched on and the problem calls it charging. If the starting value is neither given nor clear from the story, reply {"ok":false}.
+- Name the nodes with short labels. A plain wire joins its two ends into one node, so both ends get the same name. Choose the common or bottom node as ground and call it "0". It must appear in the elements.
+
+Targets (what the problem asks for). Use [] when it asks for nothing specific:
+- {"what":"voltage","element":"C1"}: the voltage across that element for t after 0 (n1 minus n2). {"what":"current","element":"R1"}: the current through that element, from n1 to n2.
+- Add "at": a time in seconds to ask for the value at that moment.
+- {"what":"time_constant"}: the time constant.
+- {"what":"time_to","element":"C1","quantity":"voltage","value":9}: how long until that voltage (or "current") reaches that value.
+
+If the circuit has more than one capacitor or inductor, AC sources, dependent sources, op-amps, diodes, transistors, a source that changes with time, or a value or connection you cannot read with certainty, or the question is not about charging, discharging or switching, reply {"ok":false}. Never guess a value or a connection.`;
 
 /* ------------------------------------------------------------------ */
 /* Calculator tool: exact arithmetic the model calls instead of guessing */
@@ -614,6 +673,21 @@ function runTool(name: string, args: any): Record<string, unknown> {
   }
 }
 
+
+// What the checking tools confirmed, in one sentence. It is only written when every check that was run came out true,
+// so the line that reaches the student is always something the computer really did.
+type Proof = { kind: 'algebra' | 'laplace'; ok: boolean };
+function proofNote(proofs: Map<string, Proof>): string {
+  const all = [...proofs.values()];
+  if (!all.length || all.some((p) => !p.ok)) return '';
+  const steps = all.filter((p) => p.kind === 'algebra').length;
+  const pairs = all.filter((p) => p.kind === 'laplace').length;
+  const parts: string[] = [];
+  if (steps) parts.push(`${steps} step${steps === 1 ? '' : 's'} of the algebra ${steps === 1 ? 'was' : 'were'} confirmed by evaluating both sides at several test values`);
+  if (pairs) parts.push(pairs === 1 ? 'the Laplace transform pair was confirmed numerically' : `${pairs} Laplace transform pairs were confirmed numerically`);
+  return `Check: ${parts.join(', and ')}.`;
+}
+
 // Shown to the model when it tries to answer a hard question without having checked its result
 const CHECK_NUDGE =
   'Before you give the final answer, check the key result with the check_equal, integrate or laplace_check tool. If a check fails, correct the working. Then write the final answer in full.';
@@ -637,6 +711,7 @@ async function withCalculator(
   const emit = opts.emit;
   let verified = false;
   let nudged = false;
+  const proofs = new Map<string, Proof>(); // the last result of each distinct check
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const left = deadline - Date.now();
@@ -679,6 +754,11 @@ async function withCalculator(
       }
       // No check was asked for, or there is no time left for one: the draft is the answer, so show it
       for (const d of held) emit?.({ t: 'delta', v: d });
+      const note = proofNote(proofs);
+      if (note && content?.parts) {
+        emit?.({ t: 'delta', v: '\n\n' + note });
+        content.parts.push({ text: '\n\n' + note });
+      }
       return data;
     }
 
@@ -689,11 +769,21 @@ async function withCalculator(
 
     // Keep the model's turn exactly as returned (it carries the thought signatures Gemini 3 needs)
     convo.push(content);
+    const responses = calls.map((p: any) => ({
+      name: p.functionCall.name as string,
+      args: p.functionCall.args ?? {},
+      response: runTool(p.functionCall.name, p.functionCall.args),
+    }));
+    for (const r of responses) {
+      if (r.name === 'check_equal') {
+        proofs.set(`eq|${r.args.left}|${r.args.right}|${r.args.variable ?? ''}`, { kind: 'algebra', ok: (r.response as any).equal === true });
+      } else if (r.name === 'laplace_check') {
+        proofs.set(`lt|${r.args.f_of_t}|${r.args.F_of_s}`, { kind: 'laplace', ok: (r.response as any).equal === true });
+      }
+    }
     convo.push({
       role: 'user',
-      parts: calls.map((p: any) => ({
-        functionResponse: { name: p.functionCall.name, response: runTool(p.functionCall.name, p.functionCall.args) },
-      })),
+      parts: responses.map((r: any) => ({ functionResponse: { name: r.name, response: r.response } })),
     });
   }
   throw new ProviderError('gemini', 0, 'too many calculator rounds');
@@ -922,7 +1012,7 @@ async function geminiRun(
   const level = hard
     ? (Deno.env.get('GEMINI_THINKING_HARD') ?? (isPro ? 'low' : 'medium'))
     : theory ? (proofy ? 'medium' : 'low') : undefined;
-  const plainConfig: Record<string, unknown> = { maxOutputTokens: hard ? 16384 : 8192 };
+  const plainConfig: Record<string, unknown> = { maxOutputTokens: hard || mode === 'extract' ? 16384 : 8192 };
   const config: Record<string, unknown> = level ? { ...plainConfig, thinkingConfig: { thinkingLevel: level } } : plainConfig;
 
   const callTimeout = Math.min(capMs, hard ? ms('GEMINI_CALL_MS_HARD', 60000) : theory ? 40000 : mode === 'extract' ? 60000 : 25000);
@@ -937,7 +1027,7 @@ async function geminiRun(
       // Problems and follow-ups use the calculator so the numbers are computed, not guessed
       return await withCalculator(url, headers, system, contents, cfg, callTimeout, totalBudget, { emit, requireCheck });
     }
-    if (mode === 'extract' || mode === 'theorem' || mode === 'netlist') {
+    if (mode === 'extract' || mode === 'theorem' || mode === 'netlist' || mode === 'ac' || mode === 'transient') {
       // These modes only read a question into JSON, so ask the model for clean JSON with no prose or fences
       return await callGemini(url, headers, { ...base, generationConfig: { ...cfg, responseMimeType: 'application/json' } }, callTimeout);
     }
@@ -1378,6 +1468,8 @@ Deno.serve(async (req) => {
       : body?.mode === 'followup' ? 'followup'
       : body?.mode === 'netlist' ? 'netlist'
       : body?.mode === 'theorem' ? 'theorem'
+      : body?.mode === 'ac' ? 'ac'
+      : body?.mode === 'transient' ? 'transient'
       : 'problem';
     const system =
       mode === 'theory' ? SYSTEM_THEORY
@@ -1385,6 +1477,8 @@ Deno.serve(async (req) => {
       : mode === 'followup' ? SYSTEM_FOLLOWUP
       : mode === 'netlist' ? SYSTEM_NETLIST
       : mode === 'theorem' ? SYSTEM_THEOREM
+      : mode === 'ac' ? SYSTEM_AC
+      : mode === 'transient' ? SYSTEM_TRANSIENT
       : SYSTEM_PROBLEM;
 
     // Hard mode only applies to solving problems, never to extraction, theory or reading a circuit.
@@ -1398,7 +1492,7 @@ Deno.serve(async (req) => {
     const only = body?.provider === 'gemini' || body?.provider === 'openrouter' ? body.provider : undefined;
 
     // Streaming: the answer is sent as it is written, as server-sent events
-    if (body?.stream === true && mode !== 'extract' && mode !== 'netlist' && mode !== 'theorem') {
+    if (body?.stream === true && mode !== 'extract' && mode !== 'netlist' && mode !== 'theorem' && mode !== 'ac' && mode !== 'transient') {
       const encoder = new TextEncoder();
       const stream = new ReadableStream({
         async start(controller) {

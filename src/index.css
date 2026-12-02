@@ -573,3 +573,97 @@ html.light .eng-sidebar-logo { background: linear-gradient(145deg, rgba(216,173,
 /* Compact, immediate theme toggle response */
 .eng-theme-switch-track, .eng-theme-switch-thumb { transition-duration: 100ms !important; }
 .eng-theme-switch:active .eng-theme-switch-thumb { transform: scale(.94); }
+
+/* === Enginuity vibrancy sidebar v1 === */
+html.dark body { background-color: #060606; }
+
+/* Crisp metallic gold for headings: add class="gold-text" to any title */
+.gold-text {
+  background: linear-gradient(135deg, #fbeab4 0%, #ecc96f 28%, #c99a3e 56%, #f4dc8e 80%, #b8862f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 16px rgba(236, 201, 111, .28));
+}
+
+/* Apple-style vibrancy: a thin material that takes on whatever is behind it */
+.eng-sidebar {
+  background: rgba(24, 24, 26, .38) !important;
+  -webkit-backdrop-filter: blur(44px) saturate(190%) !important;
+  backdrop-filter: blur(44px) saturate(190%) !important;
+  border: .5px solid rgba(255, 255, 255, .09) !important;
+  box-shadow: 0 10px 40px -12px rgba(0, 0, 0, .45), inset 0 .5px 0 rgba(255, 255, 255, .12) !important;
+}
+.eng-sidebar .eng-sidebar-item {
+  color: rgba(255, 255, 255, .64) !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+.eng-sidebar .eng-sidebar-item:hover {
+  color: rgba(255, 255, 255, .92) !important;
+  background: rgba(255, 255, 255, .06) !important;
+}
+.eng-sidebar .eng-sidebar-item[aria-current="page"] {
+  color: #fff !important;
+  background: rgba(255, 255, 255, .11) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.eng-sidebar .eng-sidebar-item[aria-current="page"] svg {
+  color: #e9c46e !important;
+  filter: none !important;
+}
+.eng-sidebar .eng-sidebar-item[aria-current="page"]::before,
+.eng-sidebar-active-indicator { display: none !important; }
+.eng-sidebar-logo {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #e9c46e !important;
+}
+.eng-sidebar-collapse {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  color: rgba(255, 255, 255, .5) !important;
+}
+.eng-sidebar-collapse:hover { background: rgba(255, 255, 255, .08) !important; color: #fff !important; }
+.eng-sidebar-bottom { border-top: .5px solid rgba(255, 255, 255, .08) !important; }
+.eng-theme-label, .eng-sidebar-signout { color: rgba(255, 255, 255, .55) !important; }
+.eng-sidebar-signout:hover { color: #fff !important; background: rgba(255, 255, 255, .06) !important; }
+.eng-theme-switch-track {
+  background: rgba(255, 255, 255, .12) !important;
+  border: 0 !important;
+  box-shadow: inset 0 .5px 1px rgba(0, 0, 0, .3) !important;
+}
+.eng-theme-switch-thumb { background: linear-gradient(180deg, #f6e2a0, #d9ae52) !important; }
+.eng-sidebar > p { color: rgba(255, 255, 255, .28) !important; }
+
+html.light .eng-sidebar {
+  background: rgba(255, 255, 255, .55) !important;
+  border: .5px solid rgba(0, 0, 0, .08) !important;
+  box-shadow: 0 10px 40px -12px rgba(30, 30, 40, .18), inset 0 .5px 0 rgba(255, 255, 255, .9) !important;
+}
+html.light .eng-sidebar .eng-sidebar-item { color: rgba(0, 0, 0, .62) !important; }
+html.light .eng-sidebar .eng-sidebar-item:hover { color: #000 !important; background: rgba(0, 0, 0, .05) !important; }
+html.light .eng-sidebar .eng-sidebar-item[aria-current="page"] { color: #111 !important; background: rgba(0, 0, 0, .08) !important; }
+html.light .eng-sidebar .eng-sidebar-item[aria-current="page"] svg { color: #9a7428 !important; }
+html.light .eng-theme-label, html.light .eng-sidebar-signout { color: rgba(0, 0, 0, .55) !important; }
+html.light .eng-sidebar-bottom { border-top: .5px solid rgba(0, 0, 0, .08) !important; }
+html.light .eng-theme-switch-track { background: rgba(0, 0, 0, .1) !important; }
+
+@media (max-width: 760px) {
+  .eng-sidebar {
+    background: rgba(28, 28, 30, .55) !important;
+    -webkit-backdrop-filter: blur(36px) saturate(190%) !important;
+    backdrop-filter: blur(36px) saturate(190%) !important;
+    border: .5px solid rgba(255, 255, 255, .1) !important;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, .4), inset 0 .5px 0 rgba(255, 255, 255, .12) !important;
+  }
+  .eng-sidebar nav button[aria-current="page"] { background: rgba(255, 255, 255, .12) !important; border: 0 !important; }
+  html.light .eng-sidebar { background: rgba(250, 250, 252, .7) !important; }
+  html.light .eng-sidebar nav button[aria-current="page"] { background: rgba(0, 0, 0, .08) !important; }
+}

@@ -2,7 +2,7 @@
 // Nothing here comes from the AI: positions, symbols and values are all computed.
 // Colours use currentColor, so a diagram follows the page's text colour (light or dark).
 
-import { eng, type Element, type Port } from './Theorems';
+import { eng, type Port } from './Theorems';
 
 const GND = '0';
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -20,6 +20,16 @@ function resistor(cx: number, cy: number, vertical: boolean, dash = false): stri
   const pts = [[-25, 0], [-20, 0], [-15, -9], [-5, 9], [5, -9], [15, 9], [20, 0], [25, 0]];
   const p = pts.map(([a, b]) => (vertical ? `${f(cx + b)},${f(cy + a)}` : `${f(cx + a)},${f(cy + b)}`)).join(' ');
   return `<polyline points="${p}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${dash ? ' stroke-dasharray="5 4"' : ''}/>`;
+}
+// An inductor: four humps. 50 px long, like the resistor.
+function inductor(cx: number, cy: number, vertical: boolean): string {
+  const d = `M${f(cx - 25)},${f(cy)} h1 a6,6 0 0 1 12,0 a6,6 0 0 1 12,0 a6,6 0 0 1 12,0 a6,6 0 0 1 12,0 h1`;
+  return `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"${vertical ? ` transform="rotate(90 ${f(cx)} ${f(cy)})"` : ''}/>`;
+}
+// A capacitor: two plates. 50 px long, like the resistor.
+function capacitor(cx: number, cy: number, vertical: boolean): string {
+  const g = wire(cx - 25, cy, cx - 4, cy) + wire(cx + 4, cy, cx + 25, cy) + wire(cx - 4, cy - 13, cx - 4, cy + 13) + wire(cx + 4, cy - 13, cx + 4, cy + 13);
+  return vertical ? `<g transform="rotate(90 ${f(cx)} ${f(cy)})">${g}</g>` : g;
 }
 // A voltage source standing upright (a shunt branch): + and − stacked
 function vsource(cx: number, cy: number, plusTop: boolean): string {
@@ -62,7 +72,11 @@ const labelH = (cx: number, y: number, name: string, value: string) =>
 const labelV = (x: number, cy: number, name: string, value: string) =>
   txt(x + 24, cy - 1, name, { anchor: 'start', weight: 600 }) + txt(x + 24, cy + 14, value, { anchor: 'start', size: 12, op: 0.8 });
 
-const unitOf = (e: Element) => (e.type === 'R' ? 'Ω' : e.type === 'V' ? 'V' : 'A');
+// What the ladder diagram can draw. `label` replaces the usual value text (used for AC sources, e.g. "10 V ∠ 30°").
+export interface DrawElement { type: 'R' | 'V' | 'I' | 'L' | 'C'; id: string; a: string; b: string; value: number; label?: string }
+const unitOf = (e: DrawElement) => ({ R: 'Ω', L: 'H', C: 'F', V: 'V', I: 'A' }[e.type]);
+const valueText = (e: DrawElement) => e.label ?? eng(e.value, unitOf(e));
+const isPassive = (e: DrawElement) => e.type === 'R' || e.type === 'L' || e.type === 'C';
 // A rough width for a piece of text, so the picture is never cut off on the right
 const textW = (s: string, size: number) => s.length * size * 0.6;
 
@@ -113,7 +127,7 @@ export function nortonSvg(IN: number, RN: number): string {
 // voltage sources), with parts hanging down to a ground rail.
 // Anything else (bridges, loops, floating sources) returns null and the page simply shows no diagram.
 
-export function ladderSvg(els: Element[], opts: { port?: Port; loadIds?: string[] } = {}): string | null {
+export function ladderSvg(els: DrawElement[], opts: { port?: Port; loadIds?: string[] } = {}): string | null {
   const loadIds = opts.loadIds ?? [];
   const series = els.filter(e => e.a !== GND && e.b !== GND);
   const shunts = els.filter(e => e.a === GND || e.b === GND);
@@ -121,7 +135,7 @@ export function ladderSvg(els: Element[], opts: { port?: Port; loadIds?: string[
   if (!railNodes.length || railNodes.length > 8) return null;
 
   // the rail nodes must form one simple path
-  const adj = new Map<string, Element[]>(railNodes.map(n => [n, []]));
+  const adj = new Map<string, DrawElement[]>(railNodes.map(n => [n, []]));
   const pairs = new Set<string>();
   for (const e of series) {
     const key = [e.a, e.b].sort().join('|');
@@ -137,7 +151,7 @@ export function ladderSvg(els: Element[], opts: { port?: Port; loadIds?: string[
   const hasV = (n: string) => shunts.some(e => e.type === 'V' && (e.a === n || e.b === n));
   const start = ends.find(hasV) ?? ends[0];
   const order: string[] = [start];
-  const links: Element[] = [];
+  const links: DrawElement[] = [];
   while (order.length < railNodes.length) {
     const cur = order[order.length - 1];
     const next = adj.get(cur)!.find(e => !links.includes(e));
@@ -175,12 +189,14 @@ export function ladderSvg(els: Element[], opts: { port?: Port; loadIds?: string[
   links.forEach((e, i) => {
     const x1 = xr[i], x2 = xl[i + 1], mid = (x1 + x2) / 2;
     const dash = loadIds.includes(e.id);
-    const half = e.type === 'R' ? 25 : 17;
+    const half = isPassive(e) ? 25 : 17;
     s += wire(x1, RAIL, mid - half, RAIL, dash) + wire(mid + half, RAIL, x2, RAIL, dash);
     if (e.type === 'R') s += resistor(mid, RAIL, false, dash);
+    else if (e.type === 'L') s += inductor(mid, RAIL, false);
+    else if (e.type === 'C') s += capacitor(mid, RAIL, false);
     else if (e.type === 'V') s += vsourceH(mid, RAIL, e.a === order[i]); // + is on the a side
     else s += isource(mid, RAIL, e.a === order[i] ? 'right' : 'left');
-    s += labelH(mid, RAIL, e.id, eng(e.value, unitOf(e)));
+    s += labelH(mid, RAIL, e.id, valueText(e));
   });
 
   // parts hanging down to ground
@@ -188,12 +204,14 @@ export function ladderSvg(els: Element[], opts: { port?: Port; loadIds?: string[
     groups[i].forEach((e, k) => {
       const x = xl[i] + k * BR;
       const dash = loadIds.includes(e.id);
-      const half = e.type === 'R' ? 25 : 17;
+      const half = isPassive(e) ? 25 : 17;
       s += wire(x, RAIL, x, MID - half, dash) + wire(x, MID + half, x, GROUND, dash);
       if (e.type === 'R') s += resistor(x, MID, true, dash);
+      else if (e.type === 'L') s += inductor(x, MID, true);
+      else if (e.type === 'C') s += capacitor(x, MID, true);
       else if (e.type === 'V') s += vsource(x, MID, e.a !== GND);
       else s += isource(x, MID, e.a !== GND ? 'down' : 'up');
-      const value = eng(e.value, unitOf(e)) + (dash ? ' (load)' : '');
+      const value = valueText(e) + (dash ? ' (load)' : '');
       s += labelV(x, MID, e.id, value);
       right = Math.max(right, x + 24 + Math.max(textW(e.id, 13), textW(value, 12)) + 8);
       const degree = (adj.get(n)!.length) + groups[i].length;
@@ -212,4 +230,47 @@ export function ladderSvg(els: Element[], opts: { port?: Port; loadIds?: string[
   }
 
   return wrap(right + 10, GROUND + 60, s, 'Circuit diagram');
+}
+
+/* ------------------------------------------------------------------ */
+/* Phasor diagram (AC)                                                 */
+/* ------------------------------------------------------------------ */
+
+/** Phasors drawn as arrows from the origin in the complex plane. One scale for the whole diagram, so use one unit per diagram. */
+export function phasorSvg(items: { name: string; re: number; im: number; unit: string }[]): string | null {
+  const shown = items.filter(p => Number.isFinite(p.re) && Number.isFinite(p.im) && Math.hypot(p.re, p.im) > 0).slice(0, 5);
+  if (!shown.length) return null;
+  const H = 280, CX = 170, CY = 140, R = 100;
+  const biggest = Math.max(...shown.map(p => Math.hypot(p.re, p.im)));
+  const k = R / biggest;
+  const dashes = ['', '7 4', '2 4', '10 4 2 4', '4 4'];
+  let s = '';
+  let minX = CX - 135, maxX = CX + 135; // the picture grows sideways if a label needs the room
+  // axes
+  s += wire(CX - 135, CY, CX + 135, CY).replace('stroke-width="2"', 'stroke-width="1" stroke-opacity="0.35"');
+  s += wire(CX, CY + 118, CX, CY - 118).replace('stroke-width="2"', 'stroke-width="1" stroke-opacity="0.35"');
+  // The axis names move out of the way of a phasor that lies along that axis
+  const nearReal = shown.some(p => p.re > 0 && Math.abs(p.im) / Math.hypot(p.re, p.im) < 0.35);
+  const nearImag = shown.some(p => p.im > 0 && p.re >= 0 && Math.abs(p.re) / Math.hypot(p.re, p.im) < 0.35);
+  s += nearReal ? txt(CX - 135, CY + 16, 'Re', { anchor: 'start', size: 11, op: 0.55 }) : txt(CX + 135, CY + 16, 'Re', { anchor: 'end', size: 11, op: 0.55 });
+  s += nearImag ? txt(CX - 8, CY - 108, 'Im', { anchor: 'end', size: 11, op: 0.55 }) : txt(CX + 8, CY - 108, 'Im', { anchor: 'start', size: 11, op: 0.55 });
+  shown.forEach((p, i) => {
+    const mag = Math.hypot(p.re, p.im);
+    const ang = Math.round((Math.atan2(p.im, p.re) * 180 / Math.PI) * 100) / 100 + 0;
+    const x = CX + p.re * k, y = CY - p.im * k;
+    const ux = (x - CX) / (mag * k), uy = (y - CY) / (mag * k);
+    const bx = x - ux * 11, by = y - uy * 11; // where the arrow head starts
+    const head = `${f(x)},${f(y)} ${f(bx - uy * 5)},${f(by + ux * 5)} ${f(bx + uy * 5)},${f(by - ux * 5)}`;
+    s += wire(CX, CY, bx, by, false).replace('stroke-linecap="round"', `stroke-linecap="round"${dashes[i] ? ` stroke-dasharray="${dashes[i]}"` : ''}`);
+    s += `<polygon points="${head}" fill="currentColor"/>`;
+    const right = x >= CX;
+    const value = `${eng(mag, p.unit)} ∠ ${ang}°`;
+    const reach = 9 + Math.max(textW(p.name, 13) * 1.15, textW(value, 11));
+    if (right) maxX = Math.max(maxX, x + reach); else minX = Math.min(minX, x - reach);
+    s += txt(x + (right ? 9 : -9), y - 4, p.name, { anchor: right ? 'start' : 'end', weight: 600, size: 13 });
+    s += txt(x + (right ? 9 : -9), y + 11, value, { anchor: right ? 'start' : 'end', size: 11, op: 0.8 });
+  });
+  s += dot(CX, CY);
+  const pad = 8;
+  return wrap(maxX - minX + 2 * pad, H, `<g transform="translate(${f(pad - minX)} 0)">${s}</g>`, 'Phasor diagram');
 }

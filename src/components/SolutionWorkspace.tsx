@@ -49,8 +49,17 @@ const THEOREM_TYPES = new Set([
   'Wye–Delta Transformation',
 ]);
 
+// AC steady-state circuits (phasors, impedance, power): solved exactly with complex numbers
+const AC_TYPES = new Set(['AC Circuit Analysis', 'DC Circuit Analysis', 'Transient Analysis']);
+
+// Answers that come with a plain-words explanation and an independent check (the two fields are written for that)
+const RICH_TYPES = new Set([...THEOREM_TYPES, ...AC_TYPES]);
+// ...and so do everyday circuits whose short working was kept and given the same two extras (marked by the pipeline)
+const isRich = (s: { circuit_type?: string }) => RICH_TYPES.has(s.circuit_type ?? '') || (s as any).plainWords === true;
+
 const EXACT_CIRCUIT = new Set([
   ...THEOREM_TYPES,
+  ...AC_TYPES,
   'Series',
   'Parallel',
   'Series-Parallel',
@@ -195,7 +204,7 @@ type Tok =
 
 // AI text with real maths: $inline$ and $$display$$ are typeset, everything else stays text.
 // `compact` tightens the space around equations (used in question titles).
-function AiText({ text, compact = false }: { text: string; compact?: boolean }) {
+function AiTextPlain({ text, compact = false }: { text: string; compact?: boolean }) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const ink = isDark ? 'text-slate-100' : 'text-slate-900';
@@ -268,6 +277,10 @@ function AiText({ text, compact = false }: { text: string; compact?: boolean }) 
         }
         const { math, boxed } = stripBoxed(t.math);
         if (boxed) {
+          const prose = math.match(/^\s*\\text\{([^{}]*)\}\s*$/);
+          if (prose) {
+            return <div key={i} className={`${gap} text-base leading-8 ${ink}`}>{prose[1]}</div>;
+          }
           // A final answer: larger, on its own line, with no box around it
           return (
             <div key={i} className={`${gap} overflow-x-auto text-xl ${ink}`}>
@@ -286,6 +299,113 @@ function AiText({ text, compact = false }: { text: string; compact?: boolean }) 
 }
 
 const stripBoxedHas = (latex: string) => latex.includes('\\boxed');
+
+// ── Markdown tables ──
+// The model sometimes answers with a table ("| a | b |" rows under a "| --- | --- |" line). Those are found
+// here and drawn as a real table; every cell still goes through the normal text and maths renderer.
+const TABLE_SEPARATOR = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+
+// Splits a row into cells at the "|" marks, but never inside $...$ (so $|z|$ stays in one piece)
+function splitCells(line: string): string[] {
+  let t = line.trim();
+  if (t.startsWith('|')) t = t.slice(1);
+  if (t.endsWith('|') && !t.endsWith('\\|')) t = t.slice(0, -1);
+  const cells: string[] = [];
+  let cur = '';
+  let inMath = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (ch === '$' && t[i - 1] !== '\\') inMath = !inMath;
+    if (ch === '|' && !inMath && t[i - 1] === '\\') cur = cur.slice(0, -1) + '|'; // an escaped bar is part of the cell
+    else if (ch === '|' && !inMath) { cells.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+type TextPiece =
+  | { kind: 'text'; v: string }
+  | { kind: 'table'; head: string[]; body: string[][]; align: ('left' | 'center' | 'right')[] };
+
+function splitTables(text: string): TextPiece[] {
+  const lines = text.split('\n');
+  const out: TextPiece[] = [];
+  let buf: string[] = [];
+  const flush = () => {
+    if (buf.length) out.push({ kind: 'text', v: buf.join('\n') });
+    buf = [];
+  };
+  let i = 0;
+  while (i < lines.length) {
+    const sep = lines[i + 1];
+    if (lines[i].trim().startsWith('|') && sep !== undefined && sep.includes('|') && sep.includes('-') && TABLE_SEPARATOR.test(sep)) {
+      let j = i + 2;
+      while (j < lines.length && lines[j].trim().startsWith('|')) j++;
+      const head = splitCells(lines[i]);
+      const align = splitCells(sep).map((c): 'left' | 'center' | 'right' =>
+        c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : 'left');
+      flush();
+      out.push({ kind: 'table', head, body: lines.slice(i + 2, j).map(splitCells), align });
+      i = j;
+    } else {
+      buf.push(lines[i]);
+      i++;
+    }
+  }
+  flush();
+  return out;
+}
+
+function MdTable({ head, body, align }: { head: string[]; body: string[][]; align: ('left' | 'center' | 'right')[] }) {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+  const line = isDark ? 'border-white/10' : 'border-slate-200';
+  return (
+    <div className={`my-4 overflow-x-auto rounded-xl border ${line}`}>
+      <table className="w-full border-collapse text-[15px] leading-7">
+        <thead className={isDark ? 'bg-white/5' : 'bg-slate-50'}>
+          <tr>
+            {head.map((c, k) => (
+              <th key={k} className={`px-4 py-2.5 align-top font-semibold ${isDark ? 'text-slate-100' : 'text-slate-800'}`} style={{ textAlign: align[k] ?? 'left' }}>
+                <AiTextPlain text={c} compact />
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {body.map((row, ri) => (
+            <tr key={ri} className={`border-t ${line}`}>
+              {head.map((_, k) => (
+                <td key={k} className={`px-4 py-2.5 align-top ${isDark ? 'text-slate-200' : 'text-slate-700'}`} style={{ textAlign: align[k] ?? 'left' }}>
+                  <AiTextPlain text={row[k] ?? ''} compact />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// AI text with real maths, and with any table drawn as a table
+function AiText({ text, compact = false }: { text: string; compact?: boolean }) {
+  if (!text.includes('|')) return <AiTextPlain text={text} compact={compact} />;
+  const pieces = splitTables(text);
+  if (!pieces.some((p) => p.kind === 'table')) return <AiTextPlain text={text} compact={compact} />;
+  return (
+    <>
+      {pieces.map((p, i) =>
+        p.kind === 'table' ? (
+          <MdTable key={i} head={p.head} body={p.body} align={p.align} />
+        ) : p.v.trim() ? (
+          <AiTextPlain key={i} text={p.v} compact={compact} />
+        ) : null
+      )}
+    </>
+  );
+}
+
 
 // ── Turn the reply into cards: the result up front, the working tucked away ──
 interface Group {
@@ -325,10 +445,15 @@ interface Split {
   leads: string[]; // a short lead-in for each quick item ("" when there is none)
   meaning: string; // the closing plain sentence
   detail: string[]; // the working
+  check: string; // what the computer confirmed (a closing "Check:" line added by the server), or ''
 }
 
 function splitAnswer(paragraphs: string[]): Split {
-  const clean = paragraphs.map((p) => p.replace(/\*\*/g, '').trim()).filter(Boolean);
+  const all = paragraphs.map((p) => p.replace(/\*\*/g, '').trim()).filter(Boolean);
+  // A closing "Check:" line is written by the server, never by the model, and only when the computer confirmed the working
+  const hasCheck = all.length > 1 && /^Check\s*:/i.test(all[all.length - 1]);
+  const check = hasCheck ? all[all.length - 1].replace(/^Check\s*:\s*/i, '') : '';
+  const clean = hasCheck ? all.slice(0, -1) : all;
   const boxedAt = clean.map((p, i) => (p.includes('\\boxed') ? i : -1)).filter((i) => i >= 0);
 
   // A calculation with boxed results: the answer is the boxed results themselves, with a short lead-in
@@ -361,7 +486,7 @@ function splitAnswer(paragraphs: string[]): Split {
     const last = rest[rest.length - 1];
     const meaning = last && !AI_LABEL.test(last) && !last.startsWith('$$') && last.length <= 400 ? last : '';
     const detail = (meaning ? rest.slice(0, -1) : rest).filter((p) => !/^[A-Za-z ]+:\s*$/.test(p));
-    return { isCalc: true, quick, leads, meaning, detail };
+    return { isCalc: true, quick, leads, meaning, detail, check };
   }
 
   // A calculation without boxes: the closing "Therefore" paragraph is the answer
@@ -373,12 +498,12 @@ function splitAnswer(paragraphs: string[]): Split {
     const meaning = after.length === 1 && !AI_LABEL.test(after[0]) && after[0].length <= 400 ? after[0] : '';
     const detail = clean.filter((_, i) => i !== pick && !(meaning && clean[i] === meaning));
     const labelled = clean[pick].match(AI_LABEL);
-    return { isCalc: true, quick: [labelled ? labelled[2] : clean[pick]], leads: [''], meaning, detail };
+    return { isCalc: true, quick: [labelled ? labelled[2] : clean[pick]], leads: [''], meaning, detail, check };
   }
 
   // Theory: the opening paragraph answers, the rest explains
   const [first, ...rest] = clean;
-  return { isCalc: false, quick: first ? [first] : [], leads: [''], meaning: '', detail: rest };
+  return { isCalc: false, quick: first ? [first] : [], leads: [''], meaning: '', detail: rest, check };
 }
 
 function Paragraph({ text, isDark }: { text: string; isDark: boolean }) {
@@ -460,7 +585,7 @@ function AnswerCard({
     );
   }
 
-  const { isCalc, quick, leads, meaning, detail } = splitAnswer(group.paragraphs);
+  const { isCalc, quick, leads, meaning, detail, check } = splitAnswer(group.paragraphs);
   const showDetail = open || quick.length === 0;
 
   return (
@@ -524,6 +649,11 @@ function AnswerCard({
                 <div className="min-w-0">
                   <AiText text={meaning} />
                 </div>
+              </div>
+            )}
+            {check && (
+              <div className="mt-5">
+                <PlainAndCheck check={check} label="Checked by computer. " isDark={isDark} />
               </div>
             )}
           </div>
@@ -699,11 +829,17 @@ function PaperCard({
       {header('Calculation')}
       <ResultGrid answer={sol.answer} isDark={isDark} plain={EXACT_CIRCUIT.has(sol.circuit_type ?? '')} />
 
-      {sol.interpretation && (
-        <div className={`flex gap-2 mt-5 text-sm leading-6 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-          <Lightbulb size={14} className="mt-1 shrink-0" />
-          <div className="min-w-0">{sol.interpretation}</div>
+      {isRich(sol) ? (
+        <div className="mt-7">
+          <PlainAndCheck plain={sol.interpretation} check={sol.insight} isDark={isDark} />
         </div>
+      ) : (
+        sol.interpretation && (
+          <div className={`flex gap-2 mt-5 text-sm leading-6 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <Lightbulb size={14} className="mt-1 shrink-0" />
+            <div className="min-w-0">{sol.interpretation}</div>
+          </div>
+        )
       )}
 
       {/* The circuit diagrams sit up front, next to the answer, so the student never has to open the working to see the circuit */}
@@ -732,7 +868,9 @@ function PaperCard({
             className="overflow-hidden"
           >
             <div className={`mt-6 pt-6 border-t ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
-              {THEOREM_TYPES.has(sol.circuit_type ?? '') ? (
+              {AC_TYPES.has(sol.circuit_type ?? '') ? (
+                <AcWorking steps={steps} isDark={isDark} />
+              ) : THEOREM_TYPES.has(sol.circuit_type ?? '') ? (
                 <TheoremWorking steps={steps} isDark={isDark} />
               ) : (
                 <SolverWorking steps={steps} isDark={isDark} />
@@ -747,6 +885,37 @@ function PaperCard({
         )}
       </AnimatePresence>
     </>
+  );
+}
+
+// ── The answer in ordinary words, and the independent check, shown right under the answer ──
+function PlainAndCheck({ plain, check, isDark, label = 'Checked a second way. ' }: { plain?: string; check?: string; isDark: boolean; label?: string }) {
+  const muted = isDark ? '#9db0cc' : '#5b6b82';
+  if (!plain && !check) return null;
+  return (
+    <div className="space-y-5">
+      {plain && (
+        <div>
+          <div className="leading-none mb-2" style={{ fontFamily: HAND, fontSize: 22, fontWeight: 700, color: muted }}>
+            In plain words
+          </div>
+          <p className={`text-[15.5px] leading-8 whitespace-pre-line ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>{plain}</p>
+        </div>
+      )}
+      {check && (
+        <div
+          className={`flex gap-3 rounded-xl border px-4 py-3 text-[14.5px] leading-6 ${
+            isDark ? 'border-white/10 bg-white/[0.03] text-slate-300' : 'border-slate-200 bg-slate-50 text-slate-600'
+          }`}
+        >
+          <CheckCircle2 size={16} className="mt-1 shrink-0 text-primary-400" />
+          <div className="min-w-0">
+            <span className={`font-semibold ${isDark ? 'text-slate-100' : 'text-slate-800'}`}>{label}</span>
+            {check}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -817,6 +986,54 @@ function TheoremWorking({ steps, isDark }: { steps: string[]; isDark: boolean })
     </div>
   );
 }
+
+// AC circuits: the equations are already written in LaTeX, so they are typeset exactly as they are
+function AcWorking({ steps, isDark }: { steps: string[]; isDark: boolean }) {
+  const ink = isDark ? 'text-slate-100' : 'text-slate-900';
+  const prose = isDark ? 'text-slate-300' : 'text-slate-700';
+  const note = isDark ? 'text-slate-400' : 'text-slate-600';
+  const muted = isDark ? '#9db0cc' : '#5b6b82';
+  return (
+    <div className="space-y-2">
+      {steps.map((raw, i) => {
+        const line = raw.trim();
+        if (!line) return <div key={i} className="h-3" />;
+        const indent = raw.length - raw.trimStart().length;
+        if (indent >= 4) {
+          return (
+            <div key={i} className={`overflow-x-auto pl-5 py-0.5 text-[17px] ${ink}`}>
+              <InlineMath math={'\\displaystyle ' + line} errorColor="#f87171" />
+            </div>
+          );
+        }
+        if (indent >= 2) {
+          return (
+            <div key={i} className={`pl-5 text-[15px] leading-7 ${note}`}>
+              {line}
+            </div>
+          );
+        }
+        const m = line.match(/^Step\s+(\d+)\s*:\s*([\s\S]*)$/);
+        if (m) {
+          return (
+            <div key={i} className="pt-2">
+              <div className="leading-none mb-1.5" style={{ fontFamily: HAND, fontSize: 22, fontWeight: 700, color: muted }}>
+                Step {m[1]}
+              </div>
+              <div className={`text-[15.5px] leading-8 font-medium ${prose}`}>{m[2]}</div>
+            </div>
+          );
+        }
+        return (
+          <div key={i} className={`text-[15.5px] leading-8 ${prose}`}>
+            {line}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 
 // ── While the AI is writing: the solution appears paragraph by paragraph ──
 function StreamingView({ steps, isDark }: { steps: string[]; isDark: boolean }) {
@@ -1167,7 +1384,7 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -16 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className={`eng-solution-workspace min-h-screen pb-16 ${isDark ? 'bg-dark-900' : 'bg-slate-100'}`}
+      className="min-h-screen pb-16"
     >
       <style>{KATEX_GUARD_CSS}</style>
       {/* Top bar */}
@@ -1330,6 +1547,18 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
               </motion.div>
             )}
 
+            {/* In plain words, and the independent check, right under the answer */}
+            {!isAiReasoning && !isClarify && !isError && isRich(solution) && (solution.interpretation || solution.insight) && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.03 }}
+                className="mb-10"
+              >
+                <PlainAndCheck plain={solution.interpretation} check={solution.insight} isDark={isDark} />
+              </motion.div>
+            )}
+
             {/* Circuit diagrams drawn by the program */}
             {!isAiReasoning && !isClarify && solution.diagrams && solution.diagrams.length > 0 && (
               <motion.div
@@ -1357,7 +1586,9 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
                 >
                   Working
                 </div>
-                {THEOREM_TYPES.has(solution.circuit_type ?? '') ? (
+                {AC_TYPES.has(solution.circuit_type ?? '') ? (
+                  <AcWorking steps={solution.steps} isDark={isDark} />
+                ) : THEOREM_TYPES.has(solution.circuit_type ?? '') ? (
                   <TheoremWorking steps={solution.steps} isDark={isDark} />
                 ) : (
                   <SolverWorking steps={solution.steps} isDark={isDark} />
@@ -1385,7 +1616,7 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
             )}
 
             {/* Explanation */}
-            {!isAiReasoning && !isClarify && (solution.interpretation || solution.insight) && (
+            {!isAiReasoning && !isClarify && !isRich(solution) && (solution.interpretation || solution.insight) && (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}

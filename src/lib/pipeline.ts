@@ -6,9 +6,12 @@ import type { SolveResult, PaperItem } from './supabase';
 import { askEnginuity, askEnginuityStream, type ImageInput } from './ask';
 import { prepareImage, type Attachment } from './Attachments';
 import { cacheKey, getCached, setCached } from './answerCache';
-import { looksLikeNetwork, looksLikeCircuit, needsConnection, solveWithNetlist } from './netlistSolve';
+import { looksLikeNetwork, looksLikeCircuit, needsConnection } from './netlistSolve';
 import { solveBasicCircuit } from './leanCircuits';
 import { looksLikeTheorem, solveWithTheorem } from './theoremSolve';
+import { looksLikeAC, solveWithAC } from './acSolve';
+import { solveWithDC, enrichBasic } from './dcSolve';
+import { looksLikeTransient, solveWithTransient } from './transientSolve';
 
 export interface PipelineResult {
   model: CircuitModel;
@@ -89,7 +92,7 @@ function isCannedConceptual(s: SolveResult): boolean {
 
 // Is this a "what is / explain / define" question rather than a problem to solve?
 const THEORY_START =
-  /^\s*(what|why|how|when|which|who|define|explain|describe|state|derive|prove|discuss|outline|distinguish|compare|list|name|give|show that|write short notes)\b/i;
+  /^\s*(?:briefly|concisely|clearly|in\s+brief|please)?[\s,]*(what|why|how|when|which|who|define|explain|describe|state|derive|prove|discuss|outline|distinguish|compare|list|name|give|show that|write short notes)\b/i;
 
 // "Show that...", "prove...", "derive..." are proofs. They need reasoning, not a calculator,
 // even when the statement contains an equals sign.
@@ -360,13 +363,29 @@ export async function runTextPipeline(
   // Thevenin, Norton, maximum power transfer, superposition, delta-wye: the AI only reads the
   // circuit into JSON and the program computes the answer exactly. This comes before the lean
   // solver so a Thevenin question is never answered as a plain series or parallel circuit.
-  if (circuitish && notTheory && looksLikeTheorem(query)) {
+  if (circuitish && notTheory && looksLikeTheorem(query) && !looksLikeAC(query)) {
     const exact = await solveWithTheorem(query);
     if (exact) return { model, solution: exact };
     // The circuit could not be read exactly. The local solvers and the netlist reader do not know
     // these theorems and could answer a different question, so the AI solves it with the right
     // method straight away (this also saves two wasted round trips).
     return { model, solution: await callAiFallback(query, 'problem', hard, partial) };
+  }
+
+  // AC circuits (phasors, impedance, reactance, power factor): the AI only reads the circuit into JSON and
+  // the program solves it exactly with complex numbers. If it cannot be read, the AI solves it with its calculator.
+  if (circuitish && notTheory && looksLikeAC(query)) {
+    const exact = await solveWithAC(query);
+    if (exact) return { model, solution: exact };
+    return { model, solution: await callAiFallback(query, 'problem', hard, partial) };
+  }
+
+  // First-order circuits (RC and RL: charging, discharging, switching at t = 0): the AI only reads the circuit into JSON and
+  // the program solves it exactly (initial value, final value, time constant), with a simulation as the check.
+  // If it cannot be read or trusted, the question simply carries on down the pipeline.
+  if (circuitish && notTheory && looksLikeTransient(query) && !looksLikeAC(query)) {
+    const exact = await solveWithTransient(query);
+    if (exact) return { model, solution: exact };
   }
 
   // Resistors and a source, but nothing says how they are joined: ask, never guess
@@ -379,7 +398,8 @@ export async function runTextPipeline(
   let netTried = false;
   const tryNetlist = async (): Promise<PipelineResult | null> => {
     netTried = true;
-    const exact = await solveWithNetlist(query);
+    // The AI reads the circuit into a netlist and the program solves it exactly, with working, diagram, plain words and a check
+    const exact = await solveWithDC(query);
     return exact ? { model, solution: exact } : null;
   };
 
@@ -392,7 +412,8 @@ export async function runTextPipeline(
   // connection is stated in the question. It never guesses how the resistors are joined.
   if (circuitish && notTheory) {
     const basic = solveBasicCircuit(model);
-    if (basic) return { model, solution: basic };
+    // Everyday circuits keep their short working and get the plain-words explanation and the independent check added
+    if (basic) return { model, solution: enrichBasic(model, basic) };
   }
 
   if (options.skipLocal || needsAiFallback(query, model)) {
@@ -430,7 +451,7 @@ interface Extraction {
   questions: ExtractedQuestion[];
 }
 
-const MAX_QUESTIONS = 12;
+const MAX_QUESTIONS = 60;
 const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
 const LETTERS = 'abcdefghijkl'.split('');
 
@@ -645,18 +666,20 @@ async function solveQuestions(
     // (what / define / explain / show that / prove...), so the same question is always handled the same way.
     // A numerical question that names a circuit theorem ("Give the Thevenin equivalent of...") is not theory:
     // the theorem engine solves it, even when it starts with a word like "give" or "verify".
-    const theory = q.kind !== 'circuit' && looksLikeTheory(q.text) && !looksLikeTheorem(q.text);
+    const theory = q.kind !== 'circuit' && looksLikeTheory(q.text) && !looksLikeTheorem(q.text) && !looksLikeAC(q.text) && !looksLikeTransient(q.text);
     let out: PipelineResult | null = null;
     try {
-      out = await runTextPipeline(text, {
+      const opts: TextPipelineOptions = {
         hint: theory ? 'theory' : 'problem',
-        // Judge difficulty from the question itself, and only treat the genuinely heavy ones
-        // (contour integrals, residues, Laurent series...) as hard. A plain "z = ..." is not enough.
         hard: PAPER_HARD.test(q.text),
-        // Only circuits are worth trying on the local solver first; the AI with its calculator does the rest properly
         skipLocal: q.kind !== 'circuit',
         noSplit: true,
-      });
+      };
+      out = await runTextPipeline(text, opts);
+      if (out.solution.circuit_type === 'AI Reasoning (unavailable)') {
+        await new Promise((r) => setTimeout(r, 6000));
+        out = await runTextPipeline(text, opts);
+      }
     } catch (err) {
       console.error('Question failed:', err);
     } finally {

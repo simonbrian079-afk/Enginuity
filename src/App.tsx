@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import NodeBackground from './components/NodeBackground';
+import GalaxyBackground from './components/GalaxyBackground';
 import Sidebar from './components/Sidebar';
 import SolutionWorkspace from './components/SolutionWorkspace';
 import PulseLoader from './components/.PulseLoader';
@@ -64,10 +64,9 @@ function AppInner() {
   };
 
   return (
-    <div className={`relative min-h-screen overflow-hidden ${
-      isDark ? 'bg-dark-900 grid-bg' : 'bg-slate-100 grid-bg'
-    }`}>
-      <NodeBackground />
+    <div className={`relative min-h-screen overflow-hidden ${isDark ? 'bg-dark-900' : 'bg-slate-100'}`}>
+      {/* One background for every screen: it fills the window, sits behind the sidebar and the pages, and paints its own sky */}
+      <GalaxyBackground fixed />
 
       {/* Main workspace */}
       <Sidebar activePage={page} onNavigate={handleNavigate} onSignOut={signOut} />

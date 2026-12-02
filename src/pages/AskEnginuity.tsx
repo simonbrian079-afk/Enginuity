@@ -7,6 +7,7 @@ import { readAttachment, ACCEPT_IMAGES, ACCEPT_FILES, type Attachment } from '..
 import { saveHistory } from '../lib/supabase';
 import { useTheme } from '../lib/theme';
 import { useAuth } from '../lib/auth';
+import EnginuityMark from '../components/EnginuityMark';
 
 // A greeting is the phrase, then ", Name", then its ending: "Where should we start, Simon?"
 // Every phrase has to read naturally with a name after it.
@@ -284,7 +285,7 @@ export default function AskEnginuity({ onSolve }: Props) {
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="flex flex-col items-center justify-center min-h-screen pb-16 px-4"
+        className="relative z-10 flex flex-col items-center justify-center min-h-screen pb-16 px-4"
         style={{ maxWidth: '660px', margin: '0 auto', width: '100%' }}
       >
         {/* Greeting — the dominant hero moment, name glowing in gold */}
@@ -293,8 +294,12 @@ export default function AskEnginuity({ onSolve }: Props) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1, duration: 0.5 }}
           className="text-center mb-10"
+          style={{ width: 'min(92vw, 860px)' }}
         >
-          <h1 className={`greeting-text text-5xl font-semibold tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+          <h1
+            className={`greeting-text text-5xl font-semibold tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}
+            style={{ textWrap: 'balance' } as React.CSSProperties}
+          >
             {greetingPhrase.text}, <span className="greeting-name">{displayName}</span>{greetingPhrase.end ?? ''}
           </h1>
         </motion.div>
@@ -490,16 +495,7 @@ export default function AskEnginuity({ onSolve }: Props) {
               {processing
                 ? <><PulseLoader size={16} /> {progress || 'Solving…'}</>
                 : <>
-                    <svg width="14" height="10.5" viewBox="0 0 64 48">
-                      <polyline
-                        points="0.157 23.954, 14 23.954, 21.843 48, 43 0, 50 24, 64 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={5}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
+                    <EnginuityMark size={16} mono />
                     SOLVE
                   </>
               }
@@ -552,8 +548,13 @@ export default function AskEnginuity({ onSolve }: Props) {
         }
 
         .greeting-name {
-          color: #F0C46E;
-          text-shadow: 0 0 24px rgba(240,196,110,0.45), 0 0 48px rgba(240,196,110,0.2);
+          display: inline-block;
+          background: linear-gradient(135deg, #fbeab4 0%, #ecc96f 28%, #c99a3e 56%, #f4dc8e 80%, #b8862f 100%);
+          -webkit-background-clip: text;
+          background-clip: text;
+          color: transparent;
+          -webkit-text-fill-color: transparent;
+          filter: drop-shadow(0 0 14px rgba(236,201,111,0.28));
         }
       `}</style>
     </div>
