@@ -110,10 +110,10 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
     return buckets;
   }, [cleanRows, activeHistogramSeries, bins]);
 
-  const surface = dark ? '#111820' : '#ffffff';
-  const grid = dark ? '#293744' : '#e7edf2';
-  const axis = dark ? '#91a2b2' : '#64748b';
-  const text = dark ? '#e7eef5' : '#172536';
+  const surface = dark ? '#0e0e10' : '#ffffff';
+  const grid = dark ? '#26262a' : '#e7edf2';
+  const axis = dark ? '#8d8d90' : '#64748b';
+  const text = dark ? '#f1f1ee' : '#172536';
 
   const exportGraph = async () => {
     const svg = document.querySelector(`#${svgId}-container svg`);
@@ -267,7 +267,7 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   };
 
   return (
-    <section className={`overflow-hidden rounded-2xl border ${dark ? 'border-white/[0.08] bg-[#101820]' : 'border-slate-200 bg-white'}`}>
+    <section className={`overflow-hidden rounded-2xl border ${dark ? 'border-white/[0.08] bg-[#0e0e10]' : 'border-slate-200 bg-white'}`}>
       <div className="eng-lab-graph-header">
         <div className="eng-lab-graph-heading">
           <div className="eng-lab-graph-kicker">STEP 03 · VISUALISE</div>

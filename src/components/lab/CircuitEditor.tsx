@@ -37,9 +37,9 @@ export const CircuitEditor: React.FC<{ dark: boolean; initialKind: string }> = (
   const [to, setTo] = useState('R1.1');
   const [notice, setNotice] = useState('');
   const selectedPart = parts.find(part => part.id === selected) ?? parts[0];
-  const panel = dark ? 'border-white/10 bg-[#111a23]' : 'border-slate-200 bg-white';
+  const panel = dark ? 'border-white/10 bg-[#0e0e10]' : 'border-slate-200 bg-white';
   const muted = dark ? 'text-slate-400' : 'text-slate-500';
-  const field = dark ? 'border-white/10 bg-[#0b1219] text-slate-100' : 'border-slate-200 bg-slate-50 text-slate-900';
+  const field = dark ? 'border-white/10 bg-[#09090a] text-slate-100' : 'border-slate-200 bg-slate-50 text-slate-900';
 
   const addPart = (kind: Kind) => {
     const def = catalog.find(item => item.kind === kind)!;
@@ -90,7 +90,7 @@ export const CircuitEditor: React.FC<{ dark: boolean; initialKind: string }> = (
     </div>
 
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-[150px_minmax(0,1fr)_230px]">
-      <aside className={`rounded-xl border p-2.5 ${dark?'border-white/10 bg-[#0b1219]':'border-slate-200 bg-slate-50'}`}>
+      <aside className={`rounded-xl border p-2.5 ${dark?'border-white/10 bg-[#09090a]':'border-slate-200 bg-slate-50'}`}>
         <div className="mb-2 flex items-center gap-2 px-1 text-[10px] font-semibold uppercase tracking-wider text-amber-400"><Boxes size={13}/> Parts library</div>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-1">
           {catalog.map(item=><button key={item.kind} type="button" onClick={()=>addPart(item.kind)} className={`flex min-w-0 items-center gap-1.5 rounded-lg border px-1.5 py-2 text-left transition hover:border-amber-400/60 ${dark?'border-white/10 bg-white/[.025] hover:bg-amber-400/[.06]':'border-slate-200 bg-white hover:bg-amber-50'}`}><Symbol kind={item.kind} compact/><span className="min-w-0 flex-1 text-[10px] font-medium leading-tight">{item.label}</span><Plus size={12} className="shrink-0 text-amber-400"/></button>)}
@@ -98,7 +98,7 @@ export const CircuitEditor: React.FC<{ dark: boolean; initialKind: string }> = (
         <p className={`mt-2 px-1 text-[9px] leading-relaxed ${muted}`}>Select a part to add it to the canvas.</p>
       </aside>
 
-      <div className={`min-w-0 rounded-xl border p-3 sm:p-4 ${dark?'border-white/10 bg-[#080f16]':'border-slate-200 bg-slate-50'}`}>
+      <div className={`min-w-0 rounded-xl border p-3 sm:p-4 ${dark?'border-white/10 bg-[#09090a]':'border-slate-200 bg-slate-50'}`}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="text-[10px] font-semibold tracking-[.14em] text-amber-400">DESIGN CANVAS</span><span className={`text-[10px] ${muted}`}>Select a symbol to edit · {initialKind} model</span></div>
         {parts.length===0 ? <div className={`grid min-h-[480px] place-items-center text-xs ${muted}`}>Choose a component from the parts library to begin.</div> : <div className="grid min-h-[480px] grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
           {parts.map(part=><button key={part.id} type="button" onClick={()=>setSelected(part.id)} className={`relative flex min-h-40 flex-col items-center justify-center rounded-xl border p-4 text-left transition ${selected===part.id?'border-amber-400 bg-amber-400/[.08] shadow-[0_0_0_1px_rgba(216,173,88,.18)]':dark?'border-white/10 bg-white/[.025] hover:border-white/25':'border-slate-200 bg-white hover:border-amber-300'}`}>
@@ -116,7 +116,7 @@ export const CircuitEditor: React.FC<{ dark: boolean; initialKind: string }> = (
       </div>
 
       <aside className="space-y-3">
-        <div className={`rounded-xl border p-3 space-y-3 ${dark?'border-white/10 bg-[#0b1219]':'border-slate-200 bg-slate-50'}`}>
+        <div className={`rounded-xl border p-3 space-y-3 ${dark?'border-white/10 bg-[#09090a]':'border-slate-200 bg-slate-50'}`}>
           <div className="flex items-center gap-2 text-[11px] font-semibold"><SlidersHorizontal size={13} className="text-amber-400"/> Properties</div>
           {selectedPart?<><div className="flex justify-center rounded-lg border border-amber-400/20 bg-amber-400/[.04] py-2"><Symbol kind={selectedPart.kind}/></div>
             <label className={`block space-y-1 text-[10px] ${muted}`}>Reference<input value={selectedPart.name} onChange={event=>update('name',event.target.value)} className={`mt-1 w-full rounded-lg border px-2.5 py-2 text-xs outline-none focus:border-amber-400 ${field}`}/></label>
@@ -124,7 +124,7 @@ export const CircuitEditor: React.FC<{ dark: boolean; initialKind: string }> = (
             <button type="button" onClick={()=>removePart(selectedPart.id)} className="flex w-full items-center justify-center gap-2 rounded-lg border border-rose-400/20 px-3 py-2 text-[10px] text-rose-400 hover:bg-rose-400/5"><Trash2 size={12}/> Remove part</button>
           </>:<p className={`text-xs ${muted}`}>Select a component on the canvas.</p>}
         </div>
-        <div className={`rounded-xl border p-3 space-y-3 ${dark?'border-white/10 bg-[#0b1219]':'border-slate-200 bg-slate-50'}`}>
+        <div className={`rounded-xl border p-3 space-y-3 ${dark?'border-white/10 bg-[#09090a]':'border-slate-200 bg-slate-50'}`}>
           <div className="flex items-center gap-2 text-[11px] font-semibold"><Cable size={13} className="text-amber-400"/> Terminal links</div>
           <label className={`block space-y-1 text-[10px] ${muted}`}>From<select value={fromValue} onChange={event=>setFrom(event.target.value)} className={`w-full rounded-lg border px-2 py-2 text-xs ${field}`}>{endpoints.map(endpoint=><option key={endpoint} value={endpoint}>{endpoint}</option>)}</select></label>
           <label className={`block space-y-1 text-[10px] ${muted}`}>To<select value={toValue} onChange={event=>setTo(event.target.value)} className={`w-full rounded-lg border px-2 py-2 text-xs ${field}`}>{endpoints.map(endpoint=><option key={endpoint} value={endpoint}>{endpoint}</option>)}</select></label>

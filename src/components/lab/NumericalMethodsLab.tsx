@@ -165,8 +165,8 @@ export const NumericalMethodsLab: React.FC = () => {
     setExpression(methodInfo[next].expression);
     setRunKey(value => value + 1);
   };
-  const panel = dark ? 'bg-[#111a23] border-white/10' : 'bg-white border-slate-200';
-  const field = `w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-amber-400 ${dark ? 'bg-[#0b1219] border-white/10 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'}`;
+  const panel = dark ? 'bg-[#0e0e10] border-white/10' : 'bg-white border-slate-200';
+  const field = `w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-amber-400 ${dark ? 'bg-[#09090a] border-white/10 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'}`;
   const label = dark ? 'text-slate-400' : 'text-slate-600';
 
   return (
@@ -220,7 +220,7 @@ export const NumericalMethodsLab: React.FC = () => {
       <section className={`overflow-hidden rounded-2xl border ${panel}`}>
         <div className="flex items-center justify-between gap-3 border-b border-inherit px-5 py-4"><div><h3 className="text-sm font-semibold">Iteration / calculation trace</h3><p className={`mt-1 text-[11px] ${label}`}>Intermediate values used to obtain the result</p></div><span className={`text-[10px] ${label}`}>{result.rows.length} record(s)</span></div>
         <div className="max-h-[340px] overflow-auto">
-          <table className="w-full text-xs"><thead className={dark ? 'sticky top-0 bg-[#0d151d] text-slate-400' : 'sticky top-0 bg-slate-50 text-slate-500'}><tr><th className="px-4 py-3 text-left">Step</th><th className="px-4 py-3 text-right">x / h</th><th className="px-4 py-3 text-right">f(x) / result</th><th className="px-4 py-3 text-right">Step metric</th></tr></thead><tbody>{result.rows.map(row => <tr key={row.step} className={dark ? 'border-t border-white/5' : 'border-t border-slate-100'}><td className="px-4 py-2.5">{row.step}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.x)}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.fx)}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.error)}</td></tr>)}{!result.rows.length && <tr><td colSpan={4} className={`px-4 py-8 text-center ${label}`}>A valid calculation trace will appear here.</td></tr>}</tbody></table>
+          <table className="w-full text-xs"><thead className={dark ? 'sticky top-0 bg-[#0e0e10] text-slate-400' : 'sticky top-0 bg-slate-50 text-slate-500'}><tr><th className="px-4 py-3 text-left">Step</th><th className="px-4 py-3 text-right">x / h</th><th className="px-4 py-3 text-right">f(x) / result</th><th className="px-4 py-3 text-right">Step metric</th></tr></thead><tbody>{result.rows.map(row => <tr key={row.step} className={dark ? 'border-t border-white/5' : 'border-t border-slate-100'}><td className="px-4 py-2.5">{row.step}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.x)}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.fx)}</td><td className="px-4 py-2.5 text-right font-mono">{fmt(row.error)}</td></tr>)}{!result.rows.length && <tr><td colSpan={4} className={`px-4 py-8 text-center ${label}`}>A valid calculation trace will appear here.</td></tr>}</tbody></table>
         </div>
       </section>
     </div>

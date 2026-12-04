@@ -20,6 +20,8 @@ import { UniversalGraph } from '../components/lab/UniversalGraph';
 import { AdvancedLab } from '../components/lab/AdvancedLab';
 import { DataAnalysisPanel } from '../components/lab/DataAnalysisPanel';
 import { NumericalMethodsLab } from '../components/lab/NumericalMethodsLab';
+import { CircuitStudio } from '../components/lab/CircuitStudio';
+import { CircuitBoard } from 'lucide-react';
 import { exportLabReport, exportToCSV } from '../lib/graphUtils';
 
 import type {
@@ -719,7 +721,7 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
               <table className="eng-data-grid w-full text-left text-xs font-mono">
 
                 <thead
-                  className={`sticky top-0 backdrop-blur-md ${isDark ? 'bg-[#101820]/95 text-slate-400' : 'bg-white/95 text-slate-600'}`}
+                  className={`sticky top-0 backdrop-blur-md ${isDark ? 'bg-[#0e0e10]/95 text-slate-400' : 'bg-white/95 text-slate-600'}`}
                 >
                   <tr>
                     <th className="eng-grid-index-head">#</th>
@@ -857,97 +859,76 @@ function CustomPlotterTab({ isDark }: { isDark: boolean }) {
 
 // ── Main Engineering Lab Page ─────────────────────────────────────────────
 
+type LabTab = 'studio' | 'simulations' | 'plotter' | 'numerical';
+
 export default function EngineeringLab() {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
-  const [activeTab, setActiveTab] = useState<'simulations' | 'plotter' | 'numerical'>('plotter');
-  const tabs = [
-    { id: 'simulations' as const, label: 'Circuit Lab', icon: <FlaskConical size={15} /> },
-    { id: 'plotter' as const, label: 'Data Studio', icon: <LineChart size={15} /> },
-    { id: 'numerical' as const, label: 'Numerical Methods', icon: <Calculator size={15} /> },
+  const [activeTab, setActiveTab] = useState<LabTab>('studio');
+  const tabs: { id: LabTab; label: string; icon: React.ReactNode; hint: string }[] = [
+    {
+      id: 'studio',
+      label: 'Circuit Studio',
+      icon: <CircuitBoard size={15} />,
+      hint: 'Draw a circuit, set the values, and read voltages, currents, frequency response and transients as you edit.',
+    },
+    {
+      id: 'simulations',
+      label: 'Model Library',
+      icon: <FlaskConical size={15} />,
+      hint: 'Ready-made models for transients, filters, rectifiers, devices and logic, each with adjustable parameters and a report.',
+    },
+    {
+      id: 'plotter',
+      label: 'Data Studio',
+      icon: <LineChart size={15} />,
+      hint: 'Define your variables, enter or import observations, then choose a chart and analyse the data.',
+    },
+    {
+      id: 'numerical',
+      label: 'Numerical Methods',
+      icon: <Calculator size={15} />,
+      hint: 'Roots, integrals, derivatives, linear systems and differential equations, with every iteration visible.',
+    },
   ];
+  const current = tabs.find((t) => t.id === activeTab) ?? tabs[0];
 
   return (
-    <div className={`eng-lab-shell max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-7 ${isDark ? "is-dark" : "is-light"}`}>
-
-      {/* Unified Header */}
-
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-6">
-
-        <div>
-          <div className="flex items-center space-x-3">
-
-            <div
-              className={`text-primary-400`}
-            >
-              <FlaskConical className="w-6 h-6" />
-            </div>
-
-            <h1
-              className={`text-2xl font-bold tracking-tight ${
-                isDark ? 'text-white' : 'text-slate-900'
-              }`}
-            >
-              Engineering Lab
-            </h1>
+    <div className={`eng-lab-shell ${isDark ? 'is-dark' : 'is-light'}`}>
+      <header className="eng-lab-header">
+        <div className="eng-lab-title-row">
+          <span className="eng-lab-mark"><FlaskConical size={20} /></span>
+          <div>
+            <h1>Engineering Lab</h1>
+            <p>Circuits, instruments, numerical methods and measurement data in one workspace.</p>
           </div>
-
-          <p className="text-xs text-slate-400 flex items-center space-x-2 mt-2">
-            <BookOpen className="w-4 h-4" />
-
-            <span>
-              Circuit modelling · virtual instruments · numerical computation · experimental data
-            </span>
-          </p>
         </div>
+      </header>
 
-      </div>
-
-      {/* Primary workspaces */}
-
-      <div className="flex flex-wrap gap-3 border-b border-slate-500/20">
+      <nav className="eng-lab-tabs" role="tablist" aria-label="Lab workspaces">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            className="eng-lab-tab"
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-3 -mb-px border-b-2 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-primary-400 text-primary-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-200'}`}
           >
             {tab.icon}
             {tab.label}
           </button>
         ))}
-      </div>
+      </nav>
 
-      {/* Workspace orientation */}
-      <section className="eng-lab-guide" aria-live="polite">
-        <div className="eng-lab-guide-kicker">WORKSPACE GUIDE</div>
-        <div className="eng-lab-guide-copy">
-          {activeTab === 'simulations' ? (
-            <>
-              <h2>Build and investigate circuit models</h2>
-              <p>Search the circuit library for transient networks, RLC systems, semiconductor characteristics, rectifiers, filters and digital logic. Select a supported model to configure its parameters and inspect the computed response.</p>
-              <span><strong>Start here:</strong> Search for a circuit or choose a model from the library.</span>
-            </>
-          ) : activeTab === 'plotter' ? (
-            <>
-              <h2>Work with measurements and visualise results</h2>
-              <p>Define the axes and measured signals first. Give each signal a distinct colour, enter or import observations, then choose line, curve, grouped or stacked bars, pie, histogram and other visualisations.</p>
-              <span><strong>Workflow:</strong> Define variables → Enter observations → Choose a visualisation → Analyze and report.</span>
-            </>
-          ) : (
-            <>
-              <h2>Apply numerical methods</h2>
-              <p>Solve nonlinear equations, approximate definite integrals, differentiate functions and interpolate values with visible calculation traces.</p>
-              <span><strong>Start here:</strong> Select a method, enter the function and parameters, then calculate.</span>
-            </>
-          )}
-        </div>
-      </section>
+      <p className="eng-lab-hint" aria-live="polite">
+        <BookOpen size={14} />
+        {current.hint}
+      </p>
 
-      {/* Active engineering workspace */}
-      <div className="pt-2">
+      <div className="eng-lab-stage">
+        {activeTab === 'studio' && <CircuitStudio />}
         {activeTab === 'simulations' && <AdvancedLab />}
         {activeTab === 'plotter' && <CustomPlotterTab isDark={isDark} />}
         {activeTab === 'numerical' && <NumericalMethodsLab />}

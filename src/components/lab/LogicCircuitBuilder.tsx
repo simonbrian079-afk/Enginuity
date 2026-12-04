@@ -30,7 +30,7 @@ export const LogicCircuitBuilder: React.FC<{ dark: boolean }> = ({ dark }) => {
   const [stages, setStages] = useState<Stage[]>([{ id: 1, gate: 'AND', left: 'A', right: 'B' }]);
   const [output, setOutput] = useState('G1');
   const [inputCount, setInputCount] = useState<2 | 3>(2);
-  const panel = dark ? 'bg-[#111a23] border-white/10' : 'bg-white border-slate-200';
+  const panel = dark ? 'bg-[#0e0e10] border-white/10' : 'bg-white border-slate-200';
   const muted = dark ? 'text-slate-400' : 'text-slate-600';
   const sources: Source[] = inputCount === 3 ? ['A', 'B', 'C'] : ['A', 'B'];
   const sourceOptionsFor = (stageId: number) => [
@@ -55,7 +55,7 @@ export const LogicCircuitBuilder: React.FC<{ dark: boolean }> = ({ dark }) => {
     setOutput(`G${id}`);
   };
   const updateStage = (id: number, key: keyof Stage, value: string) => setStages(current => current.map(stage => stage.id === id ? { ...stage, [key]: value } as Stage : stage));
-  const select = (value: string, onChange: (value: string) => void, options: string[]) => <select value={value} onChange={event => onChange(event.target.value)} className={`rounded-md border px-2 py-1.5 text-xs ${dark ? 'bg-[#0b1219] border-white/15 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`}>{options.map(option => <option key={option}>{option}</option>)}</select>;
+  const select = (value: string, onChange: (value: string) => void, options: string[]) => <select value={value} onChange={event => onChange(event.target.value)} className={`rounded-md border px-2 py-1.5 text-xs ${dark ? 'bg-[#09090a] border-white/15 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`}>{options.map(option => <option key={option}>{option}</option>)}</select>;
   return <section className={`rounded-2xl border p-5 space-y-5 ${panel}`}>
     <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] uppercase tracking-[.16em] text-amber-400">Digital design bench</p><h3 className="mt-1 text-base font-semibold">Build a combinational logic circuit</h3><p className={`mt-1 text-xs ${muted}`}>Connect gate stages, choose the inputs and inspect the resulting Boolean behaviour.</p></div><div className="flex gap-2">{([2,3] as const).map(count => <button key={count} onClick={() => {setInputCount(count); setStages([{id:1,gate:'AND',left:'A',right:'B'}]);setOutput('G1');}} className={`rounded-lg border px-3 py-2 text-xs ${inputCount===count?'border-amber-400/50 bg-amber-400/10 text-amber-300':muted}`}>{count} inputs</button>)}</div></div>
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-4">
@@ -64,7 +64,7 @@ export const LogicCircuitBuilder: React.FC<{ dark: boolean }> = ({ dark }) => {
         <div className="flex flex-wrap items-center gap-3">
           <div className="grid gap-3">{sources.map(source=><div key={source} className="flex h-12 w-16 items-center justify-center rounded-lg border border-amber-400/35 bg-amber-400/10 font-mono text-sm text-amber-300">{source}</div>)}</div>
           <div className="text-amber-500/60">⟶</div>
-          <div className="flex flex-wrap items-center gap-2">{stages.map((stage,index)=><React.Fragment key={stage.id}><div className={`min-w-[150px] rounded-xl border p-3 ${dark?'border-amber-400/30 bg-[#1b1b19]':'border-amber-500/30 bg-white'}`}><div className="mb-2 text-[10px] uppercase tracking-wider text-amber-400">Gate G{stage.id}</div><div className="my-2 flex justify-center"><GateSymbol gate={stage.gate} dark={dark} /></div><div className={`mt-1 text-center text-[10px] ${muted}`}>{stage.left} · {stage.right}</div></div>{index<stages.length-1&&<span className="text-amber-500/60">⟶</span>}</React.Fragment>)}</div>
+          <div className="flex flex-wrap items-center gap-2">{stages.map((stage,index)=><React.Fragment key={stage.id}><div className={`min-w-[150px] rounded-xl border p-3 ${dark?'border-amber-400/30 bg-[#121214]':'border-amber-500/30 bg-white'}`}><div className="mb-2 text-[10px] uppercase tracking-wider text-amber-400">Gate G{stage.id}</div><div className="my-2 flex justify-center"><GateSymbol gate={stage.gate} dark={dark} /></div><div className={`mt-1 text-center text-[10px] ${muted}`}>{stage.left} · {stage.right}</div></div>{index<stages.length-1&&<span className="text-amber-500/60">⟶</span>}</React.Fragment>)}</div>
           <div className="rounded-lg border border-emerald-400/35 bg-emerald-400/10 px-4 py-3 font-mono text-sm text-emerald-300">Y = {output}</div>
         </div>
         <p className={`mt-4 text-[10px] ${muted}`}>Logical connection view · ideal Boolean gates · propagation delay is not modelled.</p>

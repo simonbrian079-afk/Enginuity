@@ -4,7 +4,6 @@ import { useTheme } from '../../lib/theme';
 import { UniversalGraph } from './UniversalGraph';
 import { LogicCircuitBuilder } from './LogicCircuitBuilder';
 import { CircuitSchematic } from './CircuitSchematic';
-import { CircuitEditor } from './CircuitEditor';
 import { exportLabReport, type ExperimentReportDetails } from '../../lib/graphUtils';
 import type { TableGraphConfig } from '../../types/lab';
 
@@ -337,7 +336,7 @@ export const AdvancedLab: React.FC = () => {
   ];
   const filteredCatalog = catalog.filter(item => `${item.title} ${item.description} ${item.keywords}`.toLowerCase().includes(search.trim().toLowerCase()));
 
-  const panel = dark ? 'bg-[#111a23]' : 'bg-white';
+  const panel = dark ? 'bg-[#0e0e10]' : 'bg-white';
   const line = dark ? 'border-white/10' : 'border-slate-200';
   const label = dark ? 'text-slate-400' : 'text-slate-600';
   const input = `w-full accent-amber-400 ${dark ? 'bg-transparent' : 'bg-slate-100'}`;
@@ -356,7 +355,7 @@ export const AdvancedLab: React.FC = () => {
           <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-amber-400">Simulation library</p><h2 className="mt-1 text-base font-semibold">Find an engineering model</h2><p className={`mt-1 text-xs ${label}`}>Search by circuit, device, system or experiment. Only models marked available can be run today.</p></div>
           <span className="text-[10px] text-slate-500">{filteredCatalog.length} matching models</span>
         </div>
-        <input aria-label="Search simulation models" value={search} onChange={event => setSearch(event.target.value)} placeholder="Try “Sallen–Key”, “NAND gate”, “rectifier”…" className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-amber-400 ${dark ? 'bg-[#0b1219] border-white/10 text-white placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-900'}`} />
+        <input aria-label="Search simulation models" value={search} onChange={event => setSearch(event.target.value)} placeholder="Try “Sallen–Key”, “NAND gate”, “rectifier”…" className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-amber-400 ${dark ? 'bg-[#09090a] border-white/10 text-white placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-900'}`} />
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
           {filteredCatalog.map(item => <button key={item.id} type="button" aria-pressed={item.module === module} disabled={!item.supported} onClick={() => item.module && setModule(item.module)} className={`eng-lab-model-card rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed ${item.module === module ? 'eng-lab-model-card-active border-amber-400/70 bg-amber-400/10' : dark ? 'border-white/10 hover:border-white/20' : 'border-slate-200 hover:border-amber-300'} ${!item.supported ? 'opacity-75' : ''}`}><span className="flex items-center justify-between gap-2"><strong className="text-xs font-semibold">{item.title}</strong><span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-wide ${item.supported ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-500/10 text-slate-500'}`}>{item.supported ? 'Available' : 'Planned'}</span></span><span className={`mt-2 block text-[11px] leading-relaxed ${label}`}>{item.description}</span></button>)}
           {!filteredCatalog.length && <p className={`col-span-full py-5 text-center text-xs ${label}`}>No matching model in the current library. Try a different term or browse the planned model families.</p>}
@@ -395,7 +394,7 @@ export const AdvancedLab: React.FC = () => {
             {module === 'filters' && <div className="space-y-2"><span className={`text-xs ${label}`}>Filter response</span><div className="flex gap-2">{(['low', 'high'] as const).map(value => <button key={value} onClick={() => setFilter(value)} className={`flex-1 rounded-lg py-2 text-xs ${filter === value ? 'bg-amber-500/15 text-amber-400' : dark ? 'bg-white/5 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>{value === 'low' ? 'Low-pass' : 'High-pass'}</button>)}</div></div>}
           </section>
           <div className="space-y-4 min-w-0">
-            {module === 'logic' ? <LogicCircuitBuilder dark={dark} /> : <>{['rc', 'rl', 'rlc', 'sallen-key', 'rectifier'].includes(module) ? <CircuitSchematic kind={module as 'rc' | 'rl' | 'rlc' | 'sallen-key' | 'rectifier'} dark={dark} resistance={resistance} capacitance={capacitance} inductance={inductance} gain={amplifierGain} frequency={frequency} /> : <CircuitEditor dark={dark} initialKind={module} />}<UniversalGraph config={result.config} /></>}
+            {module === 'logic' ? <LogicCircuitBuilder dark={dark} /> : <>{['rc', 'rl', 'rlc', 'sallen-key', 'rectifier'].includes(module) ? <CircuitSchematic kind={module as 'rc' | 'rl' | 'rlc' | 'sallen-key' | 'rectifier'} dark={dark} resistance={resistance} capacitance={capacitance} inductance={inductance} gain={amplifierGain} frequency={frequency} /> : null}<UniversalGraph config={result.config} /></>}
             {module !== 'logic' && <section className={`rounded-2xl p-5 ${panel}`}>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {result.metrics.map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}
@@ -435,7 +434,7 @@ export const AdvancedLab: React.FC = () => {
             ['methodology', 'Methodology', 'Describe the procedure or simulation approach.'],
             ['observations', 'Observations', 'Record notable readings, trends or behaviour.'],
             ['conclusion', 'Conclusion', 'Summarise what the results demonstrate.'],
-          ] as const).map(([key, title, placeholder]) => <label key={key} className={`block space-y-1.5 text-xs ${label}`}>{title}<textarea value={reportDetails[key]} onChange={event => setReportDetails(current => ({ ...current, [key]: event.target.value }))} rows={key === 'methodology' || key === 'observations' ? 3 : 2} placeholder={placeholder} className={`w-full resize-y rounded-lg border px-3 py-2.5 text-xs outline-none focus:border-amber-400 ${dark ? 'bg-[#0b1219] border-white/10 text-slate-100 placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-900'}`} /></label>)}
+          ] as const).map(([key, title, placeholder]) => <label key={key} className={`block space-y-1.5 text-xs ${label}`}>{title}<textarea value={reportDetails[key]} onChange={event => setReportDetails(current => ({ ...current, [key]: event.target.value }))} rows={key === 'methodology' || key === 'observations' ? 3 : 2} placeholder={placeholder} className={`w-full resize-y rounded-lg border px-3 py-2.5 text-xs outline-none focus:border-amber-400 ${dark ? 'bg-[#09090a] border-white/10 text-slate-100 placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-900'}`} /></label>)}
         </div>
         <div className={`flex justify-end border-t pt-3 ${line}`}><button type="button" onClick={downloadReport} className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-4 py-2.5 text-xs font-bold text-[#17130b] hover:bg-amber-300 transition-colors">Complete experiment report</button></div>
       </section>

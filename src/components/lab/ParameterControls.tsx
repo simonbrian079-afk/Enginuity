@@ -45,7 +45,7 @@ export const ParameterControls: React.FC<Props> = ({ params, onChange, experimen
   const modeOptions = experimentType === 'rc'
     ? [{ value: 'charging', label: 'Charging' }, { value: 'discharging', label: 'Discharging' }]
     : [{ value: 'energizing', label: 'Energizing' }, { value: 'de-energizing', label: 'De-energizing' }];
-  const surface = dark ? 'bg-[#111820] border-white/[0.07]' : 'bg-white border-slate-200';
+  const surface = dark ? 'bg-[#0e0e10] border-white/[0.07]' : 'bg-white border-slate-200';
   const input = `w-full bg-transparent text-sm font-mono outline-none ${dark ? 'text-slate-100' : 'text-slate-900'}`;
 
   return (
@@ -70,7 +70,7 @@ export const ParameterControls: React.FC<Props> = ({ params, onChange, experimen
         ))}
         <div className="sm:col-span-2">
           <label htmlFor="lab-mode" className="block text-xs font-medium text-slate-400 mb-2">Operating condition</label>
-          <select id="lab-mode" value={modeOptions.some(option => option.value === params.mode) ? params.mode : modeOptions[0].value} onChange={event => onChange({ ...params, mode: event.target.value as ExperimentParams['mode'] })} className={`w-full border-b py-2 text-sm outline-none ${dark ? 'bg-[#111820] border-white/15 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`}>
+          <select id="lab-mode" value={modeOptions.some(option => option.value === params.mode) ? params.mode : modeOptions[0].value} onChange={event => onChange({ ...params, mode: event.target.value as ExperimentParams['mode'] })} className={`w-full border-b py-2 text-sm outline-none ${dark ? 'bg-[#0e0e10] border-white/15 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`}>
             {modeOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </div>

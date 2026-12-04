@@ -24,7 +24,7 @@ export const CircuitSchematic: React.FC<Props> = ({ kind, dark, resistance, capa
   const isRectifier = kind === 'rectifier';
   const isRC = kind === 'rc' || kind === 'filters';
   const title = isSallen ? 'Sallen–Key active low-pass' : isRectifier ? 'Bridge rectifier' : isRLC ? 'Series RLC network' : isRL ? 'Series RL network' : 'RC network';
-  return <section className={`rounded-2xl border p-4 sm:p-5 ${dark?'border-white/10 bg-[#10161d]':'border-slate-200 bg-white'}`}>
+  return <section className={`rounded-2xl border p-4 sm:p-5 ${dark?'border-white/10 bg-[#0e0e10]':'border-slate-200 bg-white'}`}>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] uppercase tracking-[.16em] text-amber-400">Circuit topology</p><h3 className="mt-1 text-sm font-semibold">{title}</h3></div><span className={`text-[10px] ${dark?'text-slate-500':'text-slate-400'}`}>IEC-style teaching symbols</span></div>
     <div className="overflow-x-auto"><svg viewBox="0 0 760 260" role="img" aria-label={`${title} circuit schematic with resistor, capacitor and semiconductor symbols`} className="w-full min-w-[580px]" style={{maxHeight:270}}>
       <defs><marker id="schematic-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill={gold}/></marker></defs>
@@ -35,7 +35,7 @@ export const CircuitSchematic: React.FC<Props> = ({ kind, dark, resistance, capa
         <Capacitor x={205} y={182} color={gold}/><Capacitor x={330} y={182} color={gold}/>
         <Ground x={205} y={222} color={wire}/><Ground x={330} y={222} color={wire}/>
         <path d="M440 112 H510 V55 H620 V112 M440 112 V132" stroke={wire} strokeWidth="2" fill="none"/>
-        <path d="M440 132 L500 162 L440 192 Z" fill={dark?'#202a34':'#f3f4f6'} stroke={gold} strokeWidth="2"/>
+        <path d="M440 132 L500 162 L440 192 Z" fill={dark?'#17171a':'#f3f4f6'} stroke={gold} strokeWidth="2"/>
         <path d="M500 162 H620 V112 M440 150 H425 M440 176 H425 M425 150 H385 V222 M425 176 H395 V55 H510" stroke={wire} strokeWidth="2" fill="none"/>
         <path d="M385 222 h20 m-16 5 h12 m-8 5 h4" stroke={wire} strokeWidth="1.5"/>
         <path d="M620 112 H700" stroke={gold} strokeWidth="2.5" markerEnd="url(#schematic-arrow)"/>
