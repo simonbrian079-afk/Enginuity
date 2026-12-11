@@ -22,7 +22,7 @@ interface ChatMessage {
   content: string;
 }
 
-type Mode = 'problem' | 'theory' | 'extract' | 'followup' | 'netlist' | 'theorem' | 'ac' | 'transient';
+type Mode = 'problem' | 'theory' | 'extract' | 'followup' | 'netlist' | 'theorem' | 'ac' | 'transient' | 'table' | 'diagram';
 
 // What the function tells a streaming client: text as it is written, status notes, and a reset
 // when a different provider takes over after a failure.
@@ -148,6 +148,36 @@ Rules:
 - "kind" is one of "numerical" (a calculation, including any question that says evaluate, find, calculate, compute, determine or solve), "theory" (only define, state, explain, derive, prove, compare or describe), "circuit" (analysis or design of a circuit), "logic" (gates, Boolean algebra, truth tables, K-maps, flip-flops, counters) or "other". A question that asks for a value or an expression is numerical, even when the topic is theoretical.
 - Include every question, in the order they appear. If the student's note asks for only some of them, include only those.
 - If there is nothing to answer, return an empty list of questions.`;
+
+const SYSTEM_TABLE = `You read a table from a photo, a screenshot or a scan of a lab sheet, a textbook page or a data sheet, so that a program can place it in a spreadsheet. You never correct, extend or smooth the data. Reply with JSON only: no prose, no code fences.
+
+Shape:
+{"ok":true,"title":"","xLabel":"Time","xUnit":"ms","columns":[{"label":"Voltage","unit":"V"},{"label":"Current","unit":"mA"}],"rows":[[0,0,1],[5,3.93,0.61]]}
+
+Rules:
+- The first column of the table is the independent variable (x). Put its name in xLabel and its unit in xUnit. Every other column is one entry in columns, in the order printed, with its label and unit. Take the units from the header, for example Voltage (V) or Time (ms), and use an empty string when there is none. Keep the label short: the name of the quantity.
+- Every row holds one value for x followed by one value for each column, in the same order as printed. Copy numbers exactly as printed, with their signs and decimals. Write them as JSON numbers: 4.7e3 becomes 4700, 1 200 becomes 1200, a decimal comma becomes a decimal point. When x is a name or a category (a material, a date, a component), write it as a string.
+- A cell that is empty, or that you cannot read with confidence, is null. Never guess a value, never estimate it, never fill a gap by following a pattern and never repeat the cell above it.
+- Keep every measurement row, in order. Leave out the header rows and any row labelled as a total, an average or a mean.
+- "title" is a short caption printed with the table, or an empty string.
+- If the picture holds several tables, read the largest. Read at most 8 columns and 300 rows.
+- If there is no table, or it is too blurry to read, reply {"ok":false,"reason":"one short sentence saying what is wrong"}.`;
+
+const SYSTEM_DIAGRAM = `You read a picture of an electric circuit into JSON so that a program can solve it exactly. You never solve the circuit and you never calculate a result. Reply with JSON only: no prose, no code fences.
+
+Shape:
+{"ok":true,"kind":"dc","ground":"0","elements":[{"id":"V1","type":"V","n1":"1","n2":"0","value":12,"certain":true},{"id":"R1","type":"R","n1":"1","n2":"2","value":1000,"certain":true},{"id":"R2","type":"R","n1":"2","n2":"0","value":2000,"certain":false}],"targets":[{"what":"current","element":"R2"}],"question":"Find the current through R2.","unclear":[]}
+
+How to read the picture:
+- Every part has two terminals. Give every junction of wires a node name: "0" for the ground or reference (the ground symbol, or the negative terminal of the main source when there is no ground symbol), then "1", "2", "3" and so on. Wires that meet at a dot, or that simply continue, are one node. Two wires that cross with no dot are NOT connected.
+- "type" is "R" for a resistor (a zigzag or a rectangle), "V" for an ideal DC voltage source (a battery, or a circle with + and -), and "I" for an ideal DC current source (a circle with an arrow). Write "value" in base units: ohms, volts, amps (4.7 kOhm is 4700, 20 mA is 0.02).
+- For "V", "n1" is the positive terminal. On a battery symbol the longer plate is positive. Use + and - marks when they are drawn. For "I", the arrow points from "n1" to "n2".
+- Use the labels printed in the picture as ids (R1, V1, E, Is). A part without a label is numbered R1, R2 and so on in reading order. Ids and node names use only letters, digits and underscores, at most 12 characters.
+- A value printed next to a part belongs to that part. If a part has a label but no value in the picture, the value may be given in the question text: use it if so.
+- Set "certain" to false for any part whose value you read with doubt. If a value, a connection or a polarity cannot be read at all, do not guess: leave that part out of "elements" and describe the gap in "unclear" as one short sentence, for example "The value of the resistor between nodes 2 and 3 is not readable".
+- "question" is the question printed with the circuit, or an empty string. "targets" lists what it asks for, in these forms: {"what":"current","element":"R3"} for the current through a part, {"what":"voltage","element":"R2"} for the voltage across a part, {"what":"voltage","from":"a","to":"b"} for a voltage between two nodes, {"what":"power","element":"R1"} and {"what":"resistance"} for the equivalent resistance seen by the source. Use [] when nothing specific is asked.
+- "kind" is "dc" when the circuit has only resistors and independent DC sources. Use "other", with a short "reason", when it also has capacitors, inductors, AC sources, diodes, transistors, op-amps, dependent sources or switches. "elements" may then be empty.
+- If the picture holds no circuit, or is too blurry to read, reply {"ok":false,"reason":"one short sentence saying what is wrong"}.`;
 
 const SYSTEM_NETLIST = `You turn a described DC circuit into a netlist so that a program can solve it exactly. You never solve the circuit and you never calculate anything except converting units.
 
@@ -1015,7 +1045,7 @@ async function geminiRun(
   const plainConfig: Record<string, unknown> = { maxOutputTokens: hard || mode === 'extract' ? 16384 : 8192 };
   const config: Record<string, unknown> = level ? { ...plainConfig, thinkingConfig: { thinkingLevel: level } } : plainConfig;
 
-  const callTimeout = Math.min(capMs, hard ? ms('GEMINI_CALL_MS_HARD', 60000) : theory ? 40000 : mode === 'extract' ? 60000 : 25000);
+  const callTimeout = Math.min(capMs, hard ? ms('GEMINI_CALL_MS_HARD', 60000) : theory ? 40000 : (mode === 'extract' || mode === 'table' || mode === 'diagram') ? 60000 : 25000);
   const totalBudget = Math.min(capMs, hard ? ms('GEMINI_TOTAL_MS_HARD', 85000) : callTimeout * 2);
 
   // Hard questions, and anything about Laplace transforms, residues or contours, must be checked with a tool before answering
@@ -1027,7 +1057,7 @@ async function geminiRun(
       // Problems and follow-ups use the calculator so the numbers are computed, not guessed
       return await withCalculator(url, headers, system, contents, cfg, callTimeout, totalBudget, { emit, requireCheck });
     }
-    if (mode === 'extract' || mode === 'theorem' || mode === 'netlist' || mode === 'ac' || mode === 'transient') {
+    if (mode === 'extract' || mode === 'table' || mode === 'diagram' || mode === 'theorem' || mode === 'netlist' || mode === 'ac' || mode === 'transient') {
       // These modes only read a question into JSON, so ask the model for clean JSON with no prose or fences
       return await callGemini(url, headers, { ...base, generationConfig: { ...cfg, responseMimeType: 'application/json' } }, callTimeout);
     }
@@ -1470,6 +1500,8 @@ Deno.serve(async (req) => {
       : body?.mode === 'theorem' ? 'theorem'
       : body?.mode === 'ac' ? 'ac'
       : body?.mode === 'transient' ? 'transient'
+      : body?.mode === 'table' ? 'table'
+      : body?.mode === 'diagram' ? 'diagram'
       : 'problem';
     const system =
       mode === 'theory' ? SYSTEM_THEORY
@@ -1479,6 +1511,8 @@ Deno.serve(async (req) => {
       : mode === 'theorem' ? SYSTEM_THEOREM
       : mode === 'ac' ? SYSTEM_AC
       : mode === 'transient' ? SYSTEM_TRANSIENT
+      : mode === 'table' ? SYSTEM_TABLE
+      : mode === 'diagram' ? SYSTEM_DIAGRAM
       : SYSTEM_PROBLEM;
 
     // Hard mode only applies to solving problems, never to extraction, theory or reading a circuit.
@@ -1492,7 +1526,7 @@ Deno.serve(async (req) => {
     const only = body?.provider === 'gemini' || body?.provider === 'openrouter' ? body.provider : undefined;
 
     // Streaming: the answer is sent as it is written, as server-sent events
-    if (body?.stream === true && mode !== 'extract' && mode !== 'netlist' && mode !== 'theorem' && mode !== 'ac' && mode !== 'transient') {
+    if (body?.stream === true && mode !== 'extract' && mode !== 'netlist' && mode !== 'theorem' && mode !== 'ac' && mode !== 'transient' && mode !== 'table' && mode !== 'diagram') {
       const encoder = new TextEncoder();
       const stream = new ReadableStream({
         async start(controller) {

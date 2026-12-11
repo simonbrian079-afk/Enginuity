@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { RotateCcw, Trash2 } from 'lucide-react';
+import { ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useTheme } from '../../lib/theme';
+import ImageAnalyzer from '../ImageAnalyzer';
+import { StudioSolve } from './StudioSolve';
+import { readingToStudioDoc, type CircuitReading } from '../../lib/circuitImage';
+import { runImagePipeline, type PipelineResult } from '../../lib/pipeline';
+import { saveHistory } from '../../lib/supabase';
 import {
   OHM, buildNodes, describeNodes, fmtPhasor, fmtSI, parseSI, pinsOf, runSweep, runTransient,
   solveCircuit, suggestStopTime, terminalPos,
@@ -291,7 +296,7 @@ function sweepInsights(d: SweepResult): string[] {
 }
 
 // ---------------------------------------------------------------- main
-export function CircuitStudio() {
+export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: PipelineResult) => void } = {}) {
   const initial = useMemo(loadInitial, []);
   const [doc, setDoc] = useState<Doc>(initial.doc);
   const docRef = useRef<Doc>(initial.doc);
@@ -302,6 +307,10 @@ export function CircuitStudio() {
   const [wireFrom, setWireFrom] = useState<string | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [picture, setPicture] = useState<File | null>(null);
+  const [pictureMsg, setPictureMsg] = useState('');
+  const [pictureBusy, setPictureBusy] = useState(false);
   const drag = useRef<{ id: string; gx: number; gy: number; ox: number; oy: number; moved: boolean } | null>(null);
 
   const apply = (fn: (d: Doc) => Doc, record = true) => {
@@ -407,11 +416,63 @@ export function CircuitStudio() {
     setWireFrom(null);
     setTool('select');
   };
+  // a circuit built from a netlist replaces the canvas in one undoable step
+  const loadDoc = (next: Doc) => {
+    apply(() => next);
+    setSetting({ analysis: 'dc' });
+    setSel(null);
+    setWireFrom(null);
+    setTool('select');
+  };
   const clearAll = () => {
     if (doc.parts.length && !window.confirm('Clear the whole circuit?')) return;
     apply(() => ({ parts: [], wires: [] }));
     setSel(null);
     setWireFrom(null);
+  };
+
+  // ----- circuit pictures
+  const choosePicture = (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { setPictureMsg('Choose an image file (PNG or JPG).'); return; }
+    setPictureMsg('');
+    setPicture(file);
+  };
+  // the reading was confirmed: build it in the editor, ready for DC, AC, frequency and transient analysis
+  const openReading = (reading: CircuitReading) => {
+    apply(() => readingToStudioDoc(reading));
+    setSetting({ analysis: 'dc' });
+    setSel(null);
+    setWireFrom(null);
+    setTool('select');
+    setPicture(null);
+    setPictureMsg('Loaded from the picture. Drag the parts to tidy the layout; the connections are exactly as read.');
+  };
+  // the reading was confirmed and solved exactly: the full working opens in the solution workspace
+  const pictureSolved = (query: string, result: PipelineResult) => {
+    void saveHistory({ query, result: result.solution });
+    setPicture(null);
+    setPictureMsg('');
+    onSolve?.(query, result);
+  };
+  // capacitors, inductors, AC and other parts the exact reader does not cover go to the general solver
+  const pictureFallback = async (why: string) => {
+    const file = picture;
+    setPicture(null);
+    if (!file) return;
+    if (!onSolve) { setPictureMsg(why); return; }
+    setPictureMsg(why + ' Using the general solver instead.');
+    setPictureBusy(true);
+    try {
+      const { query, result } = await runImagePipeline(file);
+      void saveHistory({ query, result: result.solution });
+      setPictureMsg('');
+      onSolve(query, result);
+    } catch (err) {
+      setPictureMsg(err instanceof Error && err.message ? err.message : 'That image could not be read. Try a clearer, straight-on photo.');
+    } finally {
+      setPictureBusy(false);
+    }
   };
 
   // ----- pointer handling
@@ -557,6 +618,8 @@ export function CircuitStudio() {
           ))}
         </div>
         <div className="cs-actions">
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { choosePicture(e.target.files?.[0]); e.target.value = ''; }} />
+          <button type="button" className="cs-btn" onClick={() => fileRef.current?.click()} disabled={pictureBusy} title="Read a circuit from a photo or screenshot"><ImagePlus size={14} />From picture</button>
           <select className="cs-select" value="" aria-label="Load an example" onChange={(e) => { loadPreset(e.target.value); }}>
             <option value="">Load an example</option>
             {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -567,6 +630,11 @@ export function CircuitStudio() {
           <button type="button" className="cs-btn quiet" onClick={clearAll}>Clear</button>
         </div>
       </div>
+
+      {pictureMsg && <p className="cs-note" role="status">{pictureMsg}</p>}
+      {picture && (
+        <ImageAnalyzer image={picture} onSolved={pictureSolved} onFallback={pictureFallback} onEdit={openReading} onCancel={() => setPicture(null)} />
+      )}
 
       <div className="cs-main">
         <div className="cs-canvas" tabIndex={0}>
@@ -850,6 +918,8 @@ export function CircuitStudio() {
           );
         })()}
       </section>
+
+      <StudioSolve doc={doc} nodes={nodesInfo} nodeOf={nodeMap.nodeOf} onLoad={loadDoc} onSolve={onSolve} />
     </div>
   );
 }

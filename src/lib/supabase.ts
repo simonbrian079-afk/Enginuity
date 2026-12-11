@@ -71,10 +71,26 @@ export async function getHistory(): Promise<HistoryEntry[]> {
     .from('enginuity_history')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(50);
+    .limit(200);
   if (error) {
     console.error('History load error:', error);
     return [];
   }
   return data ?? [];
+}
+
+// Returns null on success, or a reason. "not-allowed" means the table has no delete policy for the signed-in user.
+export async function deleteHistory(id: string): Promise<string | null> {
+  const { data, error } = await supabase.from('enginuity_history').delete().eq('id', id).select('id');
+  if (error) return error.message;
+  return data && data.length ? null : 'not-allowed';
+}
+
+export async function clearHistory(): Promise<string | null> {
+  const { data: userData } = await supabase.auth.getUser();
+  const userId = userData.user?.id;
+  if (!userId) return 'You are not signed in.';
+  const { data, error } = await supabase.from('enginuity_history').delete().eq('user_id', userId).select('id');
+  if (error) return error.message;
+  return data && data.length ? null : 'not-allowed';
 }

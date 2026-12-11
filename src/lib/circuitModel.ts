@@ -826,44 +826,6 @@ export function buildCircuitModel(query: string, source: 'text' | 'image' = 'tex
   };
 }
 
-// ── Mock image model ─────────────────────────────────────────────────────────
-
-export function buildMockImageModel(): CircuitModel {
-  const configs: CircuitModel[] = [
-    {
-      id: uid(), circuitType: 'rc_charging', configuration: 'series',
-      components: [
-        { id: 'V1', type: 'voltage_source', value: 5, unit: 'V', label: '5 V' },
-        { id: 'R1', type: 'resistor', value: 1000, unit: 'Ω', label: '1 kΩ' },
-        { id: 'C1', type: 'capacitor', value: 100e-6, unit: 'F', label: '100 µF' },
-      ],
-      sourceVoltage: 5, sourceCurrent: null, frequency: null,
-      domain: 'transient', rawQuery: '[image input]', confidence: 0.82, source: 'image', parseError: null,
-    },
-    {
-      id: uid(), circuitType: 'dc_series', configuration: 'series',
-      components: [
-        { id: 'V1', type: 'voltage_source', value: 12, unit: 'V', label: '12 V' },
-        { id: 'R1', type: 'resistor', value: 330, unit: 'Ω', label: '330 Ω' },
-        { id: 'R2', type: 'resistor', value: 220, unit: 'Ω', label: '220 Ω' },
-      ],
-      sourceVoltage: 12, sourceCurrent: null, frequency: null,
-      domain: 'DC', rawQuery: '[image input]', confidence: 0.78, source: 'image', parseError: null,
-    },
-    {
-      id: uid(), circuitType: 'dc_parallel', configuration: 'parallel',
-      components: [
-        { id: 'V1', type: 'voltage_source', value: 9, unit: 'V', label: '9 V' },
-        { id: 'R1', type: 'resistor', value: 100, unit: 'Ω', label: '100 Ω' },
-        { id: 'R2', type: 'resistor', value: 200, unit: 'Ω', label: '200 Ω' },
-      ],
-      sourceVoltage: 9, sourceCurrent: null, frequency: null,
-      domain: 'DC', rawQuery: '[image input]', confidence: 0.74, source: 'image', parseError: null,
-    },
-  ];
-  return configs[Math.floor(Math.random() * configs.length)];
-}
-
 export function circuitTypeLabel(ct: CircuitType): string {
   const map: Record<CircuitType, string> = {
     dc_series: 'DC Series Circuit',

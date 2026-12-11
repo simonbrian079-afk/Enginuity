@@ -11,6 +11,8 @@ import { solveBasicCircuit } from './leanCircuits';
 import { looksLikeTheorem, solveWithTheorem } from './theoremSolve';
 import { looksLikeAC, solveWithAC } from './acSolve';
 import { solveWithDC, enrichBasic } from './dcSolve';
+import { solveDigital } from './digitalSolve';
+import { solveEngineering } from './engSolve';
 import { looksLikeTransient, solveWithTransient } from './transientSolve';
 
 export interface PipelineResult {
@@ -45,7 +47,12 @@ const HARD_MATH =
   /∮|\bcomplex\s+analysis\b|\b(residues?|contour|laurent|cauchy|analytic|holomorphic|singularit\w*|conformal|m[oö]bius|branch\s+cut|harmonic\s+conjugate)\b|\bz\s*[=^()+\-\/]|\bf\s*\(\s*z\s*\)/i;
 
 export function isHardMath(query: string): boolean {
-  return HARD_MATH.test(query);
+  if (!HARD_MATH.test(query)) return false;
+  // Real complex-analysis wording always counts
+  if (/∮|\bcomplex\s+analysis\b|\b(?:residues?|contour|laurent|cauchy|analytic|holomorphic|singularit\w*|conformal|m[oö]bius|branch\s+cut|harmonic\s+conjugate)\b/i.test(query)) return true;
+  // Otherwise only a lowercase z counts, and not in an electrical problem: "Z = 3 + j4 Ω" is an impedance
+  const electrical = /Ω|\bohms?\b|\bimpedance\b|\bphasor\b|\b(?:volt|amp|farad|henr)\w*|\b\d+(?:\.\d+)?\s*[kKmMµu]?[VAFH]\b|\bj\s*\d|\d\s*j\b/.test(query);
+  return !electrical && /(?<![A-Za-z0-9])(?:z\s*[=^()+\-\/]|f\s*\(\s*z\s*\))/.test(query);
 }
 
 // Inside a paper, only the genuinely heavy questions get the slow, careful treatment.
@@ -352,6 +359,17 @@ export async function runTextPipeline(
   }
 
   const model = buildCircuitModel(query, 'text');
+
+  // Number systems and Boolean logic: truth tables, minterms, Karnaugh-style minimising, base conversion, two's complement.
+  // The program solves these exactly, so no AI round trip is needed. Anything it cannot read carries on down the pipeline.
+  if (options.hint !== 'theory') {
+    const digital = solveDigital(query);
+    if (digital) return { model, solution: digital };
+    // Op-amps, BJT bias, filters, resonance, transformers, induction motors, three-phase power, control systems
+    const engineering = solveEngineering(query);
+    if (engineering) return { model, solution: engineering };
+  }
+
   const hard = options.hard ?? isHardMath(query);
   const partial = options.onPartial
     ? (solution: SolveResult) => options.onPartial?.({ model, solution })

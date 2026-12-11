@@ -11,8 +11,11 @@ import {
   Globe,
   PenLine,
   ExternalLink,
+  Copy,
+  Check,
 } from 'lucide-react';
 import katex from 'katex';
+import { localEntities } from '../lib/localFormulas';
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -92,7 +95,7 @@ function useAssets() {
 
 // Faint ruled-notebook lines behind the formal statement.
 const ruled = (isDark: boolean): React.CSSProperties => {
-  const line = isDark ? 'rgba(148,163,184,0.16)' : 'rgba(99,102,241,0.2)';
+  const line = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.08)';
   return {
     backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent 27px, ${line} 27px, ${line} 28px)`,
     lineHeight: '28px',
@@ -328,6 +331,31 @@ function Label({
   );
 }
 
+function CopyTex({ latex }: { latex: string }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(latex);
+      setDone(true);
+      window.setTimeout(() => setDone(false), 1400);
+    } catch {
+      /* clipboard blocked: nothing to do */
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      title="Copy as LaTeX"
+      aria-label="Copy formula as LaTeX"
+      className="ml-2 inline-flex items-center gap-1 align-middle text-[11px] font-medium opacity-60 transition-opacity hover:opacity-100"
+    >
+      {done ? <Check size={11} /> : <Copy size={11} />}
+      {done ? 'Copied' : 'LaTeX'}
+    </button>
+  );
+}
+
 function FormulaDisplay({
   expression,
   isDark,
@@ -343,14 +371,14 @@ function FormulaDisplay({
     <div className="space-y-1.5">
       {label && (
         <Label hw={hw} className={isDark ? 'text-slate-400' : 'text-slate-500'}>
-          {label}
+          {label}<CopyTex latex={toLatex(expression)} />
         </Label>
       )}
       <div
         className={`px-4 py-4 rounded-xl border overflow-x-auto flex justify-center items-center ${
           isDark
-            ? 'bg-dark-900/90 border-primary-500/30 text-primary-200'
-            : 'bg-primary-50/70 border-primary-200 text-primary-900 shadow-inner'
+            ? 'bg-black/20 border-white/10 text-slate-100'
+            : 'bg-slate-50/80 border-slate-200 text-slate-900'
         }`}
       >
         {/* The wobble filter is a faint pen-drawn warp; turn it off with the toggle */}
@@ -607,6 +635,13 @@ const CANONICAL_TEXTBOOK_ENTITIES: KnowledgeEntity[] = [
 
 const normalizeString = (str: string) => (str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+// The verified textbook entries first, then everything in the local formula library that they do not already cover
+const LOCAL_LIBRARY: KnowledgeEntity[] = (() => {
+  const key = (s: string) => normalizeString(s).replace(/(law|theorem|equation)$/, '');
+  const seen = new Set(CANONICAL_TEXTBOOK_ENTITIES.map((c) => key(c.title || '')));
+  return [...CANONICAL_TEXTBOOK_ENTITIES, ...(localEntities as KnowledgeEntity[]).filter((e) => !seen.has(key(e.title || '')))];
+})();
+
 function hostOf(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
@@ -664,19 +699,22 @@ function normalizeWebEntity(raw: any, sources: any, grounded = true): KnowledgeE
 /* Entity card (used for library results and web results)              */
 /* ------------------------------------------------------------------ */
 
-function EntityCard({ item, isDark, hw }: { item: KnowledgeEntity; isDark: boolean; hw: boolean }) {
+function EntityCard({ item, isDark, hw, compact = false }: { item: KnowledgeEntity; isDark: boolean; hw: boolean; compact?: boolean }) {
   const title = item.title || item.name || 'Untitled Entity';
   const bodyContent = item.definition || item.description || item.content;
   const variables: Variable[] = Array.isArray(item.variables) ? item.variables : [];
   const otherForms: FormulaForm[] = Array.isArray(item.other_forms) ? item.other_forms : [];
   const sources: SourceLink[] = Array.isArray(item.sources) ? item.sources : [];
   const example = item.example;
+  const [showEx, setShowEx] = useState(false);
+  const [open, setOpen] = useState(!compact);
+  const hasMore = !!(bodyContent || variables.length > 0 || (example && (example.steps?.length || example.result)));
 
   const body: React.CSSProperties | undefined = hw ? { fontFamily: HAND_BODY } : undefined;
   const muted = isDark ? 'text-slate-400' : 'text-slate-500';
   const text = isDark ? 'text-slate-300' : 'text-slate-700';
-  const ink = isDark ? 'text-primary-300' : 'text-primary-800';
-  const panel = isDark ? 'bg-dark-900/50 border-white/5' : 'bg-slate-50 border-slate-200';
+  const ink = isDark ? 'text-slate-100' : 'text-slate-800';
+  const panel = isDark ? 'bg-white/[0.025] border-white/[0.07]' : 'bg-white/60 border-slate-200';
 
   const primaryLabel = item.formula_label || (item.differential_form ? 'Integral form' : undefined);
 
@@ -684,8 +722,8 @@ function EntityCard({ item, isDark, hw }: { item: KnowledgeEntity; isDark: boole
     <div
       className={`p-6 rounded-2xl border flex flex-col justify-between space-y-4 ${
         isDark
-          ? 'bg-dark-800/60 border-white/10 backdrop-blur-sm text-slate-200'
-          : 'bg-white border-slate-200 text-slate-800 shadow-sm'
+          ? 'bg-white/[0.03] border-white/[0.08] backdrop-blur-md text-slate-200'
+          : 'bg-white/75 border-slate-200 backdrop-blur-md text-slate-800'
       }`}
     >
       <div className="space-y-4">
@@ -695,8 +733,8 @@ function EntityCard({ item, isDark, hw }: { item: KnowledgeEntity; isDark: boole
             <span
               className={`px-2.5 py-1 rounded-md border font-semibold ${
                 isDark
-                  ? 'bg-primary-500/10 text-primary-400 border-primary-500/30'
-                  : 'bg-primary-100 text-primary-800 border-primary-300'
+                  ? 'bg-white/[0.06] text-slate-300 border-white/15'
+                  : 'bg-slate-100 text-slate-700 border-slate-300'
               }`}
             >
               {item.type}
@@ -713,7 +751,7 @@ function EntityCard({ item, isDark, hw }: { item: KnowledgeEntity; isDark: boole
                 isDark ? 'border-white/10 text-slate-300' : 'border-slate-200 text-slate-600'
               }`}
             >
-              {item.unverified ? 'Not checked online, verify before using' : <><Globe size={12} /> From the web</>}
+              {item.unverified ? <><AlertCircle size={12} /> Not checked online, verify before using</> : <><Globe size={12} /> From the web</>}
             </span>
           )}
         </div>
@@ -735,7 +773,7 @@ function EntityCard({ item, isDark, hw }: { item: KnowledgeEntity; isDark: boole
               viewBox="0 0 110 8"
               fill="none"
               aria-hidden="true"
-              className={isDark ? 'text-primary-400' : 'text-primary-500'}
+              className={isDark ? 'text-slate-400' : 'text-slate-500'}
             >
               <path
                 d="M2 5 C 12 0, 18 8, 28 4 S 46 1, 56 5 S 76 8, 88 3 S 102 3, 108 5"
@@ -765,6 +803,13 @@ function EntityCard({ item, isDark, hw }: { item: KnowledgeEntity; isDark: boole
           ))}
         </div>
 
+        {hasMore && (
+          <button type="button" className="fe-more" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+            {open ? 'Hide details' : 'Show details'}
+          </button>
+        )}
+        {open && (
+          <>
         {/* Formal statement on ruled paper */}
         {bodyContent && (
           <div className={`px-4 pt-3 pb-2 rounded-xl border space-y-1 ${panel}`}>
@@ -801,6 +846,17 @@ function EntityCard({ item, isDark, hw }: { item: KnowledgeEntity; isDark: boole
 
         {/* Worked example */}
         {example && (example.steps?.length || example.result) && (
+          <button
+            type="button"
+            onClick={() => setShowEx((v) => !v)}
+            aria-expanded={showEx}
+            className={`text-sm underline underline-offset-4 ${isDark ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900'}`}
+            style={body}
+          >
+            {showEx ? 'Hide worked example' : 'Show worked example'}
+          </button>
+        )}
+        {example && showEx && (example.steps?.length || example.result) && (
           <div className={`rounded-xl border p-4 space-y-2 ${panel}`}>
             <Label hw={hw} className={muted}>
               Worked example
@@ -825,7 +881,7 @@ function EntityCard({ item, isDark, hw }: { item: KnowledgeEntity; isDark: boole
               <p
                 key={i}
                 className={`text-[14px] pl-3 border-l-2 ${text} ${
-                  isDark ? 'border-primary-500/40' : 'border-primary-300'
+                  isDark ? 'border-white/20' : 'border-slate-300'
                 }`}
                 style={body}
               >
@@ -835,7 +891,7 @@ function EntityCard({ item, isDark, hw }: { item: KnowledgeEntity; isDark: boole
             {example.result && (
               <div
                 className={`inline-block mt-1 px-3 py-1.5 border-2 text-[15px] ${
-                  isDark ? 'border-primary-400 text-primary-300' : 'border-primary-600 text-primary-800'
+                  isDark ? 'border-slate-300 text-slate-100' : 'border-slate-700 text-slate-900'
                 }`}
                 style={{ borderRadius: '14px 10px 16px 9px / 10px 15px 9px 14px', ...body }}
               >
@@ -846,6 +902,8 @@ function EntityCard({ item, isDark, hw }: { item: KnowledgeEntity; isDark: boole
               </div>
             )}
           </div>
+        )}
+          </>
         )}
       </div>
 
@@ -870,7 +928,7 @@ function EntityCard({ item, isDark, hw }: { item: KnowledgeEntity; isDark: boole
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`inline-flex items-center gap-1 underline underline-offset-2 ${
-                    isDark ? 'text-primary-400' : 'text-primary-700'
+                    isDark ? 'text-slate-400' : 'text-slate-600'
                   }`}
                 >
                   {s.title}
@@ -907,6 +965,17 @@ export const FormulaEngine: React.FC = () => {
   const webReqId = useRef(0);
   const [webDetail, setWebDetail] = useState<string | null>(null);
   const webCache = useRef<Map<string, KnowledgeEntity>>(new Map());
+  const searchRef = useRef<HTMLInputElement>(null);
+  // press / anywhere on the page to jump to the search box
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+      if (e.key === '/' && !typing) { e.preventDefault(); searchRef.current?.focus(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Library search: textbook entries first, then database rows
   useEffect(() => {
@@ -917,10 +986,13 @@ export const FormulaEngine: React.FC = () => {
       setError(null);
 
       const q = searchQuery.toLowerCase().trim();
-      const localFiltered = CANONICAL_TEXTBOOK_ENTITIES.filter((item) => {
+      const localFiltered = LOCAL_LIBRARY.filter((item) => {
         const matchesDiscipline = selectedDiscipline === 'All' || item.discipline === selectedDiscipline;
-        const matchesSearch =
-          !q || [item.title, item.definition, item.discipline, item.id].some((t) => t?.toLowerCase().includes(q));
+        const hay = [item.title, item.definition, item.discipline, item.id, item.topic, item.formula_expression, ...(Array.isArray(item.tags) ? item.tags : [])]
+          .join(' ')
+          .toLowerCase()
+          .replace(/['\u2019]/g, '');
+        const matchesSearch = !q || q.replace(/['\u2019]/g, '').split(/\s+/).every((w) => hay.includes(w));
         return matchesDiscipline && matchesSearch;
       });
 
@@ -946,7 +1018,7 @@ export const FormulaEngine: React.FC = () => {
         const dbRows = data
           .filter((dbItem: KnowledgeEntity) => {
             const dbTitle = normalizeString(dbItem.title || dbItem.name || '');
-            return !CANONICAL_TEXTBOOK_ENTITIES.some((c) => {
+            return !LOCAL_LIBRARY.some((c) => {
               const cTitle = normalizeString(c.title || '');
               return cTitle === dbTitle || (cTitle.includes(dbTitle) && dbTitle.length > 5);
             });
@@ -1034,17 +1106,20 @@ export const FormulaEngine: React.FC = () => {
   // Nothing in the library? Search the web automatically after a short pause.
   useEffect(() => {
     const q = searchQuery.trim();
-    if (loading || q.length < 4 || formulas.length > 0) return;
+    if (loading || q.length < 4 || formulas.length > 0 || webLoading || webResult || webError) return;
     const t = setTimeout(lookupWeb, 900);
     return () => clearTimeout(t);
-  }, [searchQuery, selectedDiscipline, loading, formulas.length]);
+  }, [searchQuery, selectedDiscipline, loading, formulas.length, webLoading, webResult, webError]);
 
-  const disciplines = ['All', 'Calculus', 'Electromagnetics', 'Physics', 'Circuits', 'Thermodynamics'];
+  const disciplines = [
+    'All',
+    ...Array.from(new Set(['Calculus', 'Electromagnetics', 'Physics', 'Circuits', 'Thermodynamics', ...LOCAL_LIBRARY.map((d) => d.discipline || '')])).filter(Boolean),
+  ];
   const hasQuery = searchQuery.trim().length > 0;
   const showWebArea = webLoading || !!webResult || !!webError;
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="fe-root p-6 space-y-6 max-w-7xl mx-auto">
       {/* Hidden SVG filter: a faint pen-wobble for the handwritten look */}
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">
         <defs>
@@ -1059,13 +1134,13 @@ export const FormulaEngine: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-4">
         <div>
           <div className="flex items-center space-x-2.5">
-            <Database className={`w-6 h-6 ${isDark ? 'text-primary-400' : 'text-primary-700'}`} />
+            <Database className={`w-6 h-6 ${isDark ? 'text-slate-400' : 'text-slate-600'}`} />
             <h1 className={`text-2xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
               Formula & Knowledge Engine
             </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1 flex items-center gap-1">
-            <BookOpen size={13} /> Quick Reference Library
+            <BookOpen size={13} /> Quick Reference Library{!loading && formulas.length > 0 ? ` · ${formulas.length} ${formulas.length === 1 ? 'entry' : 'entries'}` : ''}
           </p>
         </div>
 
@@ -1075,11 +1150,11 @@ export const FormulaEngine: React.FC = () => {
           aria-pressed={hw}
           className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-sm ${
             isDark
-              ? 'bg-dark-800/80 border-white/10 text-slate-300'
-              : 'bg-white border-slate-200 text-slate-700 shadow-sm'
+              ? 'bg-white/[0.04] border-white/10 text-slate-300 backdrop-blur-md'
+              : 'bg-white/80 border-slate-200 text-slate-700 backdrop-blur-md'
           }`}
         >
-          <PenLine size={14} className={isDark ? 'text-primary-400' : 'text-primary-700'} />
+          <PenLine size={14} className={isDark ? 'text-slate-400' : 'text-slate-600'} />
           {hw ? 'Handwritten' : 'Typeset'}
         </button>
       </div>
@@ -1095,15 +1170,16 @@ export const FormulaEngine: React.FC = () => {
       )}
 
       {/* Search bar, discipline filter, web search */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="sticky top-0 z-20 -mx-6 px-6 py-3 flex flex-col sm:flex-row gap-3 backdrop-blur-xl border-b border-white/5" style={{ background: isDark ? 'rgba(8,8,10,0.55)' : 'rgba(255,255,255,0.7)' }}>
         <div
           className={`relative flex-1 rounded-xl border ${
-            isDark ? 'bg-dark-800/80 border-white/10' : 'bg-white border-slate-200 shadow-sm'
+            isDark ? 'bg-white/[0.04] border-white/10 backdrop-blur-md' : 'bg-white/80 border-slate-200 backdrop-blur-md'
           }`}
         >
           <Search className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
           <input
             type="text"
+            ref={searchRef}
             placeholder="Search formulas, laws, or theorems"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -1118,7 +1194,7 @@ export const FormulaEngine: React.FC = () => {
 
         <div
           className={`flex items-center space-x-2 px-3 py-2 rounded-xl border ${
-            isDark ? 'bg-dark-800/80 border-white/10 text-slate-300' : 'bg-white border-slate-200 text-slate-700 shadow-sm'
+            isDark ? 'bg-white/[0.04] border-white/10 text-slate-300 backdrop-blur-md' : 'bg-white/80 border-slate-200 text-slate-700 backdrop-blur-md'
           }`}
         >
           <Filter className="w-4 h-4 text-slate-400" />
@@ -1140,7 +1216,7 @@ export const FormulaEngine: React.FC = () => {
           onClick={lookupWeb}
           disabled={!hasQuery || webLoading}
           className={`flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed ${
-            isDark ? 'bg-primary-500 text-white' : 'bg-primary-700 text-white'
+            isDark ? 'bg-white/10 border border-white/15 text-slate-100' : 'bg-slate-900 text-white'
           }`}
         >
           {webLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Globe className="w-4 h-4" />}
@@ -1148,12 +1224,37 @@ export const FormulaEngine: React.FC = () => {
         </button>
       </div>
 
+      <div className="fe-chips" role="tablist" aria-label="Disciplines">
+        {disciplines.map((d) => (
+          <button key={d} type="button" role="tab" aria-selected={selectedDiscipline === d} onClick={() => setSelectedDiscipline(d)} className="fe-chip">
+            {d}
+          </button>
+        ))}
+        {!loading && <span className="fe-count">{formulas.length} {formulas.length === 1 ? 'result' : 'results'}</span>}
+      </div>
+
+      {!hasQuery && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-400" style={hw ? { fontFamily: HAND_BODY } : undefined}>Try</span>
+          {["Ohm's law", 'Kirchhoff', 'Faraday', 'Gauss', 'Taylor series', "Thevenin's theorem", 'Laplace transform'].map((term) => (
+            <button
+              key={term}
+              type="button"
+              onClick={() => setSearchQuery(term)}
+              className={`px-3 py-1.5 rounded-full border text-xs backdrop-blur-md transition-colors ${isDark ? 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10' : 'border-slate-200 bg-white/70 text-slate-700 hover:bg-white'}`}
+            >
+              {term}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Web result */}
       {showWebArea && (
         <div className="max-w-3xl mx-auto space-y-3">
           {webLoading && (
             <div className="flex items-center justify-center gap-2 py-10 text-slate-400">
-              <Loader2 className={`w-5 h-5 animate-spin ${isDark ? 'text-primary-400' : 'text-primary-700'}`} />
+              <Loader2 className={`w-5 h-5 animate-spin ${isDark ? 'text-slate-400' : 'text-slate-600'}`} />
               <span className="text-sm" style={hw ? { fontFamily: HAND_BODY } : undefined}>
                 Reading sources and checking the formula...
               </span>
@@ -1162,7 +1263,7 @@ export const FormulaEngine: React.FC = () => {
           {webError && !webLoading && (
             <div
               className={`p-4 rounded-xl border text-sm ${
-                isDark ? 'bg-dark-800/60 border-white/10 text-slate-300' : 'bg-white border-slate-200 text-slate-700'
+                isDark ? 'bg-white/[0.04] border-white/10 text-slate-300 backdrop-blur-md' : 'bg-white/80 border-slate-200 text-slate-700 backdrop-blur-md'
               }`}
               style={hw ? { fontFamily: HAND_BODY } : undefined}
             >
@@ -1176,7 +1277,7 @@ export const FormulaEngine: React.FC = () => {
 
       {loading && (
         <div className="flex items-center justify-center py-20 text-slate-400 space-x-2">
-          <Loader2 className={`w-5 h-5 animate-spin ${isDark ? 'text-primary-400' : 'text-primary-700'}`} />
+          <Loader2 className={`w-5 h-5 animate-spin ${isDark ? 'text-slate-400' : 'text-slate-600'}`} />
           <span className="text-sm">Loading formulas...</span>
         </div>
       )}
@@ -1185,7 +1286,7 @@ export const FormulaEngine: React.FC = () => {
       {!loading && formulas.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {formulas.map((item) => (
-            <EntityCard key={item.id} item={item} isDark={isDark} hw={hw} />
+            <EntityCard key={item.id} item={item} isDark={isDark} hw={hw} compact={formulas.length > 2} />
           ))}
         </div>
       )}

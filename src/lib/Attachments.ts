@@ -156,3 +156,21 @@ export async function readAttachment(file: File): Promise<Attachment> {
   if (ext === 'doc') throw new Error("Old .doc files aren't supported. Re-save it as .docx and try again.");
   throw new Error(`.${ext || 'that'} files aren't supported yet. Try a PDF, a Word file (.docx), a text file or an image.`);
 }
+
+// Several files on one question: the pictures and the text are combined, so a paper and its diagram sheet travel together
+export function mergeAttachments(a: Attachment, b: Attachment): Attachment {
+  const MAX_IMAGES = 8;
+  const images = [...(a.images ?? []), ...(b.images ?? [])];
+  const kept = images.slice(0, MAX_IMAGES);
+  const text = [a.text && '--- ' + a.name + ' ---\n' + a.text, b.text && '--- ' + b.name + ' ---\n' + b.text].filter(Boolean).join('\n\n') || undefined;
+  const names = [...a.name.split(' + '), b.name];
+  const warning = [a.warning, b.warning, images.length > MAX_IMAGES ? 'Only the first ' + MAX_IMAGES + ' pictures were kept.' : undefined].filter(Boolean).join(' ');
+  return {
+    name: names.length > 3 ? names.slice(0, 2).join(' + ') + ' + ' + (names.length - 2) + ' more' : names.join(' + '),
+    kind: a.kind === 'image' && b.kind === 'image' ? 'image' : 'document',
+    text,
+    images: kept.length ? kept : undefined,
+    preview: a.preview ?? b.preview,
+    warning: warning || undefined,
+  };
+}

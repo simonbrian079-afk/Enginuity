@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ImagePlus, FileText, Plus, Clipboard } from 'lucide-react';
 import PulseLoader from '../components/.PulseLoader';
 import { runTextPipeline, runAttachmentPipeline, type PipelineResult } from '../lib/pipeline';
-import { readAttachment, ACCEPT_IMAGES, ACCEPT_FILES, type Attachment } from '../lib/Attachments';
+import { readAttachment, mergeAttachments, ACCEPT_IMAGES, ACCEPT_FILES, type Attachment } from '../lib/Attachments';
 import { saveHistory } from '../lib/supabase';
 import { useTheme } from '../lib/theme';
 import { useAuth } from '../lib/auth';
@@ -80,6 +80,24 @@ const GENERAL_GREETINGS: Greeting[] = [
   { text: 'What are we tackling today', end: '?' },
   { text: 'Got a tough one', end: '?' },
   { text: 'Ready to crack one', end: '?' },
+  // More wit
+  { text: "Show me the circuit" },
+  { text: "Let's find the unknown" },
+  { text: "Where there's a problem, there's a method" },
+  { text: "Let's turn confusion into a result" },
+  { text: "Slow down, then solve" },
+  { text: "Ground first, then the rest" },
+  { text: "Let's get the units right" },
+  { text: "Bring the messy version" },
+  { text: "Past papers welcome" },
+  { text: "Let's check it twice" },
+  { text: "Think in steps" },
+  { text: "Your move" },
+  { text: "Whatever's due, let's start it", end: '.' },
+  { text: "Which unit are we on", end: '?' },
+  { text: "Exam coming up", end: '?' },
+  { text: "Lab report due", end: '?' },
+  { text: "What's giving you trouble", end: '?' },
 ];
 
 const LAST_GREETING_KEY = 'enginuity-last-greeting';
@@ -114,6 +132,12 @@ function pickGreetingPhrase(): Greeting {
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const PLACEHOLDERS = [
+  "Try: Simplify F = A'B + AB' + AB and draw the truth table...",
+  'Try: Find the Thevenin equivalent seen by RL: 24 V source, R1 = 4 kΩ in series, R2 = 6 kΩ in parallel with RL...',
+  'Try: Convert 1011.101 binary to decimal...',
+  'Try: A series RL circuit R = 100 Ω, L = 0.2 H at 50 Hz, V = 230 V: find the impedance and current...',
+  'Try: Find the Laplace transform of t·e^(-2t)...',
+  'Try: Drop in a photo of your past paper and ask for Q3 only...',
   'Ask any engineering question, or attach an image, a screenshot, a PDF or a Word file…',
   'Try: V=12V, R=4Ω — find current using Ohm\'s Law…',
   'Try: RC circuit R=1kΩ C=100µF V=5V…',
@@ -131,6 +155,29 @@ const TOPIC_CHIPS = [
   { label: 'Voltage Divider',    example: 'Voltage divider R1=10kΩ R2=5kΩ Vin=15V' },
   { label: 'Signals & Systems',  example: 'RC filter R=1kΩ C=10µF — time constant' },
 ];
+
+// A different handful of topics each visit, drawn from the whole programme
+const MORE_CHIPS = [
+  { label: 'Digital Logic', example: "Simplify F = A'B + AB' + AB" },
+  { label: 'K-map', example: 'Minimise F(A,B,C,D) = Σm(0,1,2,5,6,7,8,9,10,14)' },
+  { label: 'Number Systems', example: 'Convert 1011.101 binary to decimal' },
+  { label: "Two's Complement", example: "Find the two's complement of -13 using 8 bits" },
+  { label: 'Network Theorems', example: 'Thevenin equivalent seen by RL: 24 V source, R1 = 4 kΩ in series, R2 = 6 kΩ in parallel with RL' },
+  { label: 'AC Phasors', example: 'Series RL circuit R = 100 Ω, L = 0.2 H at 50 Hz, V = 230 V rms: find the impedance and current' },
+  { label: 'Transients', example: 'RC circuit R = 10 kΩ, C = 1 µF, 5 V step: find the time constant and the voltage at 20 ms' },
+  { label: 'Laplace', example: 'Find the Laplace transform of t·e^(-2t)' },
+  { label: 'Control Systems', example: 'Find the poles and stability of G(s) = 10 / (s^2 + 3s + 2)' },
+  { label: 'Complex Analysis', example: 'Evaluate the contour integral of 1/(z^2+1) around |z| = 2' },
+  { label: 'Electromagnetics', example: 'Find the magnetic field 10 cm from a long wire carrying 5 A' },
+  { label: 'Op-amps', example: 'Inverting amplifier Rf = 47 kΩ, Rin = 4.7 kΩ, Vin = 0.2 V: find the gain and output' },
+  { label: 'Machines', example: 'A 4-pole 50 Hz induction motor runs at 4% slip: find the rotor speed' },
+  { label: 'Three-phase Power', example: 'A 400 V line, 10 kW three-phase load at 0.8 power factor lagging: find the line current' },
+];
+const CHIPS = (() => {
+  const all = [...TOPIC_CHIPS, ...MORE_CHIPS];
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  return all.slice(0, 10);
+})();
 
 interface Props {
   onSolve: (query: string, result: PipelineResult) => void;
@@ -165,6 +212,7 @@ export default function AskEnginuity({ onSolve }: Props) {
     return cleaned ? capitalise(cleaned) : capitalise(handle);
   }, [user]);
   const greetingPhrase = useMemo(() => pickGreetingPhrase(), []);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -184,10 +232,12 @@ export default function AskEnginuity({ onSolve }: Props) {
   const handleFile = useCallback(async (file: File) => {
     setReading(true);
     try {
-      setAttachment(await readAttachment(file));
+      const next = await readAttachment(file);
+      setNotice('');
+      setAttachment((prev) => (prev ? mergeAttachments(prev, next) : next));
     } catch (err) {
       console.error('Attachment failed:', err);
-      alert(err instanceof Error ? err.message : 'Could not read that file.');
+      setNotice(err instanceof Error ? err.message : 'Could not read that file.');
     } finally {
       setReading(false);
     }
@@ -214,7 +264,7 @@ export default function AskEnginuity({ onSolve }: Props) {
         setAttachment(null);
       } catch (err) {
         console.error('Attachment solve failed:', err);
-        alert(err instanceof Error ? err.message : 'Could not solve that file. Try again.');
+        setNotice(err instanceof Error ? err.message : 'Could not solve that file. Try again.');
       } finally {
         setProcessing(false);
         setProgress('');
@@ -246,8 +296,7 @@ export default function AskEnginuity({ onSolve }: Props) {
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file) handleFile(file);
+    Array.from(e.dataTransfer.files).forEach((file) => handleFile(file));
   }, [handleFile]);
 
   const handlePaste = useCallback((e: React.ClipboardEvent) => {
@@ -375,6 +424,17 @@ export default function AskEnginuity({ onSolve }: Props) {
             )}
           </AnimatePresence>
 
+          {notice && (
+            <div
+              role="alert"
+              onClick={() => setNotice('')}
+              className={'mb-3 cursor-pointer rounded-lg border px-3 py-2 text-sm ' + (isDark ? 'border-red-400/30 bg-red-400/10 text-red-200' : 'border-red-300 bg-red-50 text-red-700')}
+              title="Click to dismiss"
+            >
+              {notice}
+            </div>
+          )}
+
           <textarea
             ref={textareaRef}
             value={query}
@@ -402,15 +462,17 @@ export default function AskEnginuity({ onSolve }: Props) {
               ref={imageInputRef}
               type="file"
               accept={ACCEPT_IMAGES}
+              multiple
               className="hidden"
-              onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; setMenuOpen(false); }}
+              onChange={e => { Array.from(e.target.files ?? []).forEach(f => handleFile(f)); e.target.value = ''; setMenuOpen(false); }}
             />
             <input
               ref={fileInputRef}
               type="file"
               accept={ACCEPT_FILES}
+              multiple
               className="hidden"
-              onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; setMenuOpen(false); }}
+              onChange={e => { Array.from(e.target.files ?? []).forEach(f => handleFile(f)); e.target.value = ''; setMenuOpen(false); }}
             />
 
             <button
@@ -511,7 +573,7 @@ export default function AskEnginuity({ onSolve }: Props) {
         transition={{ delay: 0.5, duration: 0.4 }}
         className="flex flex-wrap gap-2 mt-4 justify-center"
       >
-        {TOPIC_CHIPS.map(chip => (
+        {CHIPS.map(chip => (
           <button
             key={chip.label}
             onClick={() => { setQuery(chip.example); textareaRef.current?.focus(); }}

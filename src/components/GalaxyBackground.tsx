@@ -158,6 +158,10 @@ export function makeGalaxy(ctx: CanvasRenderingContext2D, w: number, h: number, 
     time += seconds;
     if (!dark) return;
     if (comet) {
+      if (!(comet as any).announced) {
+        (comet as any).announced = true;
+        window.dispatchEvent(new CustomEvent('enginuity-comet', { detail: { y0: comet.y, y1: comet.y + comet.vy * comet.life, life: comet.life } }));
+      }
       comet.age += seconds;
       comet.x += comet.vx * seconds;
       comet.y += comet.vy * seconds;

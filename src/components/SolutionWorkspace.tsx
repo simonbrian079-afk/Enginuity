@@ -12,6 +12,9 @@ import {
   Lightbulb,
   Send,
   Loader2,
+  Printer,
+  Copy,
+  Check,
 } from 'lucide-react';
 import CircuitModelCard from './CircuitModelCard';
 import CircuitGraph from './CircuitGraph';
@@ -522,9 +525,40 @@ function Paragraph({ text, isDark }: { text: string; isDark: boolean }) {
   );
 }
 
+// Says how the answer was produced, so the student knows how far to trust it
+function MethodChip({ solution }: { solution: SolveResult }) {
+  const type = solution.circuit_type ?? '';
+  if (type === 'Clarification' || type.includes('unavailable') || type.includes('streaming') || type.includes('paper')) return null;
+  const ai = type.startsWith('AI Reasoning') && !type.includes('computed');
+  const checked = ai && (solution.steps ?? []).some((s) => /^Check\s*:/i.test(s.trim()));
+  const label = ai ? (checked ? 'AI reasoning · checked by computer' : 'AI reasoning') : 'Solved exactly by the program';
+  return <span className="eng-ws-chip" data-kind={ai ? 'ai' : 'exact'}>{label}</span>;
+}
+
+// Copies the solution as readable text (the LaTeX marks are removed)
+function CopyAnswer({ text, isDark }: { text: string; isDark: boolean }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    const plain = text.replace(/\$\$?/g, '').replace(/\\boxed\{([^{}]*)\}/g, '$1');
+    try {
+      await navigator.clipboard.writeText(plain);
+      setDone(true);
+      window.setTimeout(() => setDone(false), 1600);
+    } catch {
+      /* clipboard blocked: nothing to do */
+    }
+  };
+  return (
+    <button type="button" onClick={copy} className={pillClassFor(isDark)}>
+      {done ? <Check size={13} /> : <Copy size={13} />}
+      {done ? 'Copied' : 'Copy solution'}
+    </button>
+  );
+}
+
 // Card styling shared by every question card
 const cardClassFor = (isDark: boolean) =>
-  `rounded-2xl border p-5 md:p-7 ${isDark ? 'bg-dark-800/50 border-white/10' : 'bg-white border-slate-200 shadow-sm'}`;
+  `rounded-2xl border p-5 md:p-7 ${isDark ? 'bg-white/[0.03] border-white/[0.08] backdrop-blur-md' : 'bg-white/75 border-slate-200 backdrop-blur-md'}`;
 const badgeClassFor = (isDark: boolean) =>
   `shrink-0 min-w-[2.25rem] h-9 px-2.5 rounded-full flex items-center justify-center whitespace-nowrap ${
     isDark ? 'bg-white/10 text-slate-100' : 'bg-slate-200 text-slate-800'
@@ -1272,6 +1306,15 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
   const [openAll, setOpenAll] = useState(false);
   const followRef = useRef<HTMLDivElement>(null);
   useHandFont();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key !== 'Escape' || el?.tagName === 'TEXTAREA' || el?.tagName === 'INPUT') return;
+      onBack();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onBack]);
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const { model, solution } = pipelineResult;
@@ -1384,12 +1427,12 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -16 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className="min-h-screen pb-16"
+      className="eng-solution-workspace min-h-screen pb-16"
     >
       <style>{KATEX_GUARD_CSS}</style>
       {/* Top bar */}
       <div className={`sticky top-0 z-20 px-6 py-3 flex items-center gap-3 border-b backdrop-blur-xl ${
-        isDark ? 'bg-dark-900/95 border-white/6' : 'bg-white/90 border-slate-200'
+        isDark ? 'bg-black/30 border-white/[0.07]' : 'bg-white/70 border-slate-200'
       }`}>
         <button
           onClick={onBack}
@@ -1401,7 +1444,14 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
           Back
         </button>
         <div className={`w-px h-4 ${isDark ? 'bg-white/10' : 'bg-slate-200'}`} />
-        <p className={`text-sm truncate max-w-xs ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+        <div className="eng-ws-actions flex items-center gap-2">
+          <CopyAnswer text={solutionText} isDark={isDark} />
+          <button type="button" onClick={() => window.print()} className={pillClassFor(isDark)} title="Open the print dialog, then choose Save as PDF">
+            <Printer size={13} />
+            Save as PDF
+          </button>
+        </div>
+        <p className={`text-sm truncate min-w-0 flex-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
           {shownQuery}
         </p>
       </div>
@@ -1450,6 +1500,7 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
                 {isError ? 'Error' : isPaper ? 'Solutions' : isTheory ? 'Answer' : 'Solution'}
               </span>
 
+              <MethodChip solution={solution} />
               {paperPending > 0 && (
                 <span className={`ml-2 flex items-center gap-1.5 text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                   <Loader2 size={12} className="animate-spin" />
@@ -1458,6 +1509,9 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
               )}
             </div>
 
+            {paperPending > 0 && paperTotal > 0 && (
+              <div className="eng-ws-progress" aria-hidden="true"><i style={{ width: `${(paperDone / paperTotal) * 100}%` }} /></div>
+            )}
             {isStreaming && <StreamingView steps={solution.steps ?? []} isDark={isDark} />}
 
             {/* A paper or several questions: one card each */}
@@ -1732,7 +1786,7 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
 
               <div
                 className={`flex items-end gap-2 rounded-2xl border px-3 py-2 ${
-                  isDark ? 'bg-dark-700/60 border-white/10' : 'bg-white border-slate-200'
+                  isDark ? 'bg-white/[0.04] border-white/10 backdrop-blur-md' : 'bg-white/80 border-slate-200 backdrop-blur-md'
                 }`}
               >
                 <textarea

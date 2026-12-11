@@ -2047,6 +2047,275 @@ function formatCubicPolynomial(a: number, b: number, c: number, d: number, varia
   return out || '0';
 }
 
+// ── Sums of simple terms: c·x^n, c·e^(kx), c·sin(kx), c·cos(kx) ──
+// Derivatives, integrals and definite integrals of these are exact, so they never need the AI.
+type CalcTerm = { kind: 'poly' | 'exp' | 'sin' | 'cos'; c: number; n: number };
+
+function parseCalcTerms(expr: string): CalcTerm[] | null {
+  const s = expr.replace(/\s+/g, '').replace(/\*/g, '').replace(/²/g, '^2').replace(/³/g, '^3').toLowerCase();
+  if (!s) return null;
+  const parts = s.split(/(?<![\^(])(?=[+-])/).filter(Boolean);
+  const terms: CalcTerm[] = [];
+  for (const part of parts) {
+    let m: RegExpMatchArray | null;
+    if ((m = part.match(/^([+-]?\d*\.?\d*)x(?:\^\(?([+-]?\d*\.?\d+)\)?)?$/))) {
+      terms.push({ kind: 'poly', c: coef(m[1]), n: m[2] !== undefined ? parseFloat(m[2]) : 1 });
+    } else if ((m = part.match(/^([+-]?\d*\.?\d*)e\^\(?([+-]?\d*\.?\d*)x\)?$/))) {
+      terms.push({ kind: 'exp', c: coef(m[1]), n: coef(m[2]) });
+    } else if ((m = part.match(/^([+-]?\d*\.?\d*)(sin|cos)\(([+-]?\d*\.?\d*)x\)$/))) {
+      terms.push({ kind: m[2] as 'sin' | 'cos', c: coef(m[1]), n: coef(m[3]) });
+    } else if (/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(part)) {
+      terms.push({ kind: 'poly', c: parseFloat(part), n: 0 });
+    } else {
+      return null;
+    }
+  }
+  return terms.length ? terms : null;
+}
+
+function termItem(t: CalcTerm): { value: number; variable: string } {
+  if (t.kind === 'poly') {
+    return { value: t.c, variable: t.n === 0 ? '' : t.n === 1 ? 'x' : t.n < 0 ? `x^(${fmtNum(t.n)})` : `x^${fmtNum(t.n)}` };
+  }
+  const arg = expArg(t.n, 'x');
+  return { value: t.c, variable: t.kind === 'exp' ? `e^(${arg})` : `${t.kind}(${arg})` };
+}
+
+function derivTerm(t: CalcTerm): CalcTerm | null {
+  if (t.kind === 'poly') return t.n === 0 ? null : { kind: 'poly', c: t.c * t.n, n: t.n - 1 };
+  if (t.kind === 'exp') return { kind: 'exp', c: t.c * t.n, n: t.n };
+  if (t.kind === 'sin') return { kind: 'cos', c: t.c * t.n, n: t.n };
+  return { kind: 'sin', c: -t.c * t.n, n: t.n };
+}
+
+type Anti = { term?: CalcTerm; log?: number };
+
+function antiTerm(t: CalcTerm): Anti | null {
+  if (t.kind === 'poly') {
+    if (Math.abs(t.n + 1) < 1e-12) return { log: t.c };
+    return { term: { kind: 'poly', c: t.c / (t.n + 1), n: t.n + 1 } };
+  }
+  if (Math.abs(t.n) < 1e-12) return null;
+  if (t.kind === 'exp') return { term: { kind: 'exp', c: t.c / t.n, n: t.n } };
+  if (t.kind === 'sin') return { term: { kind: 'cos', c: -t.c / t.n, n: t.n } };
+  return { term: { kind: 'sin', c: t.c / t.n, n: t.n } };
+}
+
+const antiText = (a: Anti) =>
+  a.term ? sumTerms([termItem(a.term)]) : sumTerms([{ value: a.log ?? 0, variable: 'ln|x|' }]);
+
+function evalCalcTerm(t: CalcTerm, x: number): number {
+  if (t.kind === 'poly') return t.c * Math.pow(x, t.n);
+  if (t.kind === 'exp') return t.c * Math.exp(t.n * x);
+  return t.c * (t.kind === 'sin' ? Math.sin(t.n * x) : Math.cos(t.n * x));
+}
+
+function solveSumDifferentiation(query: string): MathSolution | null {
+  const q = cleanMathInput(query);
+  if (!/\b(?:differentiate|derivative)\b|d\/dx/i.test(q)) return null;
+  const expr = q
+    .replace(/.*?\b(?:differentiate|derivative\s+of|derivative|find\s+d\/dx\s+of|d\/dx\s+of|d\/dx)\b/i, '')
+    .replace(/^\s*(?:of|:)\s*/i, '')
+    .replace(/^\s*(?:y|f\(x\))\s*=\s*/i, '')
+    .replace(/\bwith respect to x\b/i, '')
+    .replace(/[.?]+$/, '');
+  const terms = parseCalcTerms(expr);
+  if (!terms) return null;
+  const pairs = terms.map((t) => ({ t, d: derivTerm(t) }));
+  const result = sumTerms(pairs.flatMap((p) => (p.d ? [termItem(p.d)] : [])));
+  return mathResult(
+    `dy/dx = ${result}`,
+    'Derivative, term by term',
+    'd(x^n)/dx = nx^(n-1)   |   d(e^(kx))/dx = ke^(kx)   |   d(sin kx)/dx = k cos kx   |   d(cos kx)/dx = -k sin kx',
+    [
+      `Given: y = ${sumTerms(terms.map(termItem))}`,
+      '',
+      'The derivative of a sum is the sum of the derivatives, so differentiate each term on its own:',
+      ...pairs.map((p) => `  d/dx[${sumTerms([termItem(p.t)])}] = ${p.d ? sumTerms([termItem(p.d)]) : '0'}`),
+      '',
+      `Therefore: dy/dx = ${result}`,
+    ],
+    'Each term follows its own rule: the power rule, or the chain rule for the exponential and trigonometric terms.',
+    'Calculus'
+  );
+}
+
+function solveSumIntegration(query: string): MathSolution | null {
+  const t0 = cleanMathInput(query);
+  if (!/\b(?:integrate|integral)\b|∫/i.test(t0)) return null;
+  if (/\b(?:from|between|limits?|definite|contour|around|residue)\b|∮|\bz\b/i.test(t0)) return null;
+  const body = t0
+    .replace(/[∫∮]/g, ' ')
+    .replace(/^.*?\b(?:integrate|integral\s+of|integral)\b/i, '')
+    .replace(/\bwith respect to \w\b/gi, '')
+    .replace(/^\s*(?:of|:)\s*/i, '')
+    .replace(/[.?]+$/, '')
+    .replace(/\s*d\s*x\s*$/i, '');
+  const terms = parseCalcTerms(body);
+  if (!terms) return null;
+  const antis = terms.map(antiTerm);
+  if (antis.some((a) => a === null)) return null;
+  const parts = antis as Anti[];
+  const integrand = sumTerms(terms.map(termItem));
+  const result = parts.map((a, i) => (i === 0 ? antiText(a) : antiText(a).replace(/^(-?)/, (m) => (m ? '- ' : '+ ')))).join(' ');
+  return mathResult(
+    `∫(${integrand}) dx = ${result} + C`,
+    'Integration, term by term',
+    '∫x^n dx = x^(n+1)/(n+1) + C   |   ∫e^(kx) dx = e^(kx)/k + C   |   ∫sin kx dx = -cos kx / k + C   |   ∫cos kx dx = sin kx / k + C',
+    [
+      `Given: ∫(${integrand}) dx`,
+      '',
+      'Integrate each term on its own and add one constant of integration:',
+      ...terms.map((tm, i) => `  ∫${sumTerms([termItem(tm)])} dx = ${antiText(parts[i])}`),
+      '',
+      `Therefore: ∫(${integrand}) dx = ${result} + C`,
+      '',
+      'Check: differentiating the result gives back the original integrand.',
+    ],
+    'The integral of a sum is the sum of the integrals, with a single constant C for the whole answer.',
+    'Calculus'
+  );
+}
+
+function parseLimit(raw: string): number | null {
+  const t = raw.replace(/\s+/g, '').replace(/π/g, 'pi').toLowerCase();
+  const m = t.match(/^([+-]?\d*\.?\d*)\*?(pi)?(?:\/(\d*\.?\d+))?$/);
+  if (!m) return null;
+  if (!m[2] && (m[1] === '' || m[1] === '+' || m[1] === '-')) return null;
+  const k = m[2] ? coef(m[1]) : parseFloat(m[1]);
+  const v = (k * (m[2] ? Math.PI : 1)) / (m[3] ? parseFloat(m[3]) : 1);
+  return Number.isFinite(v) ? v : null;
+}
+
+function solveDefiniteIntegral(query: string): MathSolution | null {
+  const t = cleanMathInput(query);
+  if (!/\b(?:integrate|integral|evaluate)\b|∫/i.test(t) || /∮|\bcontour\b|\bresidue\b/i.test(t)) return null;
+  const lim = t.match(/\b(?:from|between)\s+(.+?)\s+(?:to|and)\s+(\S+?)\s*[.?]?\s*$/i);
+  if (!lim || lim.index === undefined) return null;
+  const a = parseLimit(lim[1]);
+  const b = parseLimit(lim[2]);
+  if (a === null || b === null) return null;
+  const body = t
+    .slice(0, lim.index)
+    .replace(/∫/g, ' ')
+    .replace(/^.*\b(?:integrate|integral\s+of|integral)\b/i, '')
+    .replace(/^\s*(?:evaluate|compute|calculate|find)\b/i, '')
+    .replace(/\bwith respect to \w\b/gi, '')
+    .replace(/^\s*(?:of|:)\s*/i, '')
+    .replace(/[.,;:]+\s*$/, '')
+    .replace(/\s*d\s*x\s*$/i, '');
+  const terms = parseCalcTerms(body);
+  if (!terms) return null;
+  const antis = terms.map(antiTerm);
+  if (antis.some((x) => x === null)) return null;
+  const parts = antis as Anti[];
+  // a 1/x term has no value when the interval crosses zero
+  if (parts.some((x) => x.log !== undefined) && !((a > 0 && b > 0) || (a < 0 && b < 0))) return null;
+
+  const F = (x: number) =>
+    parts.reduce((sum, an) => sum + (an.term ? evalCalcTerm(an.term, x) : (an.log ?? 0) * Math.log(Math.abs(x))), 0);
+  const Fa = F(a);
+  const Fb = F(b);
+  const value = Fb - Fa;
+  if (!Number.isFinite(value)) return null;
+
+  const num = (v: number) => String(Number(v.toPrecision(8)));
+  const sign = Math.abs(value - Math.round(value)) < 1e-9 ? '=' : '≈';
+  const integrand = sumTerms(terms.map(termItem));
+  const anti = parts.map((x, i) => (i === 0 ? antiText(x) : antiText(x).replace(/^(-?)/, (m) => (m ? '- ' : '+ ')))).join(' ');
+  return mathResult(
+    `∫ from ${lim[1].trim()} to ${lim[2].trim()} of (${integrand}) dx ${sign} ${num(value)}`,
+    'Definite integral by the fundamental theorem of calculus',
+    '∫_a^b f(x) dx = F(b) - F(a)',
+    [
+      `Given: ∫ from ${lim[1].trim()} to ${lim[2].trim()} of (${integrand}) dx`,
+      '',
+      'Find an antiderivative, term by term:',
+      `  F(x) = ${anti}`,
+      '',
+      'Apply the limits:',
+      `  F(${num(b)}) = ${num(Fb)}`,
+      `  F(${num(a)}) = ${num(Fa)}`,
+      `  F(b) - F(a) = ${num(Fb)} - (${num(Fa)})`,
+      '',
+      `Therefore: the integral ${sign} ${num(value)}`,
+    ],
+    'The constant of integration cancels when the two limits are applied, so a definite integral is a single number.',
+    'Calculus'
+  );
+}
+
+function solveInverseLaplace(query: string): MathSolution | null {
+  const t = cleanMathInput(query).toLowerCase();
+  if (!/inverse\s+laplace/.test(t)) return null;
+  const s = t
+    .replace(/^.*?inverse\s+laplace(?:\s+transform)?(?:\s+of)?/, '')
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, '')
+    .replace(/²/g, '^2')
+    .replace(/[.?]+$/, '')
+    .replace(/^f\(s\)=/, '');
+  const fac = (n: number) => {
+    let r = 1;
+    for (let i = 2; i <= n; i++) r *= i;
+    return r;
+  };
+  const done = (fTex: string, resTex: string, rule: string) => {
+    const line = String.raw`\mathcal{L}^{-1}\left\{${fTex}\right\} = ${resTex}`;
+    return mathResult(
+      line,
+      'Inverse Laplace transform from the table of standard pairs',
+      rule,
+      [`Given: F(s) = ${s}`, '', 'Match F(s) with a standard table entry:', rule, '', String.raw`\boxed{${line}}`],
+      'Simple rational functions of s invert directly using the standard Laplace pairs.',
+      'Inverse Laplace Transform'
+    );
+  };
+  const pw = (n: number) => (n === 1 ? 't' : `t^{${n}}`);
+  let m: RegExpMatchArray | null;
+
+  // k/s^n
+  if ((m = s.match(/^([+-]?\d*\.?\d*)\/s(?:\^(\d+))?$/))) {
+    const k = coef(m[1]);
+    const n = m[2] ? parseInt(m[2], 10) : 1;
+    if (n < 1 || n > 8) return null;
+    const c = k / fac(n - 1);
+    const res = n === 1 ? fmtNum(k) : `${lead(c)}${pw(n - 1)}`;
+    return done(String.raw`\frac{${fmtNum(k)}}{s${n > 1 ? `^{${n}}` : ''}}`, res, String.raw`\mathcal{L}^{-1}\left\{\frac{1}{s^{n}}\right\} = \frac{t^{n-1}}{(n-1)!}`);
+  }
+
+  // k/(s±a)^n
+  if ((m = s.match(/^([+-]?\d*\.?\d*)\/\(s([+-])(\d*\.?\d+)\)(?:\^(\d+))?$/))) {
+    const k = coef(m[1]);
+    const a = parseFloat(m[3]);
+    const n = m[4] ? parseInt(m[4], 10) : 1;
+    if (n < 1 || n > 8) return null;
+    const rate = m[2] === '+' ? -a : a;
+    const c = k / fac(n - 1);
+    const res = `${lead(c)}${n > 1 ? pw(n - 1) : ''}e^{${expArg(rate, 't')}}`;
+    const den = `(s${m[2]}${fmtNum(a)})${n > 1 ? `^{${n}}` : ''}`;
+    return done(String.raw`\frac{${fmtNum(k)}}{${den}}`, res, String.raw`\mathcal{L}^{-1}\left\{\frac{1}{(s-a)^{n}}\right\} = \frac{t^{n-1}e^{at}}{(n-1)!}`);
+  }
+
+  // k/(s^2+w^2)
+  if ((m = s.match(/^([+-]?\d*\.?\d*)\/\(s\^2\+(\d*\.?\d+)\)$/))) {
+    const k = coef(m[1]);
+    const w = Math.sqrt(parseFloat(m[2]));
+    if (!(w > 0)) return null;
+    return done(String.raw`\frac{${fmtNum(k)}}{s^2+${fmtNum(w * w)}}`, `${lead(k / w)}\\sin(${fmtNum(w)}t)`, String.raw`\mathcal{L}^{-1}\left\{\frac{\omega}{s^2+\omega^2}\right\} = \sin(\omega t)`);
+  }
+
+  // k s/(s^2+w^2)
+  if ((m = s.match(/^([+-]?\d*\.?\d*)s\/\(s\^2\+(\d*\.?\d+)\)$/))) {
+    const k = coef(m[1]);
+    const w = Math.sqrt(parseFloat(m[2]));
+    if (!(w > 0)) return null;
+    return done(String.raw`\frac{${lead(k)}s}{s^2+${fmtNum(w * w)}}`, `${lead(k)}\\cos(${fmtNum(w)}t)`, String.raw`\mathcal{L}^{-1}\left\{\frac{s}{s^2+\omega^2}\right\} = \cos(\omega t)`);
+  }
+
+  return null;
+}
+
 function solveMath(query: string): SolveResult {
   const cleaned = cleanMathInput(query);
 
@@ -2070,9 +2339,13 @@ function solveMath(query: string): SolveResult {
     solveEigen,
     solveMatrix,
     solveLaplace,
+    solveInverseLaplace,
     solveFourier,
     solveDifferentiation,
     solveIntegration,
+    solveSumDifferentiation,
+    solveSumIntegration,
+    solveDefiniteIntegral,
   ];
 
   for (const attempt of attempts) {

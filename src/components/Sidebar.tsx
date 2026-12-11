@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Terminal, Calculator, CircuitBoard, FlaskConical,
@@ -25,12 +25,31 @@ export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarPr
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === 'dark';
   const [collapsed, setCollapsed] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+
+  // each comet in the sky leaves a soft glint that travels down the glass
+  useEffect(() => {
+    const onComet = (event: Event) => {
+      const el = asideRef.current;
+      const d = (event as CustomEvent<{ y0: number; y1: number; life: number }>).detail;
+      if (!el || !d) return;
+      el.style.setProperty('--glint-y0', `${d.y0 - 12 - 90}px`);
+      el.style.setProperty('--glint-y1', `${d.y1 - 12 - 90}px`);
+      el.style.setProperty('--glint-dur', `${d.life}s`);
+      el.classList.remove('is-glinting');
+      void el.offsetWidth;
+      el.classList.add('is-glinting');
+    };
+    window.addEventListener('enginuity-comet', onComet);
+    return () => window.removeEventListener('enginuity-comet', onComet);
+  }, []);
 
   return (
     <motion.aside
       initial={{ x: -60, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
       transition={{ duration: 0.6, ease: 'easeOut', delay: 0.2 }}
+      ref={asideRef}
       className="eng-sidebar fixed left-0 top-0 h-full z-30 flex flex-col pt-8 pb-6 px-3"
       data-collapsed={collapsed ? 'true' : 'false'}
     >

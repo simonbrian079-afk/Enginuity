@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../lib/auth';
+import { supabase } from '../lib/supabase';
 import EnginuityMark from '../components/EnginuityMark';
 
 type Mode = 'signin' | 'signup';
@@ -407,16 +408,39 @@ export default function Auth() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [info, setInfo] = useState<string | null>(null);
 
   const switchMode = (next: Mode) => {
     setMode(next);
     setError(null);
   };
 
+  // Sends a reset link to the email typed above
+  const forgotPassword = async () => {
+    const address = email.trim();
+    setError(null);
+    setInfo(null);
+    if (!address) { setError('Type your email above, then press Forgot password.'); return; }
+    const { error: err } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: window.location.origin });
+    if (err) setError(err.message);
+    else setInfo('If that email has an account, a reset link is on its way. Check your inbox and spam folder.');
+  };
+
+  const social = async (provider: 'google' | 'apple') => {
+    setError(null);
+    setInfo(null);
+    const { error: err } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } });
+    if (err) {
+      const name = provider === 'google' ? 'Google' : 'Apple';
+      setError(/provider|not enabled|unsupported/i.test(err.message) ? name + ' sign-in is not switched on yet. Use your email for now.' : err.message);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     setError(null);
+    setInfo(null);
     setSubmitting(true);
 
     const trimmedEmail = email.trim();
@@ -439,6 +463,8 @@ export default function Auth() {
 
     if (result.error) {
       setError(result.error);
+    } else if (mode === 'signup') {
+      setInfo('Account created. If you are not taken in automatically, open the confirmation email we sent to finish.');
     }
     setSubmitting(false);
   };
@@ -590,13 +616,18 @@ export default function Auth() {
 
           {mode === 'signin' && (
             <p className="ea-forgot">
-              <span>Forgot password?</span>
+              <span role="button" tabIndex={0} onClick={forgotPassword} onKeyDown={(e) => { if (e.key === 'Enter') void forgotPassword(); }}>Forgot password?</span>
             </p>
           )}
 
           {error && (
             <p className="ea-error" role="alert">
               {error}
+            </p>
+          )}
+          {info && (
+            <p className="ea-info" role="status">
+              {info}
             </p>
           )}
 
@@ -611,13 +642,13 @@ export default function Auth() {
           */}
           <div className="ea-or">Or continue with</div>
           <div className="ea-social">
-            <button type="button" className="ea-social-btn">
+            <button type="button" className="ea-social-btn" onClick={() => void social('apple')}>
               <svg className="ea-ico" viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true">
                 <path d="M747.4 535.7c-.4-68.2 30.5-119.6 92.9-157.5-34.9-50-87.7-77.5-157.3-82.8-65.9-5.2-138 38.4-164.4 38.4-27.9 0-91.7-36.6-141.9-36.6C273.1 298.8 163 379.8 163 544.6c0 48.7 8.9 99 26.7 150.8 23.8 68.2 109.6 235.3 199.1 232.6 46.8-1.1 79.9-33.2 140.8-33.2 59.1 0 89.7 33.2 141.9 33.2 90.3-1.3 167.9-153.2 190.5-221.6-121.1-57.1-114.6-167.2-114.6-170.7zm-105.1-305c50.7-60.2 46.1-115 44.6-134.7-44.8 2.6-96.6 30.5-126.1 64.8-32.5 36.8-51.6 82.3-47.5 133.6 48.4 3.7 92.6-21.2 129-63.7z" />
               </svg>
               <span>Apple</span>
             </button>
-            <button type="button" className="ea-social-btn">
+            <button type="button" className="ea-social-btn" onClick={() => void social('google')}>
               <svg className="ea-ico" viewBox="0 0 48 48" aria-hidden="true">
                 <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z" />
                 <path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z" />
@@ -835,6 +866,7 @@ export default function Auth() {
         .ea-forgot { margin: 12px 0 0; text-align: right; font-size: 12px; color: #8f8f8a; }
         .ea-forgot span { cursor: pointer; transition: color 0.2s ease; }
         .ea-forgot span:hover { color: #e9c46e; }
+        .ea-info { margin: 12px 0 0; padding: 10px 12px; border: 1px solid rgba(233, 196, 110, 0.3); border-radius: 10px; background: rgba(233, 196, 110, 0.07); color: #e9d9a8; font-size: 12.5px; line-height: 1.5; }
         .ea-error { margin: 14px 0 0; font-size: 13px; line-height: 1.5; color: #e58a7d; }
 
         .ea-submit {

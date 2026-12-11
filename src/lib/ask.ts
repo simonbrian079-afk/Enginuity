@@ -7,7 +7,7 @@ export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 // in a file or picture, "followup" continues a conversation about a solution, "netlist" reads a
 // circuit into a list of parts and nodes, "theorem" reads a Thevenin / Norton / maximum power /
 // superposition / delta-wye question into JSON, and "problem" (the default) solves with the calculator.
-export type AskMode = 'problem' | 'theory' | 'extract' | 'followup' | 'netlist' | 'theorem';
+export type AskMode = 'problem' | 'theory' | 'extract' | 'followup' | 'netlist' | 'theorem' | 'table' | 'diagram';
 
 export type ImageInput = { mimeType: string; data: string }; // data is base64 without the data: prefix
 

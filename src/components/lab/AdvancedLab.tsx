@@ -69,7 +69,7 @@ export const AdvancedLab: React.FC = () => {
         metrics: [
           ['Time constant τ', `${(tau * 1000).toFixed(3)} ms`],
           ['Final voltage', `${(transientMode === 'charge' ? vs : 0).toFixed(3)} V`],
-          ['Initial current', `${(vs / resistance * 1000).toFixed(3)} mA`],
+          ['Initial current', `${((transientMode === 'charge' ? 1 : -1) * vs / resistance * 1000).toFixed(3)} mA`],
           ['Resistance', `${resistance} Ω`],
           ['Capacitance', `${(capacitance * 1e6).toFixed(2)} µF`],
           ['Transient mode', transientMode === 'charge' ? 'Charging' : 'Discharging'],
