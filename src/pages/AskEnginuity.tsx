@@ -11,7 +11,7 @@ import EnginuityMark from '../components/EnginuityMark';
 
 // A greeting is the phrase, then ", Name", then its ending: "Where should we start, Simon?"
 // Every phrase has to read naturally with a name after it.
-type Greeting = { text: string; end?: '?' | '!' };
+type Greeting = { text: string; end?: '?' | '!' | '.' };
 
 // Time of day. These stay, and are used about four times in ten.
 const TIME_GREETINGS: Record<'morning' | 'afternoon' | 'evening' | 'night', Greeting[]> = {
