@@ -48,8 +48,8 @@ export default function NodeBackground() {
       ctx.clearRect(0, 0, w, h);
 
       const dark = isDark();
-      const nodeColor = dark ? '0,229,226' : '0,120,130';
-      const lineColor = dark ? '0,197,194' : '0,120,130';
+      const nodeColor = dark ? '240,196,110' : '201,154,62';
+      const lineColor = dark ? '240,196,110' : '201,154,62';
       const lineOpacity = dark ? 0.08 : 0.06;
       const nodeOpacityMultiplier = dark ? 0.5 : 0.4;
 

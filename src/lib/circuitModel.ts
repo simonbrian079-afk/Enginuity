@@ -20,6 +20,29 @@ export interface Component {
   label: string;
 }
 
+/** A connection point in the circuit. Node '0' is reserved for reference ground. */
+export interface CircuitNode {
+  id: string;
+  label?: string;
+  isGround?: boolean;
+}
+
+/** The two electrical terminals of a component, represented by node IDs. */
+export interface ComponentConnection {
+  componentId: string;
+  from: string;
+  to: string;
+}
+
+/** Circuit connectivity extracted from an explicit description or a circuit diagram. */
+export interface CircuitGraph {
+  nodes: CircuitNode[];
+  connections: ComponentConnection[];
+  /** True only when the topology is actually known, not guessed from component values. */
+  topologyKnown: boolean;
+  validationErrors: string[];
+}
+
 export interface CircuitModel {
   id: string;
   circuitType: CircuitType;
@@ -33,6 +56,8 @@ export interface CircuitModel {
   confidence: number;
   source: 'text' | 'image';
   parseError: string | null;
+  /** Optional so existing model builders remain backward-compatible. */
+  graph?: CircuitGraph;
   mathDomain?: string;
 }
 
@@ -292,7 +317,8 @@ function detectDomain(text: string): 'circuit' | 'math' | 'theory' | 'physics' |
 
   // Circuit detection - must have circuit values or circuit keywords
   const hasCircuitValues = /\b\d+\.?\d*\s*(?:Ω|ohm|V|volt|F|µF|uF|H|mH|A|amp)(?:\s|[^a-zA-Z0-9]|$)/i.test(t);
-  if (hasCircuitValues || circuitKeywords.some(k => t.includes(k))) return 'circuit';
+  // AC/DC are acronyms; whole-word matching prevents 'Laplace' from matching 'AC'.
+  if (hasCircuitValues || circuitKeywords.some(k => k === 'ac' || k === 'dc' ? new RegExp(`\\b${k}\\b`, 'i').test(t) : t.includes(k))) return 'circuit';
 
   // Default to theory for explanation-style questions
   if (t.includes('what is') || t.includes('explain') || t.includes('define')) {
@@ -798,44 +824,6 @@ export function buildCircuitModel(query: string, source: 'text' | 'image' = 'tex
     source,
     parseError,
   };
-}
-
-// ── Mock image model ─────────────────────────────────────────────────────────
-
-export function buildMockImageModel(): CircuitModel {
-  const configs: CircuitModel[] = [
-    {
-      id: uid(), circuitType: 'rc_charging', configuration: 'series',
-      components: [
-        { id: 'V1', type: 'voltage_source', value: 5, unit: 'V', label: '5 V' },
-        { id: 'R1', type: 'resistor', value: 1000, unit: 'Ω', label: '1 kΩ' },
-        { id: 'C1', type: 'capacitor', value: 100e-6, unit: 'F', label: '100 µF' },
-      ],
-      sourceVoltage: 5, sourceCurrent: null, frequency: null,
-      domain: 'transient', rawQuery: '[image input]', confidence: 0.82, source: 'image', parseError: null,
-    },
-    {
-      id: uid(), circuitType: 'dc_series', configuration: 'series',
-      components: [
-        { id: 'V1', type: 'voltage_source', value: 12, unit: 'V', label: '12 V' },
-        { id: 'R1', type: 'resistor', value: 330, unit: 'Ω', label: '330 Ω' },
-        { id: 'R2', type: 'resistor', value: 220, unit: 'Ω', label: '220 Ω' },
-      ],
-      sourceVoltage: 12, sourceCurrent: null, frequency: null,
-      domain: 'DC', rawQuery: '[image input]', confidence: 0.78, source: 'image', parseError: null,
-    },
-    {
-      id: uid(), circuitType: 'dc_parallel', configuration: 'parallel',
-      components: [
-        { id: 'V1', type: 'voltage_source', value: 9, unit: 'V', label: '9 V' },
-        { id: 'R1', type: 'resistor', value: 100, unit: 'Ω', label: '100 Ω' },
-        { id: 'R2', type: 'resistor', value: 200, unit: 'Ω', label: '200 Ω' },
-      ],
-      sourceVoltage: 9, sourceCurrent: null, frequency: null,
-      domain: 'DC', rawQuery: '[image input]', confidence: 0.74, source: 'image', parseError: null,
-    },
-  ];
-  return configs[Math.floor(Math.random() * configs.length)];
 }
 
 export function circuitTypeLabel(ct: CircuitType): string {

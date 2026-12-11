@@ -5,25 +5,34 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "node ./node_modules/typescript/bin/tsc && node ./node_modules/vite/bin/vite.js build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
     "framer-motion": "^11.3.0",
+    "fuse.js": "^7.5.0",
+    "katex": "^0.18.7",
     "lucide-react": "^0.400.0",
-    "recharts": "^2.15.0",
+    "mammoth": "^1.12.2",
+    "pdfjs-dist": "^6.3.289",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-katex": "^3.1.0",
+    "recharts": "^2.15.0"
   },
   "devDependencies": {
+    "@types/katex": "^0.16.8",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.19",
+    "dotenv": "^18.0.1",
     "postcss": "^8.4.40",
     "tailwindcss": "^3.4.7",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.23.13",
     "typescript": "^5.5.3",
     "vite": "^5.4.0"
   }

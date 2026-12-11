@@ -1,8 +1,10 @@
 import { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import NodeBackground from './components/NodeBackground';
+import GalaxyBackground from './components/GalaxyBackground';
+import PasswordReset from './components/PasswordReset';
 import Sidebar from './components/Sidebar';
 import SolutionWorkspace from './components/SolutionWorkspace';
+import PulseLoader from './components/.PulseLoader';
 import AskEnginuity from './pages/AskEnginuity';
 import FormulaEngine from './pages/FormulaEngine';
 import CircuitAnalysis from './pages/CircuitAnalysis';
@@ -45,9 +47,7 @@ function AppInner() {
       <div className={`min-h-screen flex items-center justify-center ${
         isDark ? 'bg-dark-900' : 'bg-slate-100'
       }`}>
-        <div className={`w-5 h-5 rounded-full border-2 border-t-transparent animate-spin ${
-          isDark ? 'border-primary-500' : 'border-primary-600'
-        }`} />
+        <PulseLoader size={40} />
       </div>
     );
   }
@@ -59,23 +59,22 @@ function AppInner() {
   const pageContent: Record<Page, React.ReactNode> = {
     ask: <AskEnginuity onSolve={handleSolve} />,
     formula: <FormulaEngine />,
-    circuit: <CircuitAnalysis onSolve={handleSolve} />,
-    lab: <EngineeringLab />,
-    history: <History />,
+    circuit: <CircuitAnalysis />,
+    lab: <EngineeringLab onSolve={handleSolve} />,
+    history: <History onOpen={handleSolve} />,
   };
 
   return (
-    <div className={`relative min-h-screen overflow-hidden ${
-      isDark ? 'bg-dark-900 grid-bg' : 'bg-slate-100 grid-bg'
-    }`}>
-      <NodeBackground />
+    <div className={`relative min-h-screen overflow-hidden ${isDark ? 'bg-dark-900' : 'bg-slate-100'}`}>
+      {/* One background for every screen: it fills the window, sits behind the sidebar and the pages, and paints its own sky */}
+      <GalaxyBackground fixed />
+      <PasswordReset />
 
       {/* Main workspace */}
       <Sidebar activePage={page} onNavigate={handleNavigate} onSignOut={signOut} />
 
       <main
-        className="relative z-10 min-h-screen overflow-y-auto"
-        style={{ paddingLeft: '80px' }}
+        className="eng-app-main relative z-10 min-h-screen overflow-y-auto"
       >
         <AnimatePresence mode="wait">
           {solution ? (
