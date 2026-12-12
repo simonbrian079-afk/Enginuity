@@ -1,19 +1,22 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import GalaxyBackground from './components/GalaxyBackground';
+import { ErrorBoundary, OfflineBanner } from './components/AppSafety';
 import PasswordReset from './components/PasswordReset';
 import Sidebar from './components/Sidebar';
-import SolutionWorkspace from './components/SolutionWorkspace';
 import PulseLoader from './components/.PulseLoader';
 import AskEnginuity from './pages/AskEnginuity';
-import FormulaEngine from './pages/FormulaEngine';
-import CircuitAnalysis from './pages/CircuitAnalysis';
-import EngineeringLab from './pages/EngineeringLab';
-import History from './pages/History';
 import Auth from './pages/Auth';
 import { ThemeProvider, useTheme } from './lib/theme';
 import { AuthProvider, useAuth } from './lib/auth';
 import type { PipelineResult } from './lib/pipeline';
+
+// Heavy pages are fetched only when someone opens them, so the first screen loads fast on a phone
+const SolutionWorkspace = lazy(() => import('./components/SolutionWorkspace'));
+const FormulaEngine = lazy(() => import('./pages/FormulaEngine'));
+const CircuitAnalysis = lazy(() => import('./pages/CircuitAnalysis'));
+const EngineeringLab = lazy(() => import('./pages/EngineeringLab'));
+const History = lazy(() => import('./pages/History'));
 
 type Page = 'ask' | 'formula' | 'circuit' | 'lab' | 'history';
 
@@ -76,6 +79,7 @@ function AppInner() {
       <main
         className="eng-app-main relative z-10 min-h-screen overflow-y-auto"
       >
+        <Suspense fallback={<div className="grid min-h-[60vh] place-items-center"><PulseLoader size={32} /></div>}>
         <AnimatePresence mode="wait">
           {solution ? (
             <SolutionWorkspace
@@ -96,6 +100,7 @@ function AppInner() {
             </motion.div>
           )}
         </AnimatePresence>
+        </Suspense>
       </main>
     </div>
   );
@@ -105,7 +110,10 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <AppInner />
+        <ErrorBoundary>
+          <OfflineBanner />
+          <AppInner />
+        </ErrorBoundary>
       </AuthProvider>
     </ThemeProvider>
   );

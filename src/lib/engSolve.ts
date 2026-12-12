@@ -9,7 +9,7 @@ const PREFIX: Record<string, number> = { T: 1e12, G: 1e9, M: 1e6, k: 1e3, K: 1e3
 const NUM = '([-+]?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?)';
 
 /** Reads "Rf = 47 kΩ", "f = 50 Hz", "V1 is 230 V": the number after a label, with its prefix. */
-function grab(q: string, labels: string[], units: string): number | undefined {
+export function grab(q: string, labels: string[], units: string): number | undefined {
   const names = labels.map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   const re = new RegExp(`(?:^|[^A-Za-z0-9_])(?:${names})\\s*(?:=|:|\\bis\\b|\\bof\\b|\\bequals\\b)\\s*\\u00B1?\\s*${NUM}\\s*(T|G|M|k|K|m|u|\\u00B5|\\u03BC|n|p)?\\s*(?:${units})?`);
   const m = re.exec(q);
@@ -19,7 +19,7 @@ function grab(q: string, labels: string[], units: string): number | undefined {
   return sfx ? n * (PREFIX[sfx] ?? 1) : n;
 }
 /** A number with a unit anywhere in the text, e.g. "10 kW", "400 V". */
-function withUnit(q: string, unit: string): number[] {
+export function withUnit(q: string, unit: string): number[] {
   const re = new RegExp(`${NUM}\\s*(T|G|M|k|K|m|u|\\u00B5|\\u03BC|n|p)?\\s*${unit}\\b`, 'g');
   return [...q.matchAll(re)].map((m) => Number(m[1]) * (m[2] ? PREFIX[m[2]] ?? 1 : 1));
 }
@@ -27,27 +27,27 @@ function withUnit(q: string, unit: string): number[] {
 const OHM = '(?:\\u03A9|ohms?|Ohms?)';
 const UNIT_TEX: Record<string, string> = { '\u03A9': '\\Omega', V: 'V', A: 'A', W: 'W', Hz: '\\text{Hz}', F: 'F', H: 'H', s: 's', VA: '\\text{VA}', var: '\\text{var}', rpm: '\\text{ rpm}', '': '' };
 /** 4700 -> $4.7\,\text{k}\Omega$ */
-function tex(v: number, unit = ''): string {
+export function tex(v: number, unit = ''): string {
   if (!Number.isFinite(v)) return '\\infty';
   const u = UNIT_TEX[unit] ?? unit;
   if (v === 0) return `0\\,${u}`.trim();
-  const steps: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, '\\mu '], [1e-9, 'n'], [1e-12, 'p']];
+  const steps: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, '\\mu '], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']];
   const a = Math.abs(v);
   const [scale, p] = steps.find(([s]) => a >= s * 0.9999) ?? steps[steps.length - 1];
   const num = Number((v / scale).toPrecision(4));
   const pre = p ? (p.startsWith('\\') ? p : `\\text{${p}}`) : '';
   return `${num}\\,${pre}${u}`.replace(/\\,$/, '');
 }
-const plain = (v: number, unit: string) => {
-  const steps: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, '\u00B5'], [1e-9, 'n'], [1e-12, 'p']];
+export const plain = (v: number, unit: string) => {
+  const steps: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, '\u00B5'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']];
   const a = Math.abs(v);
   if (v === 0) return `0 ${unit}`;
   const [scale, p] = steps.find(([s]) => a >= s * 0.9999) ?? steps[steps.length - 1];
   return `${Number((v / scale).toPrecision(4))} ${p}${unit}`;
 };
-const g = (v: number, d = 4) => String(Number(v.toPrecision(d)));
+export const g = (v: number, d = 4) => String(Number(v.toPrecision(d)));
 
-function done(answer: string, steps: string[], boxed: string, meaning: string): SolveResult {
+export function done(answer: string, steps: string[], boxed: string, meaning: string): SolveResult {
   return { answer, interpretation: meaning, formula: '', steps: [...steps, `$$\\boxed{${boxed}}$$`], insight: '', circuit_type: 'AI Reasoning (computed)' };
 }
 

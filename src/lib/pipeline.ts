@@ -13,6 +13,9 @@ import { looksLikeAC, solveWithAC } from './acSolve';
 import { solveWithDC, enrichBasic } from './dcSolve';
 import { solveDigital } from './digitalSolve';
 import { solveEngineering } from './engSolve';
+import { solveEM } from './emSolve';
+import { solveComplex } from './complexSolve';
+import { solveCalculus } from './calcSolve';
 import { looksLikeTransient, solveWithTransient } from './transientSolve';
 
 export interface PipelineResult {
@@ -368,6 +371,15 @@ export async function runTextPipeline(
     // Op-amps, BJT bias, filters, resonance, transformers, induction motors, three-phase power, control systems
     const engineering = solveEngineering(query);
     if (engineering) return { model, solution: engineering };
+    // Coulomb, fields, capacitors, solenoids, Lorentz force, Faraday, waves, transmission lines, power-factor correction, RMS values
+    const em = solveEM(query);
+    if (em) return { model, solution: em };
+    // Complex arithmetic, roots of complex numbers, residues and contour integrals
+    const complex = solveComplex(query);
+    if (complex) return { model, solution: complex };
+    // Derivatives, integrals, Laplace transforms, limits, series, equations, gradient, divergence, curl
+    const calculus = await solveCalculus(query);
+    if (calculus) return { model, solution: calculus };
   }
 
   const hard = options.hard ?? isHardMath(query);

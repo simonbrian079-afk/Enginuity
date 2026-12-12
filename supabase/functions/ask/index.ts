@@ -1,4 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
+import { createClient } from 'npm:@supabase/supabase-js@2';
 // supabase/functions/ask/index.ts
 //
 // POST { message: "..." }  or  { messages: [{ role, content }, ...] }
@@ -1478,6 +1479,32 @@ async function selfTest(): Promise<Record<string, unknown>> {
   };
 }
 
+// Each signed-in student gets a daily allowance of AI answers (set DAILY_AI_LIMIT to change it). The program's own exact
+// solvers run in the browser and never reach this function, so they stay unlimited. If the counting table has not been
+// created yet, the check steps aside and everything keeps working.
+const DAILY_LIMIT = Number(Deno.env.get('DAILY_AI_LIMIT') ?? '120');
+async function quotaGate(req: Request): Promise<Response | null> {
+  try {
+    const url = Deno.env.get('SUPABASE_URL');
+    const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!url || !service) return null;
+    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const admin = createClient(url, service, { auth: { persistSession: false } });
+    const { data } = await admin.auth.getUser(token);
+    const user = data?.user;
+    if (!user) return json({ error: 'Please sign in to ask Enginuity.' }, 401);
+    const { data: count, error } = await admin.rpc('bump_ai_usage', { p_user: user.id });
+    if (error) { console.warn('daily limit skipped:', error.message); return null; }
+    if (typeof count === 'number' && count > DAILY_LIMIT) {
+      return json({ error: 'You have used your ' + DAILY_LIMIT + ' AI answers for today. Questions the program solves exactly (logic, calculus, circuits and more) are still unlimited. The limit resets at midnight UTC.' }, 429);
+    }
+    return null;
+  } catch (err) {
+    console.warn('daily limit check failed:', err);
+    return null;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: ASK_CORS_HEADERS });
 
@@ -1485,6 +1512,8 @@ Deno.serve(async (req) => {
     const body = await req.json();
     if (body?.action === 'models') return json(await listModels());
     if (body?.action === 'selftest') return json(await selfTest());
+    const blocked = await quotaGate(req);
+    if (blocked) return blocked;
 
     const messages = readMessages(body);
     if (!messages) return json({ error: 'Send a message to ask.' }, 400);
