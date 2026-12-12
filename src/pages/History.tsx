@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, ChevronDown, Clock, Copy, Search, Trash2, X } from 'lucide-react';
 import { clearHistory, deleteHistory, getHistory, type HistoryEntry } from '../lib/supabase';
+import { getUsageSummary } from '../lib/usage';
 import { buildCircuitModel } from '../lib/circuitModel';
 import type { PipelineResult } from '../lib/pipeline';
 import { useTheme } from '../lib/theme';
@@ -58,6 +59,8 @@ export default function History({ onOpen }: Props) {
   const [message, setMessage] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
 
+  const [usage, setUsage] = useState<{ engine: number; ai: number } | null>(null);
+  useEffect(() => { void getUsageSummary(30).then(setUsage); }, []);
   const load = () => getHistory().then((d) => { setEntries(d); setLoading(false); });
   useEffect(() => { void load(); }, []);
 
@@ -111,6 +114,11 @@ export default function History({ onOpen }: Props) {
           <p className="hist-eyebrow">History</p>
           <h1>Everything you have solved</h1>
           <p className="hist-sub">{loading ? 'Loading\u2026' : entries.length ? `${entries.length} saved ${entries.length === 1 ? 'question' : 'questions'}. Open one to see the full working again.` : 'Questions you solve are saved here.'}</p>
+          {usage && usage.engine + usage.ai > 0 && (
+            <p className="hist-sub">
+              In the last 30 days the program solved {usage.engine} of {usage.engine + usage.ai} questions itself ({Math.round((usage.engine / (usage.engine + usage.ai)) * 100)}%), instantly and exactly. The AI answered {usage.ai}.
+            </p>
+          )}
         </div>
         {entries.length > 0 && (confirm === 'all'
           ? <span className="hist-ask">Delete all {entries.length}? <button type="button" className="hist-danger" onClick={wipe}>Yes, delete</button><button type="button" onClick={() => setConfirm(null)}>Cancel</button></span>

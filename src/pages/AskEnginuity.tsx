@@ -5,6 +5,7 @@ import PulseLoader from '../components/.PulseLoader';
 import { runTextPipeline, runAttachmentPipeline, type PipelineResult } from '../lib/pipeline';
 import { readAttachment, mergeAttachments, ACCEPT_IMAGES, ACCEPT_FILES, type Attachment } from '../lib/Attachments';
 import { saveHistory } from '../lib/supabase';
+import { recordUsage } from '../lib/usage';
 import { useTheme } from '../lib/theme';
 import { useAuth } from '../lib/auth';
 import EnginuityMark from '../components/EnginuityMark';
@@ -260,6 +261,7 @@ export default function AskEnginuity({ onSolve }: Props) {
           (partialQuery, partial) => onSolve(partialQuery, partial)
         );
         saveHistory({ query: shown, result: result.solution });
+        void recordUsage(result.solution);
         onSolve(shown, result);
         setAttachment(null);
       } catch (err) {
@@ -283,6 +285,7 @@ export default function AskEnginuity({ onSolve }: Props) {
         onPartial: (partial) => onSolve(query, partial),
       });
       saveHistory({ query, result: result.solution });
+      void recordUsage(result.solution);
       onSolve(query, result);
     } finally {
       setProcessing(false);

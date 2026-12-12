@@ -78,11 +78,15 @@ export async function askEnginuityStream(
   const key: string | undefined = (supabase as any)?.supabaseKey ?? env.VITE_SUPABASE_ANON_KEY;
   if (!base || !key || typeof fetch !== 'function') return askEnginuity(input, options);
 
+  // The server counts AI answers per signed-in student, so the request carries their sign-in
+  const { data: sess } = await supabase.auth.getSession();
+  const token = sess.session?.access_token ?? key;
+
   let res: Response;
   try {
     res = await fetch(`${base}/functions/v1/ask`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, apikey: key },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: key },
       body: JSON.stringify({ ...requestBody(input, options), stream: true }),
     });
   } catch {
