@@ -1,4 +1,5 @@
-import { useState, useCallback, lazy, Suspense } from 'react';
+﻿import { useState, useCallback, lazy, Suspense } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import GalaxyBackground from './components/GalaxyBackground';
 import { ErrorBoundary, OfflineBanner } from './components/AppSafety';
@@ -113,6 +114,7 @@ export default function App() {
         <ErrorBoundary>
           <OfflineBanner />
           <AppInner />
+          <Analytics />
         </ErrorBoundary>
       </AuthProvider>
     </ThemeProvider>
