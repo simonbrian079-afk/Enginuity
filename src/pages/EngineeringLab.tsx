@@ -3,7 +3,6 @@ import { Building2, Calculator, CircuitBoard, Cog, Cpu, Download, FileText, Flas
 import '../styles/engineering-lab.css';
 import { useTheme } from '../lib/theme';
 import { UniversalGraph } from '../components/lab/UniversalGraph';
-import { AdvancedLab } from '../components/lab/AdvancedLab';
 import { DataAnalysisPanel } from '../components/lab/DataAnalysisPanel';
 import { NumericalMethodsLab } from '../components/lab/NumericalMethodsLab';
 import { CircuitStudio } from '../components/lab/CircuitStudio';
@@ -490,7 +489,7 @@ function DataStudio() {
         {filled === 0 ? (
           <section className="lab-panel lab-welcome">
             <div>
-              <span className="lab-eyebrow">Data Studio</span>
+              <span className="lab-eyebrow">Insight Studio</span>
               <h2>Start with your data</h2>
               <p>Pick an example from your discipline to see the whole workflow at once, or paste a block straight from Excel into the grid below.</p>
             </div>
@@ -801,22 +800,20 @@ function DataStudio() {
 /* Page shell                                                          */
 /* ------------------------------------------------------------------ */
 
-type LabTab = 'circuit' | 'library' | 'data' | 'numerical' | 'virtual';
+type LabTab = 'circuit' | 'data' | 'numerical' | 'virtual';
 const TAB_KEY = 'enginuity-lab-tab-v2';
 
 const TABS: { id: LabTab; label: string; icon: React.ReactNode; hint: string }[] = [
   { id: 'circuit', label: 'Circuit Studio', icon: <CircuitBoard size={15} />, hint: 'Draw a circuit, read voltages, currents, frequency response and transients live, then apply network theorems with the working shown.' },
-  { id: 'library', label: 'Model Library', icon: <FlaskConical size={15} />, hint: 'Ready-made models for transients, filters, rectifiers, devices and logic, each with adjustable parameters.' },
-  { id: 'data', label: 'Data Studio', icon: <LineChart size={15} />, hint: 'Enter or import measurements, plot them, then run statistics and a linear fit.' },
+  { id: 'data', label: 'Insight Studio', icon: <LineChart size={15} />, hint: 'Enter or import measurements, plot them, then run statistics and a linear fit.' },
   { id: 'numerical', label: 'Numerical Methods', icon: <Calculator size={15} />, hint: 'Roots, integrals, derivatives, linear systems and ODEs with every iteration visible.' },
-  { id: 'virtual', label: 'Virtual Labs', icon: <Cog size={15} />, hint: 'Guided experiments with a bench, instruments, a readings table and a report you can hand in.' },
+  { id: 'virtual', label: 'Virtual Lab', icon: <Cog size={15} />, hint: 'Guided experiments with a bench, instruments, a readings table and a report you can hand in.' },
 ];
 
 type LabProps = { onSolve?: (query: string, result: PipelineResult) => void };
 
 const TAB_SUB: Record<LabTab, string> = {
   circuit: 'Draw, simulate, solve',
-  library: 'Ready-made models',
   data: 'Measure, plot, fit',
   numerical: 'Methods, step by step',
   virtual: 'Guided experiments',
@@ -824,7 +821,7 @@ const TAB_SUB: Record<LabTab, string> = {
 const FIELDS = ['Electrical', 'Electronics', 'Mechanical', 'Data and statistics', 'Numerical methods'];
 
 const view = (id: LabTab, onSolve?: LabProps['onSolve']) =>
-  id === 'circuit' ? <CircuitStudio onSolve={onSolve} /> : id === 'library' ? <AdvancedLab /> : id === 'data' ? <DataStudio /> : id === 'virtual' ? <VirtualLabs /> : <NumericalMethodsLab />;
+  id === 'circuit' ? <CircuitStudio onSolve={onSolve} /> : id === 'data' ? <DataStudio /> : id === 'virtual' ? <VirtualLabs /> : <NumericalMethodsLab />;
 
 export default function EngineeringLab({ onSolve }: LabProps = {}) {
   const { theme } = useTheme();
