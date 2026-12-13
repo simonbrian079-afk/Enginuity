@@ -32,3 +32,7 @@ TypeScript check and production build passed in Claude's copy. Drag wiring and a
 - Distinct role for Circuit Analysis
 - Lab Report window with Word export (waiting for Simon's brief)
 - Free and premium limits
+
+Release branch: claude/recent-developments (from main 851e612)
+Code commit: 969bb6b3a427b5456b6eabc06f4c012fe712fb46
+Build on this branch: passed
