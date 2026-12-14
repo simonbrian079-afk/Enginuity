@@ -56,15 +56,36 @@ function polar(z: C): string {
   return `${g(r)}\\,e^{j${g(th)}} = ${g(r)}\\,(\\cos ${g(th)} + j\\sin ${g(th)})`.replace(/j/g, 'i');
 }
 
+/** "10 angle 30 + 5 angle 60": every phasor is converted, and leftover text means "not sure". */
+function polarSum(q: string): SolveResult | null {
+  const RE = /(\d+(?:\.\d+)?)\s*(?:\u2220|\bangle\b|@)\s*(-?\d+(?:\.\d+)?)\s*(?:\u00B0|degrees?\b|deg\b)?/gi;
+  if (!RE.test(q)) return null;
+  let e = q.replace(RE, (_m, r, th) => {
+    const t = (Number(th) * Math.PI) / 180;
+    return `((${(Number(r) * Math.cos(t)).toFixed(12)})+(${(Number(r) * Math.sin(t)).toFixed(12)})*i)`;
+  });
+  if (/^add\b/i.test(e)) e = e.replace(/\band\b/gi, '+');
+  e = e.replace(/^(?:what is|find|calculate|compute|evaluate|convert|express|add|simplify)\s+/i, '')
+    .replace(/\s+(?:to|in|into)\s+(?:rectangular|cartesian)(?:\s+form)?/i, '')
+    .replace(/[?.]\s*$/, '');
+  const z = evalComplex(e);
+  if (!z) return null;
+  return done(`z = ${show(z)}`, [
+    `Given: $${q.replace(/\$/g, '')}$.`,
+    'Write each phasor as $r\\cos\\theta + i\\,r\\sin\\theta$, then combine the real and imaginary parts.',
+    `Result: $z = ${show(z)}$.`,
+  ], `z = ${show(z)}`, 'Phasors are added in rectangular form: real with real, imaginary with imaginary.');
+}
+
 function arithmetic(q: string): SolveResult | null {
   if (/ohm|impedance|current|voltage|circuit|resistor|capacitor|inductor|\u03A9|phasor|admittance|reactance/i.test(q)) return null;
-  const wantsPolar = /polar|modulus|magnitude|argument|phase|exponential form|\|z\|/i.test(q);
-  const cleaned = q.replace(/[A-Za-z]\s*=\s*/g, ' ').replace(/\b[A-Za-z]{2,}\b/g, ' ').replace(/[?,:;]/g, ' ');
+  const wantsPolar = /polar|modulus|magnitude|argument|\barg\b|phase|exponential form|\|z\|/i.test(q);
+  const cleaned = q.replace(/\|\s*z\s*\|/gi, ' ').replace(/[A-Za-z]\s*=\s*/g, ' ').replace(/\b[A-Za-z]{2,}\b/g, ' ').replace(/[?,:;]/g, ' ');
   const chunks = (cleaned.match(/[0-9ij+\-*/^().\u2212\u00D7|\s]+/g) ?? []).map((x) => x.trim()).filter((x) => /\d/.test(x) && /[ij]/.test(x));
   const m = chunks.sort((x, y) => y.length - x.length)[0];
   if (!m) return null;
   const alone = cleaned.replace(/\s+/g, '') === m.replace(/\s+/g, '');
-  if (!alone && !/complex|polar|modulus|argument|simplify|evaluate|compute|calculate|express|conjugate|magnitude/i.test(q)) return null;
+  if (!alone && !/complex|polar|modulus|argument|\barg\b|\|z\||simplify|evaluate|compute|calculate|express|conjugate|magnitude/i.test(q)) return null;
   const z = evalComplex(m);
   if (!z) return null;
   const steps = [`Given: $z = ${m.replace(/\*/g, '\\cdot ').replace(/j/g, 'i')}$.`, `Working it out with $i^2 = -1$: $z = ${show(z)}$.`];
@@ -182,7 +203,7 @@ function residues(q: string): SolveResult | null {
   if (!/residue|contour|cauchy|\u222E|\u2229|around the circle|\|z|unit circle|using the residue|from\s*-?\s*(?:inf|\u221E).*to\s*\+?\s*(?:inf|\u221E)|-\s*\u221E\s*to\s*\u221E/i.test(q)) return null;
   const real = /from\s*-?\s*(?:inf|\u221E)|-\s*\u221E\s*to|-\s*infinity/i.test(q) && /(?:inf|\u221E)/i.test(q);
   const v = real ? 'x' : 'z';
-  const fm = new RegExp(`(?:of|f\\s*\\(\\s*${v}\\s*\\)\\s*=|=)\\s*([^,;]*?(?:${v})[^,;]*?)(?:\\s+(?:around|over|on|about|using|from|inside|along|dx|dz|d${v})\\b.*|\\s*[?.]?$)`, 'i').exec(q.replace(/\u222E|\u222B[^\u2212\-0-9a-z(]*/g, ' of '));
+  const fm = new RegExp(`(?:of|f\\s*\\(\\s*${v}\\s*\\)\\s*=|=)\\s*([^,;]*?(?:${v})[^,;]*?)(?:\\s+(?:around|over|on|about|using|from|inside|along|at|dx|dz|d${v})\\b.*|\\s*[?.]?$)`, 'i').exec(q.replace(/\u222E|\u222B[^\u2212\-0-9a-z(]*/g, ' of '));
   const body = fm?.[1]?.replace(/^.*=\s*/, '').trim();
   if (!body) return null;
   const slash = (() => { let d = 0, at = -1; for (let i = 0; i < body.length; i++) { if (body[i] === '(') d++; else if (body[i] === ')') d--; else if (body[i] === '/' && d === 0) at = i; } return at; })();
@@ -207,6 +228,15 @@ function residues(q: string): SolveResult | null {
   const cm = /\|\s*z\s*(?:([-+])\s*([0-9.]+(?:\s*[-+]\s*[0-9.]+\s*i)?|[0-9.]*\s*i))?\s*\|\s*=\s*([0-9.]+)/i.exec(q);
   const unit = /unit circle/i.test(q);
   if (!cm && !unit && /contour|around|circle/i.test(q)) return null;
+  const at = /\bat\s+z\s*=\s*(.+?)\s*[?.]?$/i.exec(q);
+  if (at && !cm && !unit) {
+    const target = evalComplex(at[1]);
+    if (!target) return null;
+    const hit = ps.find((p) => abs(sub(p.z, target)) < 1e-4);
+    if (!hit) return null;
+    const res: C = [clean(hit.residue[0]), clean(hit.residue[1])];
+    return done(`Res = ${show(res)}`, [...steps, `At $z = ${show(hit.z)}$ the residue is $${show(res)}$.`], `\\text{Res}_{z=${show(hit.z)}} = ${show(res)}`, 'A residue is the coefficient of 1/(z - z0) in the Laurent series around that pole.');
+  }
   let centre: C = [0, 0], radius = unit ? 1 : cm ? Number(cm[3]) : NaN;
   if (cm && cm[2]) { const cc = evalComplex(cm[2].replace(/\s+/g, '')); if (!cc) return null; centre = cm[1] === '-' ? cc : [-cc[0], -cc[1]]; }
   if (!cm && !unit) return done('Residues: ' + ps.map((p) => `${show(p.z)}: ${show(p.residue)}`).join('; '), steps, ps.map((p) => `\\text{Res}_{${show(p.z)}} = ${show(p.residue)}`).join(',\\ '), 'A residue is the coefficient of 1/(z - z0) in the Laurent series around that pole. It is what the contour integral picks up.');
@@ -222,7 +252,7 @@ function residues(q: string): SolveResult | null {
 export function solveComplex(query: string): SolveResult | null {
   const q = query.trim();
   if (q.length > 300 || /\n/.test(q)) return null;
-  for (const run of [residues, roots, arithmetic]) {
+  for (const run of [residues, roots, polarSum, arithmetic]) {
     try {
       const r = run(q);
       if (r) return r;
