@@ -13,7 +13,15 @@ export function grab(q: string, labels: string[], units: string): number | undef
   const names = labels.map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   const re = new RegExp(`(?:^|[^A-Za-z0-9_])(?:${names})\\s*(?:=|:|\\bis\\b|\\bof\\b|\\bequals\\b)\\s*\\u00B1?\\s*${NUM}\\s*(T|G|M|k|K|m|u|\\u00B5|\\u03BC|n|p)?\\s*(?:${units})?`);
   const m = re.exec(q);
-  if (!m) return undefined;
+  if (!m) {
+    // a label written without "=" ("Rf 90k", "Vcc 12 V"): read only when the unit after it fits
+    const l = new RegExp(`(?:^|[^A-Za-z0-9_])(?:${names})\\s+${NUM}(?:\\s*([A-Za-z\\u03A9\\u00B5\\u03BC/]+))?`).exec(q);
+    if (!l) return undefined;
+    const tail = l[2] ?? '';
+    const fit = !units || !tail ? [] : new RegExp(`^(T|G|M|k|K|m|u|\\u00B5|\\u03BC|n|p)?(?:${units})?$`).exec(tail);
+    if (fit === null) return undefined;
+    return Number(l[1]) * (fit[1] ? PREFIX[fit[1]] ?? 1 : 1);
+  }
   const n = Number(m[1]);
   const sfx = m[2];
   return sfx ? n * (PREFIX[sfx] ?? 1) : n;
@@ -54,7 +62,7 @@ export function done(answer: string, steps: string[], boxed: string, meaning: st
 /* ---------------------------- op-amps ---------------------------- */
 
 function opamp(q: string): SolveResult | null {
-  if (!/op-?amp|operational amplifier|inverting\s+amp(?:lifier)?\b|non-?\s*inverting|voltage follower/i.test(q)) return null;
+  if (!/op[- ]?amp|operational amplifier|inverting\s+amp(?:lifier)?\b|non-?\s*inverting|voltage follower/i.test(q)) return null;
   const rf = grab(q, ['Rf', 'RF', 'R_f', 'R_F', 'feedback resistor'], OHM);
   const rin = grab(q, ['Rin', 'R_in', 'R1', 'R_1', 'input resistor'], OHM);
   const vin = grab(q, ['Vin', 'V_in', 'Vi', 'input voltage'], '(?:V|volts?)');
@@ -229,8 +237,8 @@ function transformer(q: string): SolveResult | null {
   const v1 = grab(q, ['V1', 'V_1', 'Vp', 'primary voltage'], 'V') ?? volts('primary|input|supply|mains');
   const v2 = grab(q, ['V2', 'V_2', 'Vs', 'secondary voltage'], 'V') ?? volts('secondary|output');
   const i1 = grab(q, ['I1', 'I_1', 'Ip'], 'A'), i2 = grab(q, ['I2', 'I_2', 'Is'], 'A');
-  const ratio = /(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/.exec(q);
-  let a: number | undefined = n1 && n2 ? n1 / n2 : v1 && v2 ? v1 / v2 : i1 && i2 ? i2 / i1 : ratio ? Number(ratio[1]) / Number(ratio[2]) : undefined;
+  const ratio = /(\d+(?:\.\d+)?)\s*(k)?V?\s*(?::|\/(?=\s*\d+(?:\.\d+)?\s*k?V\b))\s*(\d+(?:\.\d+)?)\s*(k)?V?/.exec(q);
+  let a: number | undefined = n1 && n2 ? n1 / n2 : v1 && v2 ? v1 / v2 : i1 && i2 ? i2 / i1 : ratio ? (Number(ratio[1]) * (ratio[2] ? 1000 : 1)) / (Number(ratio[3]) * (ratio[4] ? 1000 : 1)) : undefined;
   if (a === undefined || !Number.isFinite(a) || a <= 0) return null;
   const steps = [`Given: an ideal transformer with turns ratio $a = \\dfrac{N_1}{N_2} = \\dfrac{V_1}{V_2} = \\dfrac{I_2}{I_1} = ${g(a)}$.`];
   const out: string[] = [];

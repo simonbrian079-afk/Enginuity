@@ -101,7 +101,7 @@ function solenoid(q: string): SolveResult | null {
 }
 
 function lorentz(q: string): SolveResult | null {
-  if (!(/magnetic (?:field|force)|lorentz/i.test(q) && /electron|proton|charge|particle|ion/i.test(q) && /force|radius|path|orbit/i.test(q))) return null;
+  if (!(/magnetic (?:field|force)|lorentz|\d\s*(?:m|\u00B5|u)?T\b/i.test(q) && /electron|proton|charge|particle|ion/i.test(q) && /force|radius|path|orbit/i.test(q))) return null;
   const B = grab(q, ['B'], 'T') ?? (() => { const m = /(\d+(?:\.\d+)?)\s*(m|\u00B5|u)?T\b/.exec(q); return m ? Number(m[1]) * (m[2] === 'm' ? 1e-3 : m[2] ? 1e-6 : 1) : undefined; })();
   const v = grab(q, ['v', 'speed', 'velocity'], '(?:m/s)') ?? (() => { const m = /(\d+(?:\.\d+)?(?:e[-+]?\d+)?)\s*(k)?m\/s/i.exec(q); return m ? Number(m[1]) * (m[2] ? 1e3 : 1) : undefined; })();
   if (B === undefined || v === undefined) return null;

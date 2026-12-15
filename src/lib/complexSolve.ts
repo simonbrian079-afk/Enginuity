@@ -90,6 +90,10 @@ function arithmetic(q: string): SolveResult | null {
   if (!z) return null;
   const steps = [`Given: $z = ${m.replace(/\*/g, '\\cdot ').replace(/j/g, 'i')}$.`, `Working it out with $i^2 = -1$: $z = ${show(z)}$.`];
   steps.push(`Modulus: $|z| = \\sqrt{a^2 + b^2} = ${g(abs(z))}$. Argument: $\\theta = \\arctan(b/a) = ${g(arg(z))}\\ \\text{rad} = ${g((arg(z) * 180) / Math.PI)}^\\circ$ (in the correct quadrant).`, `Polar form: $z = ${polar(z)}$.`, `Conjugate: $\\bar z = ${show([z[0], -z[1]])}$.`);
+  if (/conjugate/i.test(q) && !wantsPolar) {
+    const zc: C = [z[0], -z[1]];
+    return done(`conj = ${show(zc)}`, [steps[0], `Conjugate: $\\bar z = ${show(zc)}$ (change the sign of the imaginary part).`], `\\bar z = ${show(zc)}`, 'The conjugate is the mirror image of z in the real axis.');
+  }
   const ans = wantsPolar ? `|z| = ${g(abs(z))}, arg = ${g((arg(z) * 180) / Math.PI)}\u00B0` : `z = ${show(z)}`;
   return done(ans, steps, wantsPolar ? `|z| = ${g(abs(z))},\\ \\arg z = ${g((arg(z) * 180) / Math.PI)}^\\circ` : `z = ${show(z)}`, 'A complex number is a point in the plane: the modulus is its distance from the origin and the argument is its angle from the real axis.');
 }
