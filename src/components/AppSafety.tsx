@@ -9,7 +9,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div role="alert" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#060606', color: '#f1f0ec', fontFamily: "'Geist','Inter',system-ui,sans-serif" }}>
+      <div role="alert" style={{ minHeight: '100svh', display: 'grid', placeItems: 'center', padding: 24, background: '#060606', color: '#f1f0ec', fontFamily: "'Geist','Inter',system-ui,sans-serif" }}>
         <div style={{ maxWidth: 420, textAlign: 'center' }}>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 650, letterSpacing: '-0.02em' }}>Something went wrong</h1>
           <p style={{ margin: '12px 0 22px', color: '#9a9aa0', fontSize: 14, lineHeight: 1.6 }}>Enginuity hit a problem it could not recover from. Your saved history is safe. Reloading usually fixes it.</p>

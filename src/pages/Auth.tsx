@@ -670,7 +670,7 @@ export default function Auth() {
         .ea-root {
           --metal: linear-gradient(135deg, #fbeab4 0%, #ecc96f 28%, #c99a3e 56%, #f4dc8e 80%, #b8862f 100%);
           position: relative;
-          min-height: 100vh;
+          min-height: 100svh;
           display: grid;
           grid-template-columns: minmax(0, 1.1fr) minmax(400px, 0.9fr);
           overflow: hidden;
@@ -691,12 +691,12 @@ export default function Auth() {
         }
 
         .ea-brand { display: flex; align-items: center; gap: 18px; }
-        .ea-title {
+        .ea-title { padding-bottom: 0.12em;
           margin: 0;
           font-family: 'Sora', system-ui, sans-serif;
           font-weight: 700;
           font-size: clamp(34px, 3.8vw, 50px);
-          line-height: 1;
+          line-height: 1.15;
           letter-spacing: -0.03em;
           background: var(--metal);
           -webkit-background-clip: text;

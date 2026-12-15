@@ -323,7 +323,7 @@ export default function AskEnginuity({ onSolve }: Props) {
   const valid = (query.trim().length > 0 || attachment !== null) && !processing && !reading;
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative min-h-[100svh]">
       {/* Small corner wordmark — scoped gold sheen, independent of the old teal shimmer-text class */}
       <motion.div
         initial={{ opacity: 0 }}
@@ -337,7 +337,7 @@ export default function AskEnginuity({ onSolve }: Props) {
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="relative z-10 flex flex-col items-center justify-center min-h-screen pb-16 px-4"
+        className="relative z-10 flex flex-col items-center justify-center min-h-[100svh] pb-16 px-4"
         style={{ maxWidth: '660px', margin: '0 auto', width: '100%' }}
       >
         {/* Greeting — the dominant hero moment, name glowing in gold */}
@@ -529,7 +529,7 @@ export default function AskEnginuity({ onSolve }: Props) {
                     }`}
                   >
                     <Clipboard size={14} />
-                    Or paste a screenshot (Ctrl/⌘+V)
+                    Or paste a screenshot (Ctrl+V)
                   </div>
                 </motion.div>
               )}
@@ -538,7 +538,7 @@ export default function AskEnginuity({ onSolve }: Props) {
 
           <div className="flex items-center gap-3">
             <span className={`text-xs font-mono ${isDark ? 'text-slate-700' : 'text-slate-400'}`}>
-              ⌘↵ to solve
+              Ctrl + Enter to solve
             </span>
             <motion.button
               onClick={handleSolve}

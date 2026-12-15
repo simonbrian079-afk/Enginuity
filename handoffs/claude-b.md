@@ -1,0 +1,53 @@
+# Claude B handover
+
+Branch: claude/b-work (from origin/develop e52f87c)
+
+## Done: Circuit Studio wiring and labels
+- Drag from terminal to terminal to wire (click then click still works), with snap highlight
+- Wires are routed around component symbols
+- Part labels and voltage badges are placed clear of symbols, wires and each other (checked on the 5 built-in examples)
+- "From picture" button renamed to "Import image"
+
+## Done: one Virtual Lab (round 2)
+- Model Library tab merged into Virtual Lab: 13 guided experiments with search; readings and write-ups persist in the browser
+- Data Studio renamed Insight Studio (labels only)
+- Chart legend no longer sits on the axis title
+- AdvancedLab.tsx is kept in the repo but no longer shown; its instruments reference page and its report drafting form were not carried over
+
+## Done: Virtual Lab layout (round 3)
+- Experiment gallery with field filters, then Understand, Measure, Write up stages
+- Procedure step guide above the bench; latest readings shown under the graph
+
+## Done: Lab Report tab (round 4)
+- src/components/lab/LabReport.tsx and src/lib/docx.ts (new): guided write-up, import from Virtual Lab, Word export, one figure
+- Not yet on claude/recent-developments
+
+## Done: department report layout and polish (round 5)
+- Lab Report follows Simon's sample layout; data analysis, graph and Calibri Word export (src/lib/labAnalysis.ts)
+- Global polish in src/index.css (focus ring, sideways scroll, tabular figures)
+- Not yet: AI drafting from lab manuals (needs a server function)
+
+## Changed files
+- src/lib/canvasLayout.ts (new), src/lib/libraryLabs.ts (new)
+- src/components/lab/CircuitStudio.tsx, src/components/lab/VirtualLabs.tsx
+- src/pages/EngineeringLab.tsx, src/styles/engineering-lab.css
+
+## Tests
+TypeScript check and production build passed in Claude's copy. Drag wiring and all 13 experiments exercised in Chromium. Not tested on a phone.
+
+## Remaining
+- Branching a wire from the middle of another wire
+- Overlapping text on other pages (screenshots needed)
+- Distinct role for Circuit Analysis
+- Free and premium limits
+
+## Round 6: site polish
+- Sign-in wordmark clipping fixed, slogans rewritten; 9-10px text raised to 11px; svh heights; warm shadows
+- App.tsx here is develop-based: apply its small class change to main by hand, do not copy the file over (main has Analytics)
+
+## Round 7
+- Original slogans restored; frequency From/To fields no longer overflow; Ctrl+Enter hint; "Import image" in Insight Studio; lab header chips removed; tabs reordered
+- Formula Engine now opens in Typeset
+
+## Round 8
+- "Check my working" lives in Circuit Studio (StudioCheck.tsx, lib/checkWork.ts); practice mode hides solutions. Circuit Analysis page is unchanged from develop.

@@ -5,6 +5,7 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import { useTheme } from '../../lib/theme';
 import ImageAnalyzer from '../ImageAnalyzer';
 import { StudioSolve } from './StudioSolve';
+import { StudioCheck } from './StudioCheck';
 import { readingToStudioDoc, type CircuitReading } from '../../lib/circuitImage';
 import { runImagePipeline, type PipelineResult } from '../../lib/pipeline';
 import { saveHistory } from '../../lib/supabase';
@@ -14,6 +15,7 @@ import {
   type Cx, type Part, type PartKind, type Rot, type Solution, type SourceType, type SweepResult,
   type TransientResult, type Wire,
 } from '../../lib/labSolver';
+import { layoutCanvas, routeWire, type Pt } from '../../lib/canvasLayout';
 
 // ---------------------------------------------------------------- constants
 const GRID = 20;
@@ -21,6 +23,7 @@ const COLS = 48;
 const ROWS = 28;
 const W = COLS * GRID;
 const H = ROWS * GRID;
+const SNAP = 24; // how close (in canvas pixels) a wire end must be to catch a terminal
 const STORAGE_KEY = 'enginuity-circuit-studio-v1';
 const CHART_COLORS = ['#e9c46e', '#8fa6c4', '#68c995', '#d68bcb', '#f18b8b'];
 
@@ -307,6 +310,7 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
   const [wireFrom, setWireFrom] = useState<string | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const wireDrag = useRef<{ from: string; x: number; y: number; moved: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [picture, setPicture] = useState<File | null>(null);
   const [pictureMsg, setPictureMsg] = useState('');
@@ -446,7 +450,7 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
     setWireFrom(null);
     setTool('select');
     setPicture(null);
-    setPictureMsg('Loaded from the picture. Drag the parts to tidy the layout; the connections are exactly as read.');
+    setPictureMsg('Loaded from the image. Drag the parts to tidy the layout; the connections are exactly as read.');
   };
   // the reading was confirmed and solved exactly: the full working opens in the solution workspace
   const pictureSolved = (query: string, result: PipelineResult) => {
@@ -476,10 +480,24 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
   };
 
   // ----- pointer handling
+  const nearestTerminal = (x: number, y: number, skip: string | null) => {
+    let best: string | null = null, bestDist = SNAP;
+    termPos.forEach(([tx, ty], id) => {
+      if (id === skip || id.split('.')[0] === skip?.split('.')[0]) return;
+      const d = Math.hypot(tx * GRID - x, ty * GRID - y);
+      if (d < bestDist) { best = id; bestDist = d; }
+    });
+    return best as string | null;
+  };
   const onBackgroundDown = (e: ReactPointerEvent) => {
     const g = toGrid(e);
     const item = PALETTE.find((p) => p.id === tool);
     if (item) { placePart(item, g.gx, g.gy); return; }
+    // a click that just misses a terminal still finishes the wire
+    if (wireFrom) {
+      const target = nearestTerminal(g.x, g.y, wireFrom);
+      if (target) addWire(wireFrom, target);
+    }
     setSel(null);
     setWireFrom(null);
   };
@@ -494,13 +512,19 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
   const onTerminalDown = (e: ReactPointerEvent, id: string) => {
     e.stopPropagation();
     if (tool !== 'select') return;
-    if (!wireFrom) { setWireFrom(id); setSel(null); return; }
-    if (wireFrom !== id) addWire(wireFrom, id);
-    setWireFrom(null);
+    if (wireFrom && wireFrom !== id) { addWire(wireFrom, id); setWireFrom(null); return; }
+    if (wireFrom === id) { setWireFrom(null); return; }
+    const g = toGrid(e);
+    wireDrag.current = { from: id, x: g.x, y: g.y, moved: false };
+    setCursor({ x: g.x, y: g.y });
+    setWireFrom(id);
+    setSel(null);
   };
   const onMove = (e: ReactPointerEvent) => {
     const g = toGrid(e);
     setCursor({ x: g.x, y: g.y });
+    const w = wireDrag.current;
+    if (w && Math.hypot(g.x - w.x, g.y - w.y) > 8) w.moved = true;
     const d = drag.current;
     if (!d) return;
     const nx = clampX(d.ox + g.gx - d.gx);
@@ -511,7 +535,18 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
       d.moved = true;
     }
   };
-  const endDrag = () => { drag.current = null; };
+  const endDrag = () => { drag.current = null; wireDrag.current = null; };
+  const onUp = (e: ReactPointerEvent) => {
+    const w = wireDrag.current;
+    // released after dragging from a terminal: finish the wire. A plain click keeps it pending.
+    if (w?.moved) {
+      const g = toGrid(e);
+      const target = nearestTerminal(g.x, g.y, w.from);
+      if (target) addWire(w.from, target);
+      setWireFrom(null);
+    }
+    endDrag();
+  };
 
   const onKey = (e: ReactKeyboardEvent) => {
     const tag = (e.target as HTMLElement).tagName;
@@ -547,6 +582,7 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
     }
   }, [doc, settings, nodeMap, nodesInfo]);
 
+  const [practice, setPractice] = useState(false); // hides every computed answer
   // node voltage badges on the canvas
   const badges = useMemo(() => {
     if (outcome.kind !== 'dc' && outcome.kind !== 'ac') return [];
@@ -589,14 +625,28 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
   // ----- derived render data
   const selPart = sel?.type === 'part' ? doc.parts.find((p) => p.id === sel.id) ?? null : null;
   const activeItem = PALETTE.find((p) => p.id === tool) ?? null;
-  const wirePath = (a: [number, number], b: [number, number]) => {
-    const ax = a[0] * GRID, ay = a[1] * GRID, bx = b[0] * GRID, by = b[1] * GRID;
-    return ax === bx || ay === by ? `${ax},${ay} ${bx},${by}` : `${ax},${ay} ${bx},${ay} ${bx},${by}`;
-  };
+  const px = (t: [number, number]): Pt => [t[0] * GRID, t[1] * GRID];
+  const toPoints = (pts: Pt[]) => pts.map((q) => q.join(',')).join(' ');
   const partLabel = (p: Part) => {
     const val = p.kind === 'GND' ? '' : `${fmtSI(p.value, unitOf(p.kind))}${p.src === 'ac' ? ' ac' : ''}`;
     return { name: p.name, val };
   };
+
+  const routes = doc.wires.flatMap((w) => {
+    const a = termPos.get(w.a), b = termPos.get(w.b);
+    return a && b ? [{ id: w.id, pts: routeWire(px(a), px(b), doc.parts, GRID) }] : [];
+  });
+  const layout = layoutCanvas(
+    doc.parts,
+    doc.parts.filter((p) => p.kind !== 'GND').map((p) => { const l = partLabel(p); return { id: p.id, name: l.name, value: l.val }; }),
+    practice ? [] : badges,
+    routes.map((r) => r.pts),
+    GRID, W, H,
+  );
+  const snapId = wireFrom && cursor ? nearestTerminal(cursor.x, cursor.y, wireFrom) : null;
+  const previewEnd: Pt | null = !cursor ? null
+    : snapId ? px(termPos.get(snapId) as [number, number])
+    : [Math.round(cursor.x / GRID) * GRID, Math.round(cursor.y / GRID) * GRID];
 
   const fmtC = (c: Cx, unit: string, ac: boolean) => (ac ? fmtPhasor(c, unit) : fmtSI(c.re, unit));
 
@@ -619,7 +669,7 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
         </div>
         <div className="cs-actions">
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { choosePicture(e.target.files?.[0]); e.target.value = ''; }} />
-          <button type="button" className="cs-btn" onClick={() => fileRef.current?.click()} disabled={pictureBusy} title="Read a circuit from a photo or screenshot"><ImagePlus size={14} />From picture</button>
+          <button type="button" className="cs-btn" onClick={() => fileRef.current?.click()} disabled={pictureBusy} title="Import a photo or screenshot of a circuit"><ImagePlus size={14} />Import image</button>
           <select className="cs-select" value="" aria-label="Load an example" onChange={(e) => { loadPreset(e.target.value); }}>
             <option value="">Load an example</option>
             {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -645,7 +695,8 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
             role="application"
             aria-label="Circuit schematic editor"
             onPointerMove={onMove}
-            onPointerUp={endDrag}
+            onPointerUp={onUp}
+            onPointerCancel={endDrag}
             onPointerLeave={() => { endDrag(); setCursor(null); }}
           >
             <defs>
@@ -655,13 +706,11 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
             </defs>
             <rect x={0} y={0} width={W} height={H} fill="url(#cs-grid)" onPointerDown={onBackgroundDown} />
 
-            {doc.wires.map((w) => {
-              const a = termPos.get(w.a), b = termPos.get(w.b);
-              if (!a || !b) return null;
-              const pts = wirePath(a, b);
-              const on = sel?.type === 'wire' && sel.id === w.id;
+            {routes.map((r) => {
+              const pts = toPoints(r.pts);
+              const on = sel?.type === 'wire' && sel.id === r.id;
               return (
-                <g key={w.id} onPointerDown={(e) => { e.stopPropagation(); if (tool === 'select') { setSel({ type: 'wire', id: w.id }); setWireFrom(null); } }}>
+                <g key={r.id} onPointerDown={(e) => { e.stopPropagation(); if (tool === 'select') { setSel({ type: 'wire', id: r.id }); setWireFrom(null); } }}>
                   <polyline points={pts} className="cs-wire-hit" />
                   <polyline points={pts} className={`cs-wire${on ? ' sel' : ''}`} />
                 </g>
@@ -672,8 +721,7 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
               const on = sel?.type === 'part' && sel.id === p.id;
               const lx = p.x * GRID, ly = p.y * GRID;
               const label = partLabel(p);
-              const source = p.kind === 'V' || p.kind === 'I';
-              const horizontal = p.rot % 2 === 0;
+              const place = layout.labels.get(p.id);
               return (
                 <g key={p.id}>
                   <g
@@ -683,18 +731,11 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
                   >
                     <Glyph kind={p.kind} src={p.src} />
                   </g>
-                  {p.kind !== 'GND' && (
-                    horizontal ? (
-                      <g className="cs-label" textAnchor="middle">
-                        <text x={lx} y={ly - (source ? 22 : 15) - 13} className="name">{label.name}</text>
-                        <text x={lx} y={ly - (source ? 22 : 15)}>{label.val}</text>
-                      </g>
-                    ) : (
-                      <g className="cs-label" textAnchor="start">
-                        <text x={lx + (source ? 24 : 16)} y={ly - 2} className="name">{label.name}</text>
-                        <text x={lx + (source ? 24 : 16)} y={ly + 12}>{label.val}</text>
-                      </g>
-                    )
+                  {place && (
+                    <g className="cs-label" textAnchor={place.anchor}>
+                      <text x={place.x} y={place.y + 11} className="name">{label.name}</text>
+                      <text x={place.x} y={place.y + 24}>{label.val}</text>
+                    </g>
                   )}
                 </g>
               );
@@ -706,27 +747,29 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
                 const pos = termPos.get(id) as [number, number];
                 return (
                   <g key={id} onPointerDown={(e) => onTerminalDown(e, id)}>
-                    <circle cx={pos[0] * GRID} cy={pos[1] * GRID} r={10} className="cs-term-hit" />
+                    <circle cx={pos[0] * GRID} cy={pos[1] * GRID} r={13} className="cs-term-hit" />
+                    {snapId === id && <circle cx={pos[0] * GRID} cy={pos[1] * GRID} r={11} className="cs-snap" />}
                     <circle cx={pos[0] * GRID} cy={pos[1] * GRID} r={connected.has(id) ? 3.6 : 3} className={`cs-term${connected.has(id) ? ' on' : ''}${wireFrom === id ? ' active' : ''}`} />
                   </g>
                 );
               })
             )}
 
-            {badges.map((b, i) => {
-              const w = b.text.length * 6.4 + 14;
+            {!practice && badges.map((b, i) => {
+              const { box } = layout.badges[i];
               return (
-                <g key={i} transform={`translate(${b.x + 8} ${b.y - 30})`} className="cs-badge" pointerEvents="none">
-                  <rect width={w} height={20} rx={6} />
-                  <text x={7} y={14}>{b.text}</text>
+                <g key={i} transform={`translate(${box.x} ${box.y})`} className="cs-badge" pointerEvents="none">
+                  <rect width={box.w} height={box.h} rx={6} />
+                  <text x={6} y={14}>{b.text}</text>
                 </g>
               );
             })}
 
-            {wireFrom && cursor && termPos.get(wireFrom) && (
+            {wireFrom && previewEnd && termPos.get(wireFrom) && (
               <polyline
                 className="cs-wire preview"
-                points={wirePath(termPos.get(wireFrom) as [number, number], [Math.round(cursor.x / GRID), Math.round(cursor.y / GRID)])}
+                pointerEvents="none"
+                points={toPoints(routeWire(px(termPos.get(wireFrom) as [number, number]), previewEnd, doc.parts, GRID))}
               />
             )}
             {activeItem && cursor && (
@@ -736,7 +779,7 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
             )}
           </svg>
           <p className="cs-hint">
-            Pick a part, then click the grid to place it. Click one terminal, then another, to wire them. Drag to move, R to rotate, Delete to remove.
+            Pick a part, then click the grid to place it. To wire, drag from one terminal to another, or click each in turn. Drag to move, R to rotate, Delete to remove.
           </p>
         </div>
 
@@ -823,7 +866,7 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
         </aside>
       </div>
 
-      <section className="cs-results" aria-live="polite">
+      <section className="cs-results" aria-live="polite" hidden={practice}>
         {outcome.kind === 'error' && <p className="cs-note">{outcome.message}</p>}
 
         {(outcome.kind === 'dc' || outcome.kind === 'ac') && (
@@ -919,7 +962,8 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
         })()}
       </section>
 
-      <StudioSolve doc={doc} nodes={nodesInfo} nodeOf={nodeMap.nodeOf} onLoad={loadDoc} onSolve={onSolve} />
+      <StudioCheck parts={doc.parts} wires={doc.wires} practice={practice} onToggle={() => setPractice(!practice)} />
+      <div hidden={practice}><StudioSolve doc={doc} nodes={nodesInfo} nodeOf={nodeMap.nodeOf} onLoad={loadDoc} onSolve={onSolve} /></div>
     </div>
   );
 }

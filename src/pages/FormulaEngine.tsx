@@ -957,7 +957,7 @@ export const FormulaEngine: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState('All');
-  const [hw, setHw] = useState(true); // handwritten styling on/off
+  const [hw, setHw] = useState(false); // handwritten styling on/off; typeset by default
 
   const [webResult, setWebResult] = useState<KnowledgeEntity | null>(null);
   const [webLoading, setWebLoading] = useState(false);
