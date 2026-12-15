@@ -51,3 +51,7 @@ TypeScript check and production build passed in Claude's copy. Drag wiring and a
 
 ## Round 8
 - "Check my working" lives in Circuit Studio (StudioCheck.tsx, lib/checkWork.ts); practice mode hides solutions. Circuit Analysis page is unchanged from develop.
+
+Branch: claude/b-work (from develop e52f87c)
+Code commit: 3fc3794
+Build: passed
