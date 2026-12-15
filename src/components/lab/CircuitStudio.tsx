@@ -411,17 +411,26 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
     if (doc.wires.some((w) => (w.a === a && w.b === b) || (w.a === b && w.b === a))) return;
     apply((d) => ({ ...d, wires: [...d.wires, { id: `w${Date.now().toString(36)}${d.wires.length}`, a, b }] }));
   };
+  // examples and imports are drawn near the origin: move them to the middle of the canvas
+  const centred = (raw: Doc): Doc => {
+    if (!raw.parts.length) return raw;
+    const xs = raw.parts.map((p) => p.x), ys = raw.parts.map((p) => p.y);
+    const dx = Math.round(COLS / 2 - (Math.min(...xs) + Math.max(...xs)) / 2);
+    const dy = Math.round(ROWS / 2 - (Math.min(...ys) + Math.max(...ys)) / 2);
+    return { ...raw, parts: raw.parts.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })) };
+  };
   const loadPreset = (id: string) => {
     const p = PRESETS.find((q) => q.id === id);
     if (!p) return;
-    apply(() => clone(p.doc));
+    apply(() => centred(clone(p.doc)));
     setSettings(clone(p.settings));
     setSel(null);
     setWireFrom(null);
     setTool('select');
   };
   // a circuit built from a netlist replaces the canvas in one undoable step
-  const loadDoc = (next: Doc) => {
+  const loadDoc = (raw: Doc) => {
+    const next = centred(raw);
     apply(() => next);
     setSetting({ analysis: 'dc' });
     setSel(null);
@@ -632,10 +641,11 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
     return { name: p.name, val };
   };
 
-  const routes = doc.wires.flatMap((w) => {
+  const routes: { id: string; pts: Pt[] }[] = [];
+  for (const w of doc.wires) {
     const a = termPos.get(w.a), b = termPos.get(w.b);
-    return a && b ? [{ id: w.id, pts: routeWire(px(a), px(b), doc.parts, GRID) }] : [];
-  });
+    if (a && b) routes.push({ id: w.id, pts: routeWire(px(a), px(b), doc.parts, GRID, routes.map((r) => r.pts)) });
+  }
   const layout = layoutCanvas(
     doc.parts,
     doc.parts.filter((p) => p.kind !== 'GND').map((p) => { const l = partLabel(p); return { id: p.id, name: l.name, value: l.val }; }),
@@ -769,7 +779,7 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
               <polyline
                 className="cs-wire preview"
                 pointerEvents="none"
-                points={toPoints(routeWire(px(termPos.get(wireFrom) as [number, number]), previewEnd, doc.parts, GRID))}
+                points={toPoints(routeWire(px(termPos.get(wireFrom) as [number, number]), previewEnd, doc.parts, GRID, routes.map((r) => r.pts)))}
               />
             )}
             {activeItem && cursor && (

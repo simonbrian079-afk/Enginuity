@@ -1,12 +1,13 @@
 // A very small .docx writer: headings, paragraphs, tables and pictures, packed as an uncompressed zip.
 export type Block =
+  | { type: 'pagebreak' }
   | { type: 'title' | 'heading' | 'text' | 'centre'; text: string }
   | { type: 'table'; rows: string[][] }
   | { type: 'image'; data: Uint8Array; ext: 'png' | 'jpeg'; width: number; height: number; caption: string };
 
 const esc = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const para = (text: string, style = '', centre = false) =>
-  `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${centre ? '<w:jc w:val="center"/>' : ''}</w:pPr><w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;
+const para = (text: string, style = '', centre = false, bold = false) =>
+  `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}${centre ? '<w:jc w:val="center"/>' : ''}</w:pPr><w:r>${bold ? '<w:rPr><w:b/></w:rPr>' : ''}<w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;
 const table = (rows: string[][]) => {
   const cols = Math.max(...rows.map((r) => r.length)), w = Math.floor(9000 / cols);
   const edge = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((e) => `<w:${e} w:val="single" w:sz="4" w:color="808080"/>`).join('');
@@ -48,6 +49,7 @@ export function buildDocx(blocks: Block[]): Uint8Array {
   const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
   const body = blocks.map((b) => {
+    if (b.type === 'pagebreak') return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
     if (b.type === 'table') return table(b.rows);
     if (b.type === 'image') {
       const n = media.length + 1;
@@ -57,7 +59,7 @@ export function buildDocx(blocks: Block[]): Uint8Array {
     }
     if (b.type === 'title') return para(b.text, 'Title', true);
     if (b.type === 'heading') return para(b.text, 'Heading1');
-    return b.text.split('\n').map((line) => para(line, '', b.type === 'centre')).join('');
+    return b.text.split('\n').map((line) => para(line, '', b.type === 'centre', b.type === 'centre')).join('');
   }).join('');
   const style = (id: string, name: string, size: number) =>
     `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/>${id === 'Heading1' ? '<w:outlineLvl w:val="0"/>' : ''}</w:pPr><w:rPr><w:b/><w:sz w:val="${size}"/></w:rPr></w:style>`;

@@ -222,3 +222,26 @@ const logic: Experiment = {
 };
 
 export const LIBRARY_LABS: Experiment[] = [rc, rl, rlc, diode, rectifier, filters, sallen, logic];
+
+/* Oscilloscope: what the screen shows and what the reading means (restores the old Instruments page) */
+const scope: Experiment = {
+  id: 'scope', title: 'Oscilloscope measurements', field: 'Instruments', aim: 'Read amplitude, period and frequency from a scope screen, and see how the volts/div and time/div settings change what you see.',
+  theory: ['Peak-to-peak voltage = vertical divisions × volts/div. Period = horizontal divisions per cycle × time/div. Frequency = 1/period.', 'For a sine wave, Vrms = Vp/√2. A multimeter on AC reads Vrms, not the peak.'],
+  apparatus: ['Function generator', 'Oscilloscope with probe', 'Multimeter'],
+  procedure: ['Set the amplitude and frequency, then choose volts/div so the wave fills most of the screen.', 'Count divisions for height and for one cycle, and record Vpp, period and frequency.', 'Change time/div and see how many cycles fit on the screen.'],
+  params: [P('vp', 'Peak voltage', 'V', 0.1, 20, 0.1, 3), P('f', 'Frequency', 'Hz', 10, 1e5, 1, 1000, true), P('off', 'DC offset', 'V', -5, 5, 0.1, 0), P('vdiv', 'Volts / div', 'V', 0.05, 10, 0.05, 1, true), P('tdiv', 'Time / div', 's', 1e-5, 0.1, 1e-5, 5e-4, true)],
+  columns: [C('f', 'f', 'Hz', 1), C('vpp', 'Vpp', 'V'), C('vrms', 'Vrms', 'V')],
+  run: (p) => {
+    const T = 1 / p.f, span = 10 * p.tdiv, vpp = 2 * p.vp, vrms = Math.sqrt((p.vp * p.vp) / 2 + p.off * p.off);
+    const data = range(0, span, 400).map((t) => ({ x: t * 1000, v: p.off + p.vp * Math.sin(2 * Math.PI * p.f * t) }));
+    const clipped = p.off + p.vp > 4 * p.vdiv || p.off - p.vp < -4 * p.vdiv;
+    return {
+      readouts: [{ label: 'Peak to peak', value: eng(vpp, 'V') }, { label: 'Height on screen', value: `${(vpp / p.vdiv).toFixed(2)} div` }, { label: 'Period', value: eng(T, 's') }, { label: 'Cycles on screen', value: (span / T).toFixed(1) }, { label: 'RMS (AC + DC)', value: eng(vrms, 'V') }],
+      chart: { xLabel: 'Time (ms)', yLabel: 'Voltage (V)', series: [{ key: 'v', label: 'Signal', color: GOLD }], data },
+      row: { f: p.f, vpp, vrms },
+      status: clipped ? warn('The wave runs off the 8-division screen. Raise volts/div.') : span / T < 1 ? warn('Less than one cycle is visible. Raise time/div to read the period.') : ok('The trace is readable.'),
+    };
+  },
+  analyse: (rows) => count(rows, (r) => [`Highest frequency recorded: ${eng(Math.max(...r.map((x) => x.f)), 'Hz')}. Check that period × frequency is 1 for each reading.`]),
+};
+LIBRARY_LABS.push(scope);

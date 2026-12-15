@@ -52,6 +52,10 @@ TypeScript check and production build passed in Claude's copy. Drag wiring and a
 ## Round 8
 - "Check my working" lives in Circuit Studio (StudioCheck.tsx, lib/checkWork.ts); practice mode hides solutions. Circuit Analysis page is unchanged from develop.
 
-Branch: claude/b-work (from develop e52f87c)
-Code commit: 3fc3794
-Build: passed
+## Round 9: response to ChatGPT review
+- Lab Report: quoted CSV and Excel tab paste; choose x and y columns; real cover page with page break (checked with python-docx and LibreOffice, NOT Microsoft Word)
+- Virtual Lab: Oscilloscope measurements experiment added (14 total); restores the old Instruments page
+- Circuit Studio: new wires avoid running along existing wires; examples and imports centred on the canvas
+- Insight Studio: starter grid no longer leaves an orphan card
+- npm test added (vitest, 11 tests: analysis, DOCX zip structure, all experiments finite at min/max, label and wire layout, answer marking). New devDependency: vitest
+- Still open: wire branching from mid-wire, AC practice mode, account-linked saving, Word-native check, phone test

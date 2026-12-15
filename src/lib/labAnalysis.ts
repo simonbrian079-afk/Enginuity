@@ -3,8 +3,30 @@ export interface Analysis { calculations: string; findings: string; points: [num
 
 const f3 = (n: number) => String(Number(n.toPrecision(3)));
 
-export function analyse(rows: string[][], vin: number): Analysis | string {
-  const [head, ...body] = rows;
+/** Splits pasted text into cells. Understands "quoted, cells" and tab-separated Excel pastes. */
+export function parseRows(text: string): string[][] {
+  return text.split('\n').filter((l) => l.trim()).map((line) => {
+    if (line.includes('\t')) return line.split('\t').map((c) => c.trim());
+    const cells: string[] = [];
+    let cell = '', quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quoted) { if (ch === '"' && line[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') quoted = false; else cell += ch; }
+      else if (ch === '"') quoted = true;
+      else if (ch === ',') { cells.push(cell.trim()); cell = ''; }
+      else cell += ch;
+    }
+    cells.push(cell.trim());
+    return cells;
+  });
+}
+
+/** x and y are the column numbers to use (0 is the first). */
+export function analyse(rows: string[][], vin: number, x = 0, y = 1): Analysis | string {
+  const [head0, ...body0] = rows;
+  if (head0 && (Math.max(x, y) >= head0.length || x === y)) return 'Choose two different columns that exist in the table.';
+  const head = head0 ? [head0[x], head0[y]] : head0;
+  const body = body0.map((r) => [r[x] ?? '', r[y] ?? '']);
   if (!head || head.length < 2 || body.length < 3) return 'Enter a heading line and at least three readings.';
   const data = body.map((r) => [Number(r[0]), Number(r[1])] as [number, number]);
   if (data.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) return 'The first two columns must be numbers only. Put units in the headings.';

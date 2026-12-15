@@ -27,7 +27,7 @@ const segBox = (a: Pt, b: Pt): Box => ({
 });
 
 /** Right-angled route from a to b that crosses as few symbols as possible, then has few bends and short length. */
-export function routeWire(a: Pt, b: Pt, parts: Part[], grid: number): Pt[] {
+export function routeWire(a: Pt, b: Pt, parts: Part[], grid: number, others: Pt[][] = []): Pt[] {
   // shrink the bodies so that touching a terminal does not count as crossing the part
   const bodies = parts.map((p) => {
     const q = partBox(p, grid);
@@ -37,6 +37,7 @@ export function routeWire(a: Pt, b: Pt, parts: Part[], grid: number): Pt[] {
     const [x, y] = terminalPos(p, pin);
     return [x * grid, y * grid] as Pt;
   }));
+  const otherSegs = others.flatMap((w) => routeBoxes(w));
   const [ax, ay] = a, [bx, by] = b;
   const mx = Math.round((ax + bx) / 2 / grid) * grid;
   const my = Math.round((ay + by) / 2 / grid) * grid;
@@ -61,6 +62,8 @@ export function routeWire(a: Pt, b: Pt, parts: Part[], grid: number): Pt[] {
       const p = pts[i - 1], q = pts[i], s = segBox(p, q);
       score += Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]);
       for (const body of bodies) if (overlap(s, body) > 0) score += 5000;
+      // sharing a stretch with another wire makes two nets look like one; crossing at right angles is fine
+      for (const o of otherSegs) if (overlap(s, o) > 24) score += 1500;
       // running over someone else's terminal looks like a connection that is not there
       for (const [x, y] of pins) {
         if ((x === ax && y === ay) || (x === bx && y === by)) continue;

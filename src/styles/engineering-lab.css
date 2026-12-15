@@ -793,3 +793,5 @@
 *:has(> .cs-field) { min-width: 0; }
 .cs-row, .lab-grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cs-results[hidden] { display: none; }
+.lab-example:last-child { grid-column: 1 / -1; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; }
+.lab-example:last-child .lab-example-icon { grid-row: span 3; margin: 0; }

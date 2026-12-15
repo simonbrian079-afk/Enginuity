@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { Download, ImagePlus, Trash2 } from 'lucide-react';
 import { buildDocx, type Block } from '../../lib/docx';
-import { analyse, drawGraph } from '../../lib/labAnalysis';
+import { analyse, drawGraph, parseRows } from '../../lib/labAnalysis';
 import { EXPERIMENTS } from '../../lib/virtualLabs';
 import { LIBRARY_LABS } from '../../lib/libraryLabs';
 
@@ -30,7 +30,7 @@ const EMPTY: Report = { fields: {}, figure: null };
 const load = (): Report => {
   try { return { ...EMPTY, ...JSON.parse(window.localStorage.getItem(KEY) ?? '{}') }; } catch { return EMPTY; }
 };
-const rowsOf = (text: string) => text.split('\n').filter((l) => l.trim()).map((l) => l.split(',').map((c) => c.trim()));
+const rowsOf = parseRows;
 
 export default function LabReport() {
   const [report, setReport] = useState<Report>(load);
@@ -69,7 +69,7 @@ export default function LabReport() {
   };
 
   const runAnalysis = () => {
-    const out = analyse(rowsOf(f.results ?? ''), Number(f.vin));
+    const out = analyse(rowsOf(f.results ?? ''), Number(f.vin), Number(f.xcol ?? 0), Number(f.ycol ?? 1));
     if (typeof out === 'string') { setNote(out); return; }
     const block = `${out.calculations}\n\n${out.findings}`;
     if (f.analysis && !window.confirm('Replace the Data analysis text with the new calculations?')) return;
@@ -78,9 +78,11 @@ export default function LabReport() {
   };
 
   const exportWord = () => {
-    const blocks: Block[] = DETAILS.map(([key, label]) => ({ type: 'text' as const, text: `${label.toUpperCase()}: ${f[key] ?? ''}` }));
+    // cover page, then the body starts on a new page
+    const blocks: Block[] = DETAILS.map(([key, label]) => ({ type: 'centre' as const, text: `${label.toUpperCase()}: ${f[key] ?? ''}` }));
     const members = rowsOf(f.members ?? '');
     if (members.length) blocks.push({ type: 'table', rows: [['Name', 'Reg no.', 'Sign'], ...members.map((m) => [m[0] ?? '', m[1] ?? '', ''])] });
+    blocks.push({ type: 'pagebreak' });
     const picture = (fig: Figure): Block => {
       const [head, data] = fig.url.split(',');
       return { type: 'image', data: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), ext: head.includes('png') ? 'png' : 'jpeg', width: fig.width, height: fig.height, caption: fig.caption };
@@ -137,6 +139,13 @@ export default function LabReport() {
             {current === 'results' ? (
               <>
                 {rowsOf(f.results ?? '').length > 0 && <div className="cs-table-wrap"><table className="cs-table"><tbody>{rowsOf(f.results).map((r, i) => <tr key={i}>{r.map((c, j) => (i ? <td key={j}>{c}</td> : <th key={j}>{c}</th>))}</tr>)}</tbody></table></div>}
+                <div className="cs-row">
+                  {(['xcol', 'ycol'] as const).map((k, n) => (
+                    <label key={k} className="cs-field"><span>{n ? 'Plot (column)' : 'Against (column)'}</span>
+                      <select value={f[k] ?? String(n)} onChange={(e) => set(k, e.target.value)}>{(rowsOf(f.results ?? '')[0] ?? []).map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}</select>
+                    </label>
+                  ))}
+                </div>
                 <label className="cs-field"><span>Input voltage in volts (frequency response only)</span><input inputMode="decimal" value={f.vin ?? ''} onChange={(e) => set('vin', e.target.value)} /></label>
                 <button type="button" className="cs-btn primary lr-upload" onClick={runAnalysis}>Calculate and plot</button>
               </>
