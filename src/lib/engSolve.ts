@@ -210,8 +210,24 @@ function threePhase(q: string): SolveResult | null {
 
 function transformer(q: string): SolveResult | null {
   if (!/transformer/i.test(q)) return null;
-  const n1 = grab(q, ['N1', 'N_1'], '(?:turns)?'), n2 = grab(q, ['N2', 'N_2'], '(?:turns)?');
-  const v1 = grab(q, ['V1', 'V_1', 'Vp', 'primary voltage'], 'V'), v2 = grab(q, ['V2', 'V_2', 'Vs', 'secondary voltage'], 'V');
+  // two word orders are tried; if they disagree the value is treated as unknown
+  const agree = (patterns: RegExp[], value: (m: RegExpExecArray) => number) => {
+    const found = patterns.map((p) => p.exec(q)).filter((m): m is RegExpExecArray => !!m).map(value);
+    return found.length && found.every((x) => x === found[0]) ? found[0] : undefined;
+  };
+  const turns = (side: string) => agree([
+    new RegExp(`(\\d+)\\s*(?:turns?\\s*)?(?:(?:on|in)\\s+(?:the\\s+)?)?${side}\\b`, 'i'),
+    new RegExp(`\\b${side}\\s*(?:winding\\s*)?(?:has\\s+|with\\s+|of\\s+|:\\s*|=\\s*)?(\\d+)\\s*turns`, 'i'),
+  ], (m) => Number(m[1]));
+  const volts = (words: string) => agree([
+    new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(k)?V\\b\\s*(?:ac\\s+)?(?:${words})\\b`, 'i'),
+    new RegExp(`\\b(?:${words})\\s*(?:voltage\\s*)?(?:is\\s+|of\\s+|=\\s*|:\\s*)?(\\d+(?:\\.\\d+)?)\\s*(k)?V\\b`, 'i'),
+  ], (m) => Number(m[1]) * (m[2] ? 1000 : 1));
+  const hasTurns = /turns/i.test(q);
+  const n1 = grab(q, ['N1', 'N_1'], '(?:turns)?') ?? (hasTurns ? turns('primary') : undefined);
+  const n2 = grab(q, ['N2', 'N_2'], '(?:turns)?') ?? (hasTurns ? turns('secondary') : undefined);
+  const v1 = grab(q, ['V1', 'V_1', 'Vp', 'primary voltage'], 'V') ?? volts('primary|input|supply|mains');
+  const v2 = grab(q, ['V2', 'V_2', 'Vs', 'secondary voltage'], 'V') ?? volts('secondary|output');
   const i1 = grab(q, ['I1', 'I_1', 'Ip'], 'A'), i2 = grab(q, ['I2', 'I_2', 'Is'], 'A');
   const ratio = /(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/.exec(q);
   let a: number | undefined = n1 && n2 ? n1 / n2 : v1 && v2 ? v1 / v2 : i1 && i2 ? i2 / i1 : ratio ? Number(ratio[1]) / Number(ratio[2]) : undefined;
