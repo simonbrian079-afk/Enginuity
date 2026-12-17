@@ -924,7 +924,7 @@ function EntityCard({ item, isDark, hw, compact = false }: { item: KnowledgeEnti
               {sources.map((s, i) => (
                 <a
                   key={i}
-                  href={s.url}
+                  href={/^https:\/\//i.test(s.url) ? s.url : undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`inline-flex items-center gap-1 underline underline-offset-2 ${

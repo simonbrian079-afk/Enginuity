@@ -15,6 +15,8 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+  // Retired: the app uses the "ask" function, which checks who is asking. This one had no sign-in check.
+  return new Response(JSON.stringify({ error: "This endpoint has been retired." }), { status: 410, headers: corsHeaders });
 
   try {
     const { query } = await req.json();

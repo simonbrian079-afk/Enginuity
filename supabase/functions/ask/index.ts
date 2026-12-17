@@ -1487,7 +1487,7 @@ async function quotaGate(req: Request): Promise<Response | null> {
   try {
     const url = Deno.env.get('SUPABASE_URL');
     const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    if (!url || !service) return null;
+    if (!url || !service) return json({ error: 'The service is not configured. Please try again later.' }, 503);
     const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     const admin = createClient(url, service, { auth: { persistSession: false } });
     const { data } = await admin.auth.getUser(token);
@@ -1500,8 +1500,9 @@ async function quotaGate(req: Request): Promise<Response | null> {
     }
     return null;
   } catch (err) {
+    // fail closed: if we cannot tell who is asking, do not spend money on the answer
     console.warn('daily limit check failed:', err);
-    return null;
+    return json({ error: 'Could not check your sign-in. Please try again.' }, 503);
   }
 }
 
@@ -1510,8 +1511,12 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json();
-    if (body?.action === 'models') return json(await listModels());
-    if (body?.action === 'selftest') return json(await selfTest());
+    // These two run paid model calls, so only the owner (who sets ADMIN_TOKEN as a secret) may use them.
+    if (body?.action === 'models' || body?.action === 'selftest') {
+      const admin = Deno.env.get('ADMIN_TOKEN');
+      if (!admin || req.headers.get('x-admin-token') !== admin) return json({ error: 'Not found' }, 404);
+      return json(body.action === 'models' ? await listModels() : await selfTest());
+    }
     const blocked = await quotaGate(req);
     if (blocked) return blocked;
 

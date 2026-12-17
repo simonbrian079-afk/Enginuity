@@ -59,3 +59,17 @@ TypeScript check and production build passed in Claude's copy. Drag wiring and a
 - Insight Studio: starter grid no longer leaves an orphan card
 - npm test added (vitest, 11 tests: analysis, DOCX zip structure, all experiments finite at min/max, label and wire layout, answer marking). New devDependency: vitest
 - Still open: wire branching from mid-wire, AC practice mode, account-linked saving, Word-native check, phone test
+
+## Round 10: ergonomics
+- Insight Studio: graph and analysis moved above the data table, settings rail sticky, "STEP 03" label removed
+- Circuit Studio: canvas sized to fit the screen so results are closer
+- Lab Report: Back/Next beside the heading with "n of 13", three-step guide on top
+
+## Round 11: workbench layouts
+- Insight Studio: data and settings left, summary, graph and analysis right (CSS grid, no logic changes)
+- Lab Report: live page preview beside the editor (hidden below 1250px)
+
+## Round 12: security hardening (from the vibe-coded checklist video)
+- supabase/functions: ask admin actions need ADMIN_TOKEN and fail closed; formula-lookup needs sign-in; ask-ai retired (410). NOT DEPLOYED yet.
+- vercel.json security headers; sourcemap off; https-only source links
+- Needs owner check in Supabase SQL editor: RLS on every table, storage buckets, bump_ai_usage grants
