@@ -1364,6 +1364,17 @@ function readMessages(body: any): ChatMessage[] | null {
     .filter((m) => (m?.role === 'user' || m?.role === 'assistant') && typeof m?.content === 'string' && m.content.trim())
     .map((m) => ({ role: m.role, content: m.content.trim().slice(0, 120000) }));
 
+  // Keep the most recent messages that fit a total size, so one request cannot carry a huge conversation
+  const MAX_TOTAL_CHARS = 150000;
+  let used = 0;
+  let keepFrom = clean.length;
+  for (let k = clean.length - 1; k >= 0; k--) {
+    used += clean[k].content.length;
+    if (used > MAX_TOTAL_CHARS) break;
+    keepFrom = k;
+  }
+  clean.splice(0, keepFrom);
+
   // The conversation must start with, and end on, a user message
   while (clean.length && clean[0].role !== 'user') clean.shift();
   if (!clean.length || clean[clean.length - 1].role !== 'user') return null;
@@ -1483,6 +1494,28 @@ async function selfTest(): Promise<Record<string, unknown>> {
 // solvers run in the browser and never reach this function, so they stay unlimited. If the counting table has not been
 // created yet, the check steps aside and everything keeps working.
 const DAILY_LIMIT = Number(Deno.env.get('DAILY_AI_LIMIT') ?? '120');
+// The "models" and "selftest" actions cost money and show configuration, so only the emails listed in the
+// ADMIN_EMAILS secret (comma separated) may use them. With no list set, they are switched off.
+const ADMIN_EMAILS = (Deno.env.get('ADMIN_EMAILS') ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+// QUOTA_FAIL_CLOSED=true makes the daily limit refuse requests when it cannot count, instead of letting them through
+const FAIL_CLOSED = Deno.env.get('QUOTA_FAIL_CLOSED') === 'true';
+
+async function adminGate(req: Request): Promise<Response | null> {
+  try {
+    const url = Deno.env.get('SUPABASE_URL');
+    const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!url || !service || !ADMIN_EMAILS.length) return json({ error: 'Not available.' }, 403);
+    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const admin = createClient(url, service, { auth: { persistSession: false } });
+    const { data } = await admin.auth.getUser(token);
+    const email = data?.user?.email?.toLowerCase();
+    if (!email || !ADMIN_EMAILS.includes(email)) return json({ error: 'Not available.' }, 403);
+    return null;
+  } catch {
+    return json({ error: 'Not available.' }, 403);
+  }
+}
+
 async function quotaGate(req: Request): Promise<Response | null> {
   try {
     const url = Deno.env.get('SUPABASE_URL');
@@ -1494,14 +1527,17 @@ async function quotaGate(req: Request): Promise<Response | null> {
     const user = data?.user;
     if (!user) return json({ error: 'Please sign in to ask Enginuity.' }, 401);
     const { data: count, error } = await admin.rpc('bump_ai_usage', { p_user: user.id });
-    if (error) { console.warn('daily limit skipped:', error.message); return null; }
+    if (error) {
+      console.warn('daily limit skipped:', error.message);
+      return FAIL_CLOSED ? json({ error: 'Enginuity could not check your daily allowance. Please try again shortly.' }, 503) : null;
+    }
     if (typeof count === 'number' && count > DAILY_LIMIT) {
       return json({ error: 'You have used your ' + DAILY_LIMIT + ' AI answers for today. Questions the program solves exactly (logic, calculus, circuits and more) are still unlimited. The limit resets at midnight UTC.' }, 429);
     }
     return null;
   } catch (err) {
     console.warn('daily limit check failed:', err);
-    return null;
+    return FAIL_CLOSED ? json({ error: 'Enginuity could not check your daily allowance. Please try again shortly.' }, 503) : null;
   }
 }
 
@@ -1510,8 +1546,11 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json();
-    if (body?.action === 'models') return json(await listModels());
-    if (body?.action === 'selftest') return json(await selfTest());
+    if (body?.action === 'models' || body?.action === 'selftest') {
+      const denied = await adminGate(req);
+      if (denied) return denied;
+      return json(body.action === 'models' ? await listModels() : await selfTest());
+    }
     const blocked = await quotaGate(req);
     if (blocked) return blocked;
 
