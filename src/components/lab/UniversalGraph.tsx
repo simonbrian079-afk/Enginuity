@@ -267,12 +267,11 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   };
 
   return (
-    <section className={`overflow-hidden rounded-2xl border ${dark ? 'border-white/[0.08] bg-[#0e0e10]' : 'border-slate-200 bg-white'}`}>
+    <section className={`lab-graph-card overflow-hidden rounded-2xl border ${dark ? 'border-white/[0.08] bg-[#0e0e10]' : 'border-slate-200 bg-white'}`}>
       <div className="eng-lab-graph-header">
         <div className="eng-lab-graph-heading">
-          <div className="eng-lab-graph-kicker">STEP 03 · VISUALISE</div>
+          <div className="eng-lab-graph-kicker">GRAPH</div>
           <div className={`flex items-center gap-2 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}><Activity size={16} className="text-primary-400" /> {config.title || 'Graph workspace'}</div>
-          <p className="mt-1 text-[11px] text-slate-500">Grouped and stacked bars compare all configured signals. Pie and doughnut charts split one selected signal across your X categories. Your source data stays unchanged.</p>
           <div className="eng-lab-graph-meta">{cleanRows.length} valid measurement{cleanRows.length === 1 ? '' : 's'} <span>·</span> {config.series.length} signal{config.series.length === 1 ? '' : 's'}</div>
         </div>
         <div className="eng-lab-graph-toolbar">

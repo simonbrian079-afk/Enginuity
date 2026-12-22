@@ -177,7 +177,7 @@ const MORE_CHIPS = [
 const CHIPS = (() => {
   const all = [...TOPIC_CHIPS, ...MORE_CHIPS];
   for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
-  return all.slice(0, 10);
+  return all.slice(0, 6);
 })();
 
 interface Props {
@@ -325,14 +325,6 @@ export default function AskEnginuity({ onSolve }: Props) {
   return (
     <div className="relative min-h-[100svh]">
       {/* Small corner wordmark — scoped gold sheen, independent of the old teal shimmer-text class */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.15, duration: 0.5 }}
-        className="absolute top-6 right-8 corner-wordmark"
-      >
-        ENGINUITY
-      </motion.div>
 
       <motion.div
         initial={{ opacity: 0 }}
@@ -448,7 +440,7 @@ export default function AskEnginuity({ onSolve }: Props) {
             onPaste={handlePaste}
             placeholder={attachment ? 'Add instructions (optional) — e.g. "Just answer Q2"…' : PLACEHOLDERS[placeholderIdx]}
             disabled={processing}
-            className={`w-full bg-transparent font-mono text-sm leading-relaxed min-h-[90px] placeholder:transition-opacity ${
+            className={`w-full bg-transparent text-[15px] leading-relaxed min-h-[90px] placeholder:transition-opacity ${
               isDark
                 ? 'text-slate-200 placeholder:text-slate-600'
                 : 'text-slate-800 placeholder:text-slate-400'
@@ -537,7 +529,7 @@ export default function AskEnginuity({ onSolve }: Props) {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className={`text-xs font-mono ${isDark ? 'text-slate-700' : 'text-slate-400'}`}>
+            <span className={`text-xs ${isDark ? 'text-slate-600' : 'text-slate-400'}`}>
               Ctrl + Enter to solve
             </span>
             <motion.button
@@ -574,17 +566,13 @@ export default function AskEnginuity({ onSolve }: Props) {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5, duration: 0.4 }}
-        className="flex flex-wrap gap-2 mt-4 justify-center"
+        className="flex flex-wrap gap-x-5 gap-y-2 mt-5 justify-center"
       >
         {CHIPS.map(chip => (
           <button
             key={chip.label}
             onClick={() => { setQuery(chip.example); textareaRef.current?.focus(); }}
-            className={`text-xs px-3 py-1.5 rounded-full font-medium transition-all duration-200 hover:scale-105 ${
-              isDark
-                ? 'bg-dark-700/60 text-slate-400 border border-white/8 hover:text-primary-300 hover:border-primary-500/30 hover:bg-primary-900/20'
-                : 'bg-white/80 text-slate-600 border border-slate-200 hover:text-primary-700 hover:border-primary-300 hover:bg-primary-50'
-            }`}
+            className={`text-[13px] py-1 transition-colors duration-200 underline-offset-4 hover:underline ${isDark ? 'text-slate-500 hover:text-primary-300' : 'text-slate-500 hover:text-primary-700'}`}
           >
             {chip.label}
           </button>

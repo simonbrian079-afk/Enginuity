@@ -795,3 +795,64 @@
 .cs-results[hidden] { display: none; }
 .lab-example:last-child { grid-column: 1 / -1; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; }
 .lab-example:last-child .lab-example-icon { grid-row: span 3; margin: 0; }
+
+/* Round 10: keep controls next to results, fewer scrolls */
+.lab-main { display: flex; flex-direction: column; }
+.lab-main > .lab-welcome { order: 0; }
+.lab-main > .lab-stats { order: 1; }
+.lab-main > .lab-panel-bare { order: 2; }
+.lab-main > .lab-panel:not(.lab-welcome):not(.lab-stats):not(.lab-panel-bare) { order: 3; }
+.lab-side { position: sticky; top: 12px; max-height: calc(100svh - 24px); overflow-y: auto; }
+.lab-example:not(:last-child) { padding: 12px 14px; }
+.cs-canvas { max-width: max(560px, calc((100svh - 340px) * 1.714)); justify-self: center; width: 100%; }
+.cs-main { align-items: start; }
+.lr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.lr-head small { color: var(--lab-muted); font-size: 12px; font-weight: 400; margin-left: 6px; }
+.lr-nav { display: flex; gap: 8px; }
+.lr-guide { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0 0 0 18px; color: var(--lab-muted); font-size: 12.5px; }
+.lr-text { min-height: 200px; }
+.lr-side { max-height: calc(100svh - 28px); overflow-y: auto; }
+@media (max-width: 1000px) { .lab-side { position: static; max-height: none; } }
+
+/* Round 11: workbench layouts */
+.lab-studio { grid-template-columns: minmax(360px, 440px) minmax(0, 1fr); grid-auto-flow: row dense; gap: 16px; align-items: start; }
+.lab-main, .lab-side { display: contents; }
+.lab-main > .lab-welcome { grid-column: 1 / -1; order: 0; }
+.lab-main > .lab-stats { grid-column: 2; order: 1; }
+.lab-main > .lab-panel:not(.lab-welcome):not(.lab-stats):not(.lab-panel-bare) { grid-column: 1; grid-row: span 2; order: 2; position: sticky; top: 12px; align-self: start; max-height: calc(100svh - 24px); overflow: auto; }
+.lab-main > .lab-panel-bare { grid-column: 2; order: 3; }
+.lab-side > .lab-rail { grid-column: 1; order: 4; position: static; max-height: none; }
+@media (max-width: 1000px) { .lab-studio { grid-template-columns: minmax(0, 1fr); } .lab-main > *, .lab-side > * { grid-column: 1 !important; grid-row: auto !important; position: static !important; max-height: none !important; } }
+.lr { grid-template-columns: 200px minmax(0, 1fr) 340px; }
+.lr-preview { position: sticky; top: 14px; max-height: calc(100svh - 28px); overflow: auto; }
+.lr-preview-title { margin: 0 0 8px; color: var(--lab-muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.lr-page { padding: 22px 20px; border-radius: 6px; background: #fbfaf7; color: #1b1b1b; font: 11px/1.5 Calibri, Carlito, Arial, sans-serif; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+.lr-cover { text-align: center; margin-bottom: 8px; }
+.lr-cover p, .lr-page p { margin: 0 0 4px; }
+.lr-page h5 { margin: 12px 0 3px; font-size: 12px; font-weight: 700; }
+.lr-page ol { margin: 0; padding-left: 18px; }
+.lr-page ol.dots { list-style: disc; }
+.lr-page table { width: 100%; margin: 6px 0; border-collapse: collapse; font-size: 10px; }
+.lr-page th, .lr-page td { padding: 2px 4px; border: 1px solid #9a9a9a; text-align: center; text-transform: none; letter-spacing: 0; color: #1b1b1b; background: transparent; }
+.lr-page th { background: #ececec; }
+.lr-page img { display: block; max-width: 100%; margin: 6px auto; }
+.lr-sec { cursor: pointer; border-radius: 4px; padding: 0 4px; margin: 0 -4px; }
+.lr-sec.on { outline: 1.5px solid #c9a24a; }
+.lr-empty { color: #888; text-align: center; padding: 30px 0; }
+@media (max-width: 1250px) { .lr { grid-template-columns: 200px minmax(0, 1fr); } .lr-preview { display: none; } }
+
+.lab-main > .lab-graph-card { grid-column: 2; order: 3; }
+.lab-main > .lab-panel-bare { order: 4; }
+.lab-main > .lab-panel:not(.lab-welcome):not(.lab-stats):not(.lab-panel-bare) { grid-row: span 2; }
+.lab-side > .lab-rail { order: 5; }
+.lr-page p, .lr-page li { white-space: pre-line; }
+.lab-studio { grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); }
+
+/* Round 13: quieter labels. Sentence case and normal spacing instead of tracked capitals. */
+.lab-eyebrow, .lab-example-group, .lab-kpi span, .cs-card h3, .cs-solve-out h4, .vl-sheet h4, .vl-analysis h4,
+.vl-card small, .vl-top small, .vl-exp small, .vl-read span, .lr-preview-title, .cs-table th, .eng-data-grid thead th,
+.eng-lab-numerical table th, .eng-lab-advanced table th {
+  text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600;
+}
+.lab-kpi span, .vl-read span { font-weight: 500; }
+.lab-kpi b, .vl-read b { font-family: inherit; font-variant-numeric: tabular-nums slashed-zero; letter-spacing: -0.01em; }

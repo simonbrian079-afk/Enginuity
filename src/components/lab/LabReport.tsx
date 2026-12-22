@@ -124,14 +124,21 @@ export default function LabReport() {
         <button type="button" className="cs-btn quiet" onClick={() => { if (window.confirm('Clear the whole report?')) { setReport(EMPTY); setNote(''); } }}><Trash2 size={13} />New report</button>
       </aside>
       <section className="cs-card wide lr-main">
-        <label className="cs-field"><span>Start from a Virtual Lab experiment</span>
+        <ol className="lr-guide"><li>Optional: import an experiment you ran</li><li>Fill each section on the left</li><li>Export to Word</li></ol>
+        <label className="cs-field"><span>Import readings from a Virtual Lab experiment</span>
           <select value="" onChange={(e) => importLab(e.target.value)}>
             <option value="">Choose an experiment…</option>
             {[...EXPERIMENTS, ...LIBRARY_LABS].map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
           </select>
         </label>
         {note && <p className="vl-status ok" role="status">{note}</p>}
-        <h2>{steps[at][1]}</h2>
+        <div className="lr-head">
+          <h2>{steps[at][1]} <small>{at + 1} of {steps.length}</small></h2>
+          <div className="lr-nav">
+            <button type="button" className="cs-btn" disabled={at === 0} onClick={() => setCurrent(steps[at - 1][0])}>← Back</button>
+            <button type="button" className="cs-btn primary" disabled={at === steps.length - 1} onClick={() => setCurrent(steps[at + 1][0])}>Next →</button>
+          </div>
+        </div>
         {section ? (
           <>
             <p className="cs-fine">{section[2]}</p>
@@ -161,11 +168,33 @@ export default function LabReport() {
         ) : (
           <div className="vl-cols">{DETAILS.map(([k, label]) => <label key={k} className="cs-field"><span>{label}</span><input value={f[k] ?? ''} onChange={(e) => set(k, e.target.value)} /></label>)}<label className="cs-field"><span>Group members, one per line: name, reg number</span><textarea className="cs-net" rows={6} value={f.members ?? ''} onChange={(e) => set('members', e.target.value)} /></label></div>
         )}
-        <div className="cs-row-actions">
-          <button type="button" className="cs-btn" disabled={at === 0} onClick={() => setCurrent(steps[at - 1][0])}>← Back</button>
-          <button type="button" className="cs-btn primary" disabled={at === steps.length - 1} onClick={() => setCurrent(steps[at + 1][0])}>Next →</button>
-        </div>
       </section>
+      <aside className="lr-preview" aria-label="Report preview">
+        <p className="lr-preview-title">Live preview</p>
+        <div className="lr-page">
+          {DETAILS.some(([k]) => f[k]) && (
+            <div className="lr-cover">{DETAILS.filter(([k]) => f[k]).map(([k, label]) => <p key={k}><b>{label.toUpperCase()}:</b> {f[k]}</p>)}</div>
+          )}
+          {rowsOf(f.members ?? '').length > 0 && (
+            <table><tbody><tr><th>Name</th><th>Reg no.</th><th>Sign</th></tr>{rowsOf(f.members).map((m, i) => <tr key={i}><td>{m[0]}</td><td>{m[1]}</td><td /></tr>)}</tbody></table>
+          )}
+          {SECTIONS.map(([key, label]) => {
+            const value = f[key]?.trim(), figure = key === 'procedure' ? report.figure : key === 'analysis' ? report.graph : null;
+            if (!value && !figure) return null;
+            const kind = LISTS[key];
+            return (
+              <div key={key} className={`lr-sec${key === current ? ' on' : ''}`} onClick={() => setCurrent(key)}>
+                <h5>{label}</h5>
+                {value && key === 'results' ? <table><tbody>{rowsOf(value).map((r, i) => <tr key={i}>{r.map((c, j) => (i ? <td key={j}>{c}</td> : <th key={j}>{c}</th>))}</tr>)}</tbody></table>
+                  : value && kind ? <ol className={kind === 'bullet' ? 'dots' : ''}>{value.split('\n').filter((l) => l.trim()).map((l, i) => <li key={i}>{l.replace(/^\s*(\d+[.)]|[-•])\s*/, '')}</li>)}</ol>
+                  : value && <p>{value}</p>}
+                {figure && <img src={figure.url} alt={figure.caption} />}
+              </div>
+            );
+          })}
+          {!Object.values(f).some((v) => v?.trim()) && <p className="lr-empty">Your report appears here as you type.</p>}
+        </div>
+      </aside>
     </div>
   );
 }

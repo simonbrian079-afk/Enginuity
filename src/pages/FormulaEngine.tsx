@@ -1234,14 +1234,14 @@ export const FormulaEngine: React.FC = () => {
       </div>
 
       {!hasQuery && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-400" style={hw ? { fontFamily: HAND_BODY } : undefined}>Try</span>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <span className="text-xs text-slate-500" style={hw ? { fontFamily: HAND_BODY } : undefined}>Try</span>
           {["Ohm's law", 'Kirchhoff', 'Faraday', 'Gauss', 'Taylor series', "Thevenin's theorem", 'Laplace transform'].map((term) => (
             <button
               key={term}
               type="button"
               onClick={() => setSearchQuery(term)}
-              className={`px-3 py-1.5 rounded-full border text-xs backdrop-blur-md transition-colors ${isDark ? 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10' : 'border-slate-200 bg-white/70 text-slate-700 hover:bg-white'}`}
+              className={`text-[13px] underline-offset-4 hover:underline transition-colors ${isDark ? 'text-slate-400 hover:text-primary-300' : 'text-slate-500 hover:text-primary-700'}`}
             >
               {term}
             </button>

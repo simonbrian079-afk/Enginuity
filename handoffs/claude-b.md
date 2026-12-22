@@ -73,3 +73,14 @@ TypeScript check and production build passed in Claude's copy. Drag wiring and a
 - supabase/functions: ask admin actions need ADMIN_TOKEN and fail closed; formula-lookup needs sign-in; ask-ai retired (410). NOT DEPLOYED yet.
 - vercel.json security headers; sourcemap off; https-only source links
 - Needs owner check in Supabase SQL editor: RLS on every table, storage buckets, bump_ai_usage grants
+
+## Round 13: UI cleanup (from the design-slop videos)
+- Home: removed ENGINUITY corner label, topic pills now quiet text links (6), input text no longer monospace
+- Solution label now "Reasoned answer" / "Solved exactly by the program" with a tooltip that says a language model wrote it
+- Lab labels: sentence case, no tracked capitals; numeric readouts use tabular figures, not mono
+- Removed duplicate helper sentences (graph, numerical methods)
+- Left as chosen by Simon: login slogans (contain "Intelligence", "Magic", trailing periods)
+
+## Round 14: UI cleanup, second pass
+- Auth: slogan, caption and "or continue with" in sentence case; Formula Engine discipline pills became tabs, "Try" row became plain links
+- index.css: non-button capital labels sentence case, tracking removed, mono numerals use tabular sans

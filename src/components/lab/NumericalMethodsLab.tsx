@@ -174,7 +174,6 @@ export const NumericalMethodsLab: React.FC = () => {
       <section className={`rounded-2xl border p-5 sm:p-6 ${panel}`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-amber-400"><Sigma size={15} /> Engineering computation lab</div><h2 className="mt-2 text-lg font-semibold">Solve engineering problems numerically</h2><p className={`mt-1 max-w-2xl text-xs leading-relaxed ${label}`}>Use numerical techniques for circuit transients, nodal equations, signal calculations and mathematical modelling. Start from an engineering example or choose a method and define your own problem. Inspect iterations, verify results and export a calculation record.</p></div>
-          <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-[11px] text-amber-300">Local computation · no data upload</div>
         </div>
         <div className="mt-5">
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-[.14em] text-amber-400">Engineering problem starters</p>
