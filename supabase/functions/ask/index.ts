@@ -1526,6 +1526,8 @@ async function quotaGate(req: Request): Promise<Response | null> {
     const { data } = await admin.auth.getUser(token);
     const user = data?.user;
     if (!user) return json({ error: 'Please sign in to ask Enginuity.' }, 401);
+    // when the billing engine is on it does the counting (once the mode is known), so the old counter steps aside
+    if ((await billingConfig(admin)).engine !== 'off') return null;
     const { data: count, error } = await admin.rpc('bump_ai_usage', { p_user: user.id });
     if (error) {
       console.warn('daily limit skipped:', error.message);
@@ -1541,6 +1543,108 @@ async function quotaGate(req: Request): Promise<Response | null> {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Billing engine: allowances per plan, read from the database          */
+/* ------------------------------------------------------------------ */
+// The app_config row 'billing_engine' decides what happens:
+//   off      the old daily counter is used (or nothing, if its function is missing)
+//   observe  every AI call is recorded in the usage ledger, nobody is ever refused
+//   enforce  calls are recorded and refused once a plan's allowance is used up
+// Prices, allowances and unit weights are all in the database (see the billing engine migration).
+
+interface Lease {
+  admin: any;
+  userId: string;
+  requestId: string;
+  started: number;
+}
+
+const DEFAULT_WEIGHTS: Record<string, number> = {
+  theory: 1, followup: 1, extract: 1, table: 1, problem: 2, diagram: 3, hard: 5, reading: 1, formula: 2,
+};
+let billingCache: { at: number; engine: string; weights: Record<string, number> } | null = null;
+
+function adminClient(): any {
+  const url = Deno.env.get('SUPABASE_URL');
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  return url && service ? createClient(url, service, { auth: { persistSession: false } }) : null;
+}
+
+// Cached for a minute. If the table is missing or unreachable the engine counts as off, so nothing breaks.
+async function billingConfig(admin: any): Promise<{ engine: string; weights: Record<string, number> }> {
+  if (billingCache && Date.now() - billingCache.at < 60000) return billingCache;
+  try {
+    const { data, error } = await admin.from('app_config').select('key,value').in('key', ['billing_engine', 'ai_unit_weights']);
+    if (error || !Array.isArray(data)) throw new Error(error?.message ?? 'no config');
+    const byKey: Record<string, any> = {};
+    for (const row of data) byKey[row.key] = row.value;
+    const engine = ['off', 'observe', 'enforce'].includes(byKey.billing_engine) ? byKey.billing_engine : 'off';
+    billingCache = { at: Date.now(), engine, weights: { ...DEFAULT_WEIGHTS, ...(byKey.ai_unit_weights ?? {}) } };
+  } catch (err) {
+    console.warn('billing config unavailable, treating the engine as off:', String(err));
+    billingCache = { at: Date.now(), engine: 'off', weights: DEFAULT_WEIGHTS };
+  }
+  return billingCache;
+}
+
+const BILLING_MESSAGES: Record<string, string> = {
+  allowance_day: 'You have used your AI allowance for today. Questions the program solves exactly (logic, calculus, circuits and more) are still unlimited. Your allowance resets at midnight.',
+  allowance_month: 'You have used your AI allowance for this month. Questions the program solves exactly (logic, calculus, circuits and more) are still unlimited.',
+  concurrent: 'Another AI question is still being answered. Wait for it to finish, then ask again.',
+};
+
+// Reserves the units for this request. Returns a Response when the student must be refused,
+// a lease to settle or release afterwards, or null when the engine is off.
+async function billingStart(req: Request, body: any, mode: string, hard: boolean): Promise<Response | Lease | null> {
+  const admin = adminClient();
+  if (!admin) return null;
+  const cfg = await billingConfig(admin);
+  if (cfg.engine === 'off') return null;
+
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const { data } = await admin.auth.getUser(token);
+  const user = data?.user;
+  if (!user) return json({ error: 'Please sign in to ask Enginuity.' }, 401);
+
+  const weightKey = hard ? 'hard' : ['theory', 'followup', 'problem', 'extract', 'table', 'diagram'].includes(mode) ? mode : 'reading';
+  const units = Math.max(0, Math.round(Number(cfg.weights[weightKey] ?? DEFAULT_WEIGHTS[weightKey] ?? 1)));
+  // A client that sends its own request id makes a retry safe: the same id is never charged twice
+  const sent = typeof body?.request_id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.request_id) ? body.request_id : null;
+  const requestId = sent ?? crypto.randomUUID();
+
+  const { data: res, error } = await admin.rpc('reserve_ai_units', {
+    p_user: user.id, p_request: requestId, p_mode: weightKey, p_units: units, p_enforce: cfg.engine === 'enforce',
+  });
+  if (error || !res) {
+    console.warn('allowance check failed:', error?.message);
+    return FAIL_CLOSED ? json({ error: 'Enginuity could not check your allowance. Please try again shortly.' }, 503) : null;
+  }
+  if (res.ok === false) {
+    if (res.reason === 'bad_request') return json({ error: 'That request could not be used.' }, 400);
+    return json({ error: BILLING_MESSAGES[res.reason] ?? 'Your AI allowance is used up for now.', code: res.reason }, 429);
+  }
+  return { admin, userId: user.id, requestId, started: Date.now() };
+}
+
+async function billingSettle(lease: Lease | null, provider: string, model: string): Promise<void> {
+  if (!lease) return;
+  try {
+    await lease.admin.rpc('settle_ai_units', {
+      p_user: lease.userId, p_request: lease.requestId, p_provider: provider, p_model: model, p_ms: Date.now() - lease.started,
+    });
+  } catch (err) {
+    console.warn('settle failed:', String(err));
+  }
+}
+
+async function billingRelease(lease: Lease | null): Promise<void> {
+  if (!lease) return;
+  try {
+    await lease.admin.rpc('release_ai_units', { p_user: lease.userId, p_request: lease.requestId });
+  } catch (err) {
+    console.warn('release failed:', String(err));
+  }
+}
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: ASK_CORS_HEADERS });
 
@@ -1593,6 +1697,10 @@ Deno.serve(async (req) => {
     // Browsers may only pin the free providers. Claude is never selectable from outside.
     const only = body?.provider === 'gemini' || body?.provider === 'openrouter' ? body.provider : undefined;
 
+    // Allowances: reserve the units for this request (does nothing while the engine is off)
+    const lease = await billingStart(req, body, mode, hard);
+    if (lease instanceof Response) return lease;
+
     // Streaming: the answer is sent as it is written, as server-sent events
     if (body?.stream === true && mode !== 'extract' && mode !== 'netlist' && mode !== 'theorem' && mode !== 'ac' && mode !== 'transient' && mode !== 'table' && mode !== 'diagram') {
       const encoder = new TextEncoder();
@@ -1603,8 +1711,10 @@ Deno.serve(async (req) => {
           const beat = setInterval(() => controller.enqueue(encoder.encode(': ping\n\n')), 8000);
           try {
             const { text, model, provider } = await askWithFallback(messages, system, mode, images, hard, only, send as Emit);
+            await billingSettle(lease, provider, model);
             send({ t: 'done', model, provider, text });
           } catch (err) {
+            await billingRelease(lease);
             console.error('ask stream failed', err);
             const f = friendlyError(err);
             send({ t: 'error', v: f.message, detail: f.detail });
@@ -1624,7 +1734,15 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { text, model, provider } = await askWithFallback(messages, system, mode, images, hard, only);
+    let result: Awaited<ReturnType<typeof askWithFallback>>;
+    try {
+      result = await askWithFallback(messages, system, mode, images, hard, only);
+    } catch (err) {
+      await billingRelease(lease);
+      throw err;
+    }
+    const { text, model, provider } = result;
+    await billingSettle(lease, provider, model);
     return json({ answer: text, model, provider });
   } catch (err) {
     if (err instanceof ProviderError) {
