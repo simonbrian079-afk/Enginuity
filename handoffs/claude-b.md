@@ -84,3 +84,16 @@ TypeScript check and production build passed in Claude's copy. Drag wiring and a
 ## Round 14: UI cleanup, second pass
 - Auth: slogan, caption and "or continue with" in sentence case; Formula Engine discipline pills became tabs, "Try" row became plain links
 - index.css: non-button capital labels sentence case, tracking removed, mono numerals use tabular sans
+
+## Round 15: exact engines for statistics, thermodynamics, fluids, mechanics, materials
+- src/lib/physSolve.ts (new): 5 domains, ~30 problem types, narrative working; routed in pipeline.ts right after solveEM (4-line change)
+- src/lib/queryKind.ts (new): theory-or-problem classifier moved out of pipeline.ts; numbers with units, data lists and "transform of sin(3t)" are now calculations
+- tests: phys.test.ts (41), route.test.ts (28)
+- FINDING (not changed, shared Supabase function): SYSTEM_THEORY in supabase/functions/ask forbids intuition/why-it-matters and uses low thinking, so theory answers are shallow by design
+
+## Round 16: numerical engine
+- src/lib/rootSolve.ts (new): Newton-Raphson, bisection, secant; own parser and symbolic derivative; shared-instruction preamble and flattened superscripts ("3x2 -ex") understood; headline = last table row
+- src/lib/texSafe.ts (new): 5e-7 inside formulas becomes 5 x 10^-7 (applied to physSolve too)
+- routed in pipeline.ts before the calculus engine; plain algebra without a method or accuracy is left to the algebra engine
+- tests: roots.test.ts (30), latex.test.ts (13); derivatives checked against finite differences
+- Cause of the wrong headline answers: these questions went to the language model, whose stated answer disagreed with its own calculator working

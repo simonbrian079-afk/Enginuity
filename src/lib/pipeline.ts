@@ -14,6 +14,9 @@ import { solveWithDC, enrichBasic } from './dcSolve';
 import { solveDigital } from './digitalSolve';
 import { solveEngineering } from './engSolve';
 import { solveEM } from './emSolve';
+import { solvePhysics } from './physSolve';
+import { solveRoots } from './rootSolve';
+import { looksLikeTheory } from './queryKind';
 import { solveComplex } from './complexSolve';
 import { solveCalculus } from './calcSolve';
 import { looksLikeTransient, solveWithTransient } from './transientSolve';
@@ -41,7 +44,6 @@ export const REASONING_STEPS: { id: ReasoningStep; label: string; duration: numb
   { id: 'finalizing',           label: 'Finalizing Solution',             duration: 160 },
 ];
 
-const PROOF = /\b(?:prove|verify|demonstrate)\s+that\b|\bprove\b|\bderive\b/i;
 
 // ── Hard maths: complex analysis and similar ──
 // These go straight to the AI with the strongest model and the longest thinking time.
@@ -98,18 +100,6 @@ function needsAiFallback(query: string, model: CircuitModel): boolean {
 function isCannedConceptual(s: SolveResult): boolean {
   const text = `${s.circuit_type ?? ''} ${s.answer ?? ''} ${s.interpretation ?? ''} ${(s.steps ?? []).join(' ')}`;
   return /conceptual question|Enginuity can explain|provide a specific equation or expression|specify the (integrand|function|expression)|supported methods include|integration request|differentiation request|do not have a reliable solver|unable to determine circuit configuration/i.test(text);
-}
-
-// Is this a "what is / explain / define" question rather than a problem to solve?
-const THEORY_START =
-  /^\s*(?:briefly|concisely|clearly|in\s+brief|please)?[\s,]*(what|why|how|when|which|who|define|explain|describe|state|derive|prove|discuss|outline|distinguish|compare|list|name|give|show that|write short notes)\b/i;
-
-// "Show that...", "prove...", "derive..." are proofs. They need reasoning, not a calculator,
-// even when the statement contains an equals sign.
-function looksLikeTheory(query: string): boolean {
-  if (PROOF.test(query)) return true;
-  if (query.includes('=')) return false;
-  return THEORY_START.test(query);
 }
 
 // ── Turning the AI's reply into the shape the workspace expects ──
@@ -374,6 +364,12 @@ export async function runTextPipeline(
     // Coulomb, fields, capacitors, solenoids, Lorentz force, Faraday, waves, transmission lines, power-factor correction, RMS values
     const em = solveEM(query);
     if (em) return { model, solution: em };
+    // Statistics, thermodynamics, fluids, mechanics and materials: standard formulas, solved exactly, no model call
+    const physics = solvePhysics(query);
+    if (physics) return { model, solution: physics };
+    // Roots of equations (Newton–Raphson, bisection, secant): the headline answer is the last row of the table shown
+    const roots = solveRoots(query);
+    if (roots) return { model, solution: roots };
     // Complex arithmetic, roots of complex numbers, residues and contour integrals
     const complex = solveComplex(query);
     if (complex) return { model, solution: complex };
