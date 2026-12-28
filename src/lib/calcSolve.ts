@@ -65,7 +65,7 @@ function normalise(src: string): string {
 }
 
 function tidy(s: string): string {
-  return s.replace(/^(?:f|g|y|F|G)\s*(?:\([a-z]\))?\s*=\s*/, '').replace(/^(?:the\s+)?(?:function\s+)?/i, '').replace(/[?.;,]+$/, '').trim();
+  return s.replace(/^(?:if|for|when|given|where)\s+/i, '').replace(/^(?:f|g|y|F|G)\s*(?:\([a-z]\))?\s*=\s*/, '').replace(/^(?:the\s+)?(?:function\s+)?/i, '').replace(/[?.;,]+$/, '').trim();
 }
 const stripInstruction = (s: string) => s.replace(/\s+(with respect to|wrt|w\.r\.t\.?|at|where|for|given|using|and|from|between)\b.*$/i, '');
 
@@ -179,9 +179,9 @@ const bound = (s: string): string => (/^[-+]?(inf|\u221E)/i.test(s) ? (s.startsW
 
 async function derivative(N: Nerd, q: string): Promise<SolveResult | null> {
   const m = /(?:differentiate|derivative|d\s*\/\s*d([a-z])|d[a-z]?\s*\/\s*d([a-z]))\s*(?:of|:)?\s*(.+)$/i.exec(q);
-  if (!m || !/differentiate|derivative|d\s*\/\s*d[a-z]/i.test(q)) return null;
+  if (!m || !/differentiate|derivative|d[a-z]?\s*\/\s*d[a-z]/i.test(q)) return null;
   const order = /second|2nd|d\^?2|''|\u2033/i.test(q) ? 2 : /third|3rd/i.test(q) ? 3 : 1;
-  const v = (/with respect to\s+([a-z])\b|w\.r\.t\.?\s*([a-z])\b|d\s*\/\s*d([a-z])/i.exec(q)?.slice(1).find(Boolean) ?? 'x').toLowerCase();
+  const v = (/with respect to\s+([a-z])\b|w\.r\.t\.?\s*([a-z])\b|d[a-z]?\s*\/\s*d([a-z])/i.exec(q)?.slice(1).find(Boolean) ?? 'x').toLowerCase();
   const at = new RegExp(`\\bat\\s+(?:${v}\\s*=\\s*)?${num}`, 'i').exec(q);
   const body = tidy(stripInstruction(m[3]).replace(/\s+at\s+.*$/i, ''));
   const f = parseExpr(N, body);
@@ -476,7 +476,7 @@ export async function solveCalculus(query: string): Promise<SolveResult | null> 
     const N0 = await cas();
     return N0 ? integral(N0, `integrate ${area[1]} from ${area[2]} to ${area[3]}`, true).catch(() => null) : null;
   }
-  if (!/(differentiat|derivative|d\s*\/\s*d[a-z]|integra|\u222B|antiderivative|laplace|\blimit\b|\blim\b|taylor|maclaurin|\bsolve\b|roots? of|partial fraction|gradient|divergence|curl|laplacian|\u2207)/i.test(q)) return null;
+  if (!/(differentiat|derivative|d[a-z]?\s*\/\s*d[a-z]|integra|\u222B|antiderivative|laplace|\blimit\b|\blim\b|taylor|maclaurin|\bsolve\b|roots? of|partial fraction|gradient|divergence|curl|laplacian|\u2207)/i.test(q)) return null;
   const N = await cas();
   if (!N) return null;
   const order = [vectorCalc, laplace, limit, series, partial, derivative, integral, equation];
