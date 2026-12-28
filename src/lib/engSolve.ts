@@ -54,7 +54,7 @@ export function done(answer: string, steps: string[], boxed: string, meaning: st
 /* ---------------------------- op-amps ---------------------------- */
 
 function opamp(q: string): SolveResult | null {
-  if (!/op-?amp|operational amplifier|inverting amplifier|non-?inverting|voltage follower/i.test(q)) return null;
+  if (!/op-?amp|operational amplifier|inverting\s+amp(?:lifier)?\b|non-?\s*inverting|voltage follower/i.test(q)) return null;
   const rf = grab(q, ['Rf', 'RF', 'R_f', 'R_F', 'feedback resistor'], OHM);
   const rin = grab(q, ['Rin', 'R_in', 'R1', 'R_1', 'input resistor'], OHM);
   const vin = grab(q, ['Vin', 'V_in', 'Vi', 'input voltage'], '(?:V|volts?)');
@@ -332,8 +332,12 @@ function routh(p: Poly): { rows: number[][]; flips: number } | null {
 
 function control(q: string): SolveResult | null {
   if (!/G\s*\(s\)|H\s*\(s\)|transfer function|poles?|stab|routh|damping|overshoot|natural frequency|characteristic equation/i.test(q)) return null;
-  const zeta = grab(q, ['zeta', '\u03B6'], '');
-  const wn = grab(q, ['wn', '\u03C9n', 'omega_n', '\u03C9_n', 'natural frequency'], '(?:rad/s)?');
+  const named = (label: string) => {
+    const m = new RegExp(`${label}\\s*(?:of|is|=|:)?\\s*(\\d*\\.?\\d+)(?![\\d.]|\\s*[kMm](?:rad|Hz))`, 'i').exec(q);
+    return m ? Number(m[1]) : undefined;
+  };
+  const zeta = grab(q, ['zeta', '\u03B6'], '') ?? named('damping (?:ratio|factor)');
+  const wn = grab(q, ['wn', '\u03C9n', 'omega_n', '\u03C9_n', 'natural frequency'], '(?:rad/s)?') ?? named('natural frequency');
   if (zeta !== undefined && wn !== undefined && zeta > 0 && wn > 0) {
     const steps = [`Given: a standard second-order system with $\\zeta = ${g(zeta)}$ and $\\omega_n = ${g(wn)}\\ \\text{rad/s}$.`];
     const wd = zeta < 1 ? wn * Math.sqrt(1 - zeta * zeta) : NaN;
@@ -348,6 +352,12 @@ function control(q: string): SolveResult | null {
   let num: Poly | null = null, den: Poly | null = null;
   if (tf) { num = parsePoly(tf[1].replace(/^.*=\s*/, '').replace(/^\((.*)\)$/, '$1')); den = parsePoly(tf[2]); }
   else if (ce) den = parsePoly(ce[1]);
+  else if (/routh|hurwitz|stab|poles|roots/i.test(q)) {
+    // a bare polynomial in s; a symbol such as K next to it means "not sure"
+    const T = '(?:(?:\\d+(?:\\.\\d+)?\\s*\\*?\\s*)?s(?:\\^\\d+)?|\\d+(?:\\.\\d+)?)';
+    const found = (q.match(new RegExp(`(?<![A-Za-z^\\d.]|[+\\-*/)]\\s*)${T}(?:\\s*[+\\-]\\s*${T})+(?!\\s*[+\\-*/(]|[A-Za-z^\\d.(])`, 'g')) ?? []).filter((x) => x.includes('s'));
+    if (found.length === 1) den = parsePoly(found[0]);
+  }
   if (!den || den.length < 2 || den[0] === 0) return null;
   const steps = [`Given: ${num ? `$G(s) = \\dfrac{${polyTex(num)}}{${polyTex(den)}}$` : `the characteristic equation $${polyTex(den)} = 0$`}.`];
   const pr = roots(den);

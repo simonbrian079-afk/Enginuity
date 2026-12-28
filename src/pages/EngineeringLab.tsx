@@ -1,9 +1,9 @@
+import LabReport from '../components/lab/LabReport';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Building2, Calculator, CircuitBoard, Cog, Cpu, Download, FileText, FlaskConical, ImagePlus, LineChart, Plus, RotateCcw, Trash2, Zap } from 'lucide-react';
 import '../styles/engineering-lab.css';
 import { useTheme } from '../lib/theme';
 import { UniversalGraph } from '../components/lab/UniversalGraph';
-import { AdvancedLab } from '../components/lab/AdvancedLab';
 import { DataAnalysisPanel } from '../components/lab/DataAnalysisPanel';
 import { NumericalMethodsLab } from '../components/lab/NumericalMethodsLab';
 import { CircuitStudio } from '../components/lab/CircuitStudio';
@@ -490,7 +490,7 @@ function DataStudio() {
         {filled === 0 ? (
           <section className="lab-panel lab-welcome">
             <div>
-              <span className="lab-eyebrow">Data Studio</span>
+              <span className="lab-eyebrow">Insight Studio</span>
               <h2>Start with your data</h2>
               <p>Pick an example from your discipline to see the whole workflow at once, or paste a block straight from Excel into the grid below.</p>
             </div>
@@ -558,7 +558,7 @@ function DataStudio() {
             <div className="lab-actions">
               <input ref={imageInput} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void readImage(f); e.target.value = ''; }} />
               <button type="button" className="lab-btn" onClick={() => imageInput.current?.click()} disabled={reading} title="Read a table from a photo, a screenshot or a scan">
-                <ImagePlus size={13} />{reading ? 'Reading…' : 'From image'}
+                <ImagePlus size={13} />{reading ? 'Reading…' : 'Import image'}
               </button>
               <select className="lab-select" value="" aria-label="Load an example dataset" onChange={(e) => { if (e.target.value) loadExample(e.target.value); }}>
                 <option value="">Load example…</option>
@@ -801,30 +801,29 @@ function DataStudio() {
 /* Page shell                                                          */
 /* ------------------------------------------------------------------ */
 
-type LabTab = 'circuit' | 'library' | 'data' | 'numerical' | 'virtual';
+type LabTab = 'circuit' | 'data' | 'numerical' | 'virtual' | 'report';
 const TAB_KEY = 'enginuity-lab-tab-v2';
 
 const TABS: { id: LabTab; label: string; icon: React.ReactNode; hint: string }[] = [
   { id: 'circuit', label: 'Circuit Studio', icon: <CircuitBoard size={15} />, hint: 'Draw a circuit, read voltages, currents, frequency response and transients live, then apply network theorems with the working shown.' },
-  { id: 'library', label: 'Model Library', icon: <FlaskConical size={15} />, hint: 'Ready-made models for transients, filters, rectifiers, devices and logic, each with adjustable parameters.' },
-  { id: 'data', label: 'Data Studio', icon: <LineChart size={15} />, hint: 'Enter or import measurements, plot them, then run statistics and a linear fit.' },
+  { id: 'virtual', label: 'Virtual Lab', icon: <Cog size={15} />, hint: 'Guided experiments with a bench, instruments, a readings table and a report you can hand in.' },
+  { id: 'data', label: 'Insight Studio', icon: <LineChart size={15} />, hint: 'Enter or import measurements, plot them, then run statistics and a linear fit.' },
+  { id: 'report', label: 'Lab Report', icon: <FileText size={15} />, hint: 'Write up your experiment section by section and export it to Word.' },
   { id: 'numerical', label: 'Numerical Methods', icon: <Calculator size={15} />, hint: 'Roots, integrals, derivatives, linear systems and ODEs with every iteration visible.' },
-  { id: 'virtual', label: 'Virtual Labs', icon: <Cog size={15} />, hint: 'Guided experiments with a bench, instruments, a readings table and a report you can hand in.' },
 ];
 
 type LabProps = { onSolve?: (query: string, result: PipelineResult) => void };
 
 const TAB_SUB: Record<LabTab, string> = {
   circuit: 'Draw, simulate, solve',
-  library: 'Ready-made models',
   data: 'Measure, plot, fit',
   numerical: 'Methods, step by step',
   virtual: 'Guided experiments',
+  report: 'Write up and export',
 };
-const FIELDS = ['Electrical', 'Electronics', 'Mechanical', 'Data and statistics', 'Numerical methods'];
 
 const view = (id: LabTab, onSolve?: LabProps['onSolve']) =>
-  id === 'circuit' ? <CircuitStudio onSolve={onSolve} /> : id === 'library' ? <AdvancedLab /> : id === 'data' ? <DataStudio /> : id === 'virtual' ? <VirtualLabs /> : <NumericalMethodsLab />;
+  id === 'circuit' ? <CircuitStudio onSolve={onSolve} /> : id === 'data' ? <DataStudio /> : id === 'virtual' ? <VirtualLabs /> : id === 'report' ? <LabReport /> : <NumericalMethodsLab />;
 
 export default function EngineeringLab({ onSolve }: LabProps = {}) {
   const { theme } = useTheme();
@@ -852,10 +851,9 @@ export default function EngineeringLab({ onSolve }: LabProps = {}) {
         <div className="lab-id">
           <span className="lab-id-mark"><FlaskConical size={20} /></span>
           <div>
-            <p className="lab-eyebrow">Enginuity</p>
+            
             <h1>Engineering Lab</h1>
             <p aria-live="polite">{current.hint}</p>
-            <div className="lab-fields">{FIELDS.map((f) => <span key={f}>{f}</span>)}</div>
           </div>
         </div>
         <span className="lab-pill"><i />Computed in your browser</span>

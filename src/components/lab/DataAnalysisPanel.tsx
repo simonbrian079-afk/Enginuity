@@ -334,7 +334,7 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
       {error && <p role="alert" className="flex items-center gap-2 text-xs text-rose-400"><AlertCircle size={14} />{error}</p>}
       {success && <p role="status" className="flex items-center gap-2 text-xs text-emerald-500"><CheckCircle2 size={14} />{success}</p>}
 
-      {ocrPreview && <details className="rounded-lg border border-amber-500/20 px-3 py-2"><summary className="cursor-pointer text-xs font-semibold text-amber-500">Review OCR text and detected headings</summary><pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-[10px] text-slate-500">{ocrPreview}</pre></details>}
+      {ocrPreview && <details className="rounded-lg border border-amber-500/20 px-3 py-2"><summary className="cursor-pointer text-xs font-semibold text-amber-500">Review OCR text and detected headings</summary><pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-[11px] text-slate-500">{ocrPreview}</pre></details>}
       {!stats ? (
         <p className="text-xs text-slate-400">Enter valid numeric measurements to see analysis.</p>
       ) : (
@@ -354,7 +354,7 @@ export const DataAnalysisPanel: React.FC<Props> = ({ config, onImport }) => {
               ['R²', stats.regressionValid ? format(stats.r2) : '—'],
             ] as const).map(([label, value]) => (
               <div key={label} className={`border-t py-3 ${dark ? 'border-white/10' : 'border-slate-200'}`}>
-                <div className="text-[10px] uppercase tracking-wide text-slate-500">{label}</div>
+                <div className="text-[11px] uppercase tracking-wide text-slate-500">{label}</div>
                 <div className="mt-1 font-mono text-sm font-semibold">{value}</div>
               </div>
             ))}

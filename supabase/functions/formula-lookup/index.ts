@@ -99,8 +99,24 @@ function callGemini(topic: string, discipline: string | undefined, grounded: boo
   });
 }
 
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+// Only signed-in students may use the paid lookup. The public anon key alone is not enough.
+async function signedIn(req: Request): Promise<boolean> {
+  try {
+    const url = Deno.env.get('SUPABASE_URL'), service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+    if (!url || !service || !token) return false;
+    const { data } = await createClient(url, service, { auth: { persistSession: false } }).auth.getUser(token);
+    return Boolean(data?.user);
+  } catch {
+    return false;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (!(await signedIn(req))) return new Response(JSON.stringify({ found: false, error: 'Please sign in to search.' }), { status: 401, headers: CORS });
 
   try {
     const { topic, discipline } = await req.json();

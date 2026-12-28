@@ -531,8 +531,9 @@ function MethodChip({ solution }: { solution: SolveResult }) {
   if (type === 'Clarification' || type.includes('unavailable') || type.includes('streaming') || type.includes('paper')) return null;
   const ai = type.startsWith('AI Reasoning') && !type.includes('computed');
   const checked = ai && (solution.steps ?? []).some((s) => /^Check\s*:/i.test(s.trim()));
-  const label = ai ? (checked ? 'AI reasoning · checked by computer' : 'AI reasoning') : 'Solved exactly by the program';
-  return <span className="eng-ws-chip" data-kind={ai ? 'ai' : 'exact'}>{label}</span>;
+  const label = ai ? (checked ? 'Reasoned answer · verified by computer' : 'Reasoned answer') : 'Solved exactly by the program';
+  const note = ai ? 'Written by a language model, not computed exactly. Check the working before you rely on it.' : 'Computed by Enginuity with exact arithmetic.';
+  return <span className="eng-ws-chip" data-kind={ai ? 'ai' : 'exact'} title={note}>{label}</span>;
 }
 
 // Copies the solution as readable text (the LaTeX marks are removed)
@@ -1427,7 +1428,7 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -16 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className="eng-solution-workspace min-h-screen pb-16"
+      className="eng-solution-workspace min-h-[100svh] pb-16"
     >
       <style>{KATEX_GUARD_CSS}</style>
       {/* Top bar */}

@@ -394,6 +394,39 @@ function expressionAfter(q: string): string | null {
   return colon ? cleanExpr(colon[1]) : null;
 }
 
+/** Whole-question match only: anything left over means "not sure". */
+function binaryArithmetic(q: string): SolveResult | null {
+  const B = '([01]+(?:\\.[01]+)?)';
+  const inf = new RegExp(`^(?:(?:what is|calculate|compute|evaluate|find)\\s+)?${B}\\s*([+*\\u00D7]|\\s-\\s|\\sx\\s)\\s*${B}\\s*(?:in\\s+)?binary\\s*[?.]?$`, 'i').exec(q);
+  const word = new RegExp(`^(add|subtract|multiply)\\s+(?:the\\s+)?(?:binary\\s+(?:numbers?\\s+)?)?${B}\\s+(and|from|by)\\s+${B}(?:\\s+in\\s+binary)?\\s*[?.]?$`, 'i').exec(q);
+  let a: string, b: string, op: string;
+  if (inf) {
+    a = inf[1]; b = inf[3];
+    const o = inf[2].trim();
+    op = o === '+' || o === '-' ? o : '*';
+  } else if (word) {
+    const w = word[1].toLowerCase();
+    op = w === 'add' ? '+' : w === 'subtract' ? '-' : '*';
+    const swap = w === 'subtract' && word[3].toLowerCase() === 'from';
+    a = swap ? word[4] : word[2];
+    b = swap ? word[2] : word[4];
+  } else return null;
+  if (a.length > 24 || b.length > 24) return null;
+  const val = (s: string) => {
+    const [i, f = ''] = s.split('.');
+    return parseInt(i, 2) + (f ? parseInt(f, 2) / 2 ** f.length : 0);
+  };
+  const x = val(a), y = val(b);
+  const r = op === '+' ? x + y : op === '-' ? x - y : x * y;
+  const out = r.toString(2);
+  const sym = op === '*' ? '\\times' : op;
+  return result(out, [
+    `Given: $${a}_2 ${sym} ${b}_2$.`,
+    `In decimal this is $${x} ${sym} ${y} = ${r}$.`,
+    `Converting back: $${r}_{10} = ${out}_2$.`,
+  ], `${a}_2 ${sym} ${b}_2 = ${out}_2`, `The result is ${out} in binary, which is ${r} in decimal.`);
+}
+
 export function looksLikeDigital(q: string): boolean {
   if (CIRCUIT_WORDS.test(q)) return false;
   return /(\u03A3|sigma|minterm|maxterm|truth table|simplif|minimi[sz]e|boolean|karnaugh|k-map|sum of products|\bsop\b|\bpos\b|two'?s complement|gray code|\bbcd\b|convert|binary|hexadecimal|octal|\bhex\b|0x[0-9a-f]|0b[01])/i.test(q);
@@ -422,6 +455,8 @@ export function solveDigital(query: string): SolveResult | null {
     }
     if (/gray\s*code/i.test(q)) { const b = /\b([01]{2,24})\b/.exec(q); if (b) return grayResult(b[1]); }
     if (/\bbcd\b/i.test(q)) { const d = /\b(\d{1,12})\b/.exec(q); if (d) return bcdResult(d[1]); }
+    // arithmetic is solved in full or declined, never read as a base conversion
+    if (/binary/i.test(q) && /[\d.]\s*(?:[+*\u00D7]|\s-\s|\sx\s)\s*\d|^(?:add|subtract|multiply|divide)\b/i.test(q)) return binaryArithmetic(q);
     const conv = findConversion(q);
     if (conv) return convertResult(conv.raw, conv.from, conv.to);
 

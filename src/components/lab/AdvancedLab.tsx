@@ -352,12 +352,12 @@ export const AdvancedLab: React.FC = () => {
     <div className="eng-lab-advanced space-y-6">
       <section className={`rounded-2xl border p-5 space-y-4 ${panel} ${line}`}>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-amber-400">Simulation library</p><h2 className="mt-1 text-base font-semibold">Find an engineering model</h2><p className={`mt-1 text-xs ${label}`}>Search by circuit, device, system or experiment. Only models marked available can be run today.</p></div>
-          <span className="text-[10px] text-slate-500">{filteredCatalog.length} matching models</span>
+          <div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-amber-400">Simulation library</p><h2 className="mt-1 text-base font-semibold">Find an engineering model</h2><p className={`mt-1 text-xs ${label}`}>Search by circuit, device, system or experiment. Only models marked available can be run today.</p></div>
+          <span className="text-[11px] text-slate-500">{filteredCatalog.length} matching models</span>
         </div>
         <input aria-label="Search simulation models" value={search} onChange={event => setSearch(event.target.value)} placeholder="Try “Sallen–Key”, “NAND gate”, “rectifier”…" className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-amber-400 ${dark ? 'bg-[#09090a] border-white/10 text-white placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-900'}`} />
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
-          {filteredCatalog.map(item => <button key={item.id} type="button" aria-pressed={item.module === module} disabled={!item.supported} onClick={() => item.module && setModule(item.module)} className={`eng-lab-model-card rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed ${item.module === module ? 'eng-lab-model-card-active border-amber-400/70 bg-amber-400/10' : dark ? 'border-white/10 hover:border-white/20' : 'border-slate-200 hover:border-amber-300'} ${!item.supported ? 'opacity-75' : ''}`}><span className="flex items-center justify-between gap-2"><strong className="text-xs font-semibold">{item.title}</strong><span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-wide ${item.supported ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-500/10 text-slate-500'}`}>{item.supported ? 'Available' : 'Planned'}</span></span><span className={`mt-2 block text-[11px] leading-relaxed ${label}`}>{item.description}</span></button>)}
+          {filteredCatalog.map(item => <button key={item.id} type="button" aria-pressed={item.module === module} disabled={!item.supported} onClick={() => item.module && setModule(item.module)} className={`eng-lab-model-card rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed ${item.module === module ? 'eng-lab-model-card-active border-amber-400/70 bg-amber-400/10' : dark ? 'border-white/10 hover:border-white/20' : 'border-slate-200 hover:border-amber-300'} ${!item.supported ? 'opacity-75' : ''}`}><span className="flex items-center justify-between gap-2"><strong className="text-xs font-semibold">{item.title}</strong><span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-bold uppercase tracking-wide ${item.supported ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-500/10 text-slate-500'}`}>{item.supported ? 'Available' : 'Planned'}</span></span><span className={`mt-2 block text-[11px] leading-relaxed ${label}`}>{item.description}</span></button>)}
           {!filteredCatalog.length && <p className={`col-span-full py-5 text-center text-xs ${label}`}>No matching model in the current library. Try a different term or browse the planned model families.</p>}
         </div>
       </section>
@@ -371,12 +371,12 @@ export const AdvancedLab: React.FC = () => {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/25 bg-amber-400/10 text-amber-400"><CircuitBoard size={22} /></div>
           <h3 className="mt-4 text-base font-semibold">Your simulation bench is ready</h3>
           <p className={`mx-auto mt-2 max-w-xl text-xs leading-relaxed ${label}`}>Search the model library above and select an available circuit, device, filter or logic model. Each selection opens its own adjustable controls, computed response, measurements and report tools.</p>
-          <p className="mt-4 text-[10px] uppercase tracking-[.15em] text-amber-400">Choose a model to begin</p>
+          <p className="mt-4 text-[11px] uppercase tracking-[.15em] text-amber-400">Choose a model to begin</p>
         </section>
       ) : module !== 'instruments' ? (
         <div className="space-y-4">
           <section className={`${module === 'logic' ? 'hidden' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'} gap-4 items-end rounded-2xl border p-4 ${panel} ${line}`}>
-            <div className="col-span-full flex items-center justify-between gap-3"><div className="flex items-center gap-2 text-xs font-semibold"><SlidersHorizontal size={15} className="text-amber-400" /> Model parameters</div><span className="text-[10px] text-slate-500">Changes update the response live</span></div>
+            <div className="col-span-full flex items-center justify-between gap-3"><div className="flex items-center gap-2 text-xs font-semibold"><SlidersHorizontal size={15} className="text-amber-400" /> Model parameters</div><span className="text-[11px] text-slate-500">Changes update the response live</span></div>
             {(module === 'rc' || module === 'rl' || module === 'rlc' || module === 'rectifier') && control('Source / initial voltage', vs, setVs, 1, 48, 0.5, 'V')}
             {(module === 'rc' || module === 'rl' || module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Resistance', resistance, setResistance, 10, 2000, 10, 'Ω')}
             {(module === 'rc' || module === 'rlc' || module === 'filters' || module === 'sallen-key') && control('Capacitance', capacitance * 1e6, value => setCapacitance(value / 1e6), 1, 1000, 1, 'µF')}
@@ -397,7 +397,7 @@ export const AdvancedLab: React.FC = () => {
             {module === 'logic' ? <LogicCircuitBuilder dark={dark} /> : <>{['rc', 'rl', 'rlc', 'sallen-key', 'rectifier'].includes(module) ? <CircuitSchematic kind={module as 'rc' | 'rl' | 'rlc' | 'sallen-key' | 'rectifier'} dark={dark} resistance={resistance} capacitance={capacitance} inductance={inductance} gain={amplifierGain} frequency={frequency} /> : null}<UniversalGraph config={result.config} /></>}
             {module !== 'logic' && <section className={`rounded-2xl p-5 ${panel}`}>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {result.metrics.map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}
+                {result.metrics.map(([name, value]) => <div key={name}><p className="text-[11px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}
               </div>
               <p className={`mt-4 pt-4 border-t ${line} text-xs leading-relaxed ${label}`}>{result.theory}</p>
             </section>}
@@ -416,7 +416,7 @@ export const AdvancedLab: React.FC = () => {
             {instrumentMode === 'scope' && <UniversalGraph config={result.config} />}
             <section className={`rounded-2xl p-5 ${panel}`}>
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div className="flex items-center gap-2 text-sm font-semibold"><Gauge size={16} className="text-amber-400" /> Virtual instruments</div><div className="flex flex-wrap gap-1">{(['scope', 'multimeter', 'voltmeter', 'ammeter'] as const).map(mode => <button key={mode} type="button" onClick={() => setInstrumentMode(mode)} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize ${instrumentMode === mode ? 'bg-amber-500/15 text-amber-400' : dark ? 'text-slate-500 hover:text-slate-200' : 'text-slate-500 hover:text-slate-900'}`}>{mode === 'scope' ? 'Oscilloscope' : mode}</button>)}</div></div>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">{result.metrics.filter(([name]) => instrumentMode === 'multimeter' || instrumentMode === 'scope' || (instrumentMode === 'voltmeter' && /voltage|peak|rms/i.test(name)) || (instrumentMode === 'ammeter' && /current|resistance/i.test(name))).map(([name, value]) => <div key={name}><p className="text-[10px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}</div>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">{result.metrics.filter(([name]) => instrumentMode === 'multimeter' || instrumentMode === 'scope' || (instrumentMode === 'voltmeter' && /voltage|peak|rms/i.test(name)) || (instrumentMode === 'ammeter' && /current|resistance/i.test(name))).map(([name, value]) => <div key={name}><p className="text-[11px] uppercase tracking-wider text-slate-500">{name}</p><p className={`mt-1 text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</p></div>)}</div>
               <p className={`mt-4 text-xs leading-relaxed ${label}`}>{result.theory}</p>
             </section>
           </div>
@@ -426,7 +426,7 @@ export const AdvancedLab: React.FC = () => {
 
       {module !== 'overview' && module !== 'logic' && <>
       <section className={`rounded-2xl border p-5 space-y-4 ${panel} ${line}`}>
-        <div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-amber-400">Report composition</p><h3 className="mt-1 text-sm font-semibold">Experiment context</h3><p className={`mt-1 text-[11px] ${label}`}>Add the details that make this a complete experiment report. Empty fields are clearly marked as not supplied in the export.</p></div>
+        <div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-amber-400">Report composition</p><h3 className="mt-1 text-sm font-semibold">Experiment context</h3><p className={`mt-1 text-[11px] ${label}`}>Add the details that make this a complete experiment report. Empty fields are clearly marked as not supplied in the export.</p></div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {([
             ['objective', 'Objective', 'What is this experiment intended to investigate?'],

@@ -112,6 +112,21 @@ function faraday(q: string): SolveResult | null {
     const emf = (N * dphi) / dt;
     return done(`EMF = ${plain(Math.abs(emf), 'V')}`, [`Given: $N = ${N}$ turns and a flux change of $${tex(dphi, 'Wb')}$ in $${tex(dt, 's')}$.`, `Faraday's law: $|\\mathcal{E}| = N\\dfrac{\\Delta\\Phi}{\\Delta t} = ${N}\\times\\dfrac{${g(dphi)}}{${g(dt)}} = ${tex(Math.abs(emf), 'V')}$.`], `|\\mathcal{E}| = ${tex(Math.abs(emf), 'V')}`, 'The minus sign in Lenz\u2019s law means the induced current opposes the change in flux that caused it.');
   }
+  const swing = /\bfrom\s+(\d+(?:\.\d+)?)\s*(m?T)?\s+to\s+(\d+(?:\.\d+)?)\s*(m?T)\b/i.exec(q);
+  const tm = /\bin\s+(\d+(?:\.\d+)?)\s*(ms|s)\b/i.exec(q);
+  const A = area(q);
+  if (swing && tm && A !== undefined) {
+    const scale = (u: string) => (u.startsWith('m') ? 1e-3 : 1);
+    const dB = Math.abs(Number(swing[3]) * scale(swing[4]) - Number(swing[1]) * scale(swing[2] ?? swing[4]));
+    const t = Number(tm[1]) * (tm[2].toLowerCase() === 'ms' ? 1e-3 : 1);
+    if (t > 0) {
+      const emf = (N * dB * A) / t;
+      return done(`EMF = ${plain(emf, 'V')}`, [
+        `Given: $N = ${N}$ turns, area $${g(A)}\\ \\text{m}^2$, field change $\\Delta B = ${g(dB)}\\ \\text{T}$ in $${g(t)}\\ \\text{s}$.`,
+        `Faraday's law: $|\\mathcal{E}| = N\\dfrac{\\Delta B\\,A}{\\Delta t} = ${tex(emf, 'V')}$.`,
+      ], `|\\mathcal{E}| = ${tex(emf, 'V')}`, 'The faster the flux changes, the larger the induced voltage.');
+    }
+  }
   const B = grab(q, ['B'], 'T'), l = length(q, ['l', 'length']), v = grab(q, ['v', 'speed'], '(?:m/s)');
   if (B !== undefined && l !== undefined && v !== undefined) {
     const emf = B * l * v;

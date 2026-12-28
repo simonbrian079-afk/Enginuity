@@ -410,3 +410,27 @@ html.light .fe-chip[aria-selected='true'] { border-color: rgba(154, 116, 40, 0.6
 @keyframes hist-shine { to { background-position: -200% 0; } }
 @media (max-width: 720px) { .hist { padding: 22px 14px 100px; } .hist-meta time { display: none; } }
 /* <<< history-v1 */
+
+/* polish: visible focus, no sideways scroll, readable code zeros, one-line buttons */
+:focus-visible { outline: 2px solid #e9c46e; outline-offset: 2px; }
+html, body { overflow-x: clip; }
+code, pre, .cs-table td, .cs-net { font-variant-numeric: tabular-nums slashed-zero; }
+button { white-space: nowrap; }
+button:has(p), button:has(small), .vl-card, .lr-side button { white-space: normal; }
+h1, h2, h3 { text-wrap: balance; }
+/* one gold hue, soft warm shadows, eased page fades */
+::selection { background: rgba(233, 196, 110, .3); }
+.shadow-lg, .shadow-xl, .shadow-2xl { --tw-shadow-color: rgba(60, 44, 8, .35); }
+
+/* Round 14: labels read as sentences, not tracked capitals. Buttons keep their own casing. */
+:where(span, p, div, h1, h2, h3, h4, h5, h6, th, small, label, dt).uppercase { text-transform: none; font-size: 12.5px; }
+:where(span, p, div, h1, h2, h3, h4, h5, h6, th, small, label, dt)[class*="tracking-"] { letter-spacing: 0.005em; }
+.font-mono:not(code):not(pre):not(textarea):not(input) { font-family: inherit; font-variant-numeric: tabular-nums slashed-zero; }
+
+/* Formula Engine filters read as tabs, not a row of pills */
+.fe-chips { gap: 4px 22px; }
+.fe-chip, html.light .fe-chip { padding: 6px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; }
+.fe-chip:hover, html.light .fe-chip:hover { background: transparent; color: #fff; }
+html.light .fe-chip:hover { color: #000; }
+.fe-chip[aria-selected='true'], html.light .fe-chip[aria-selected='true'] { border-color: #e9c46e; background: transparent; color: #f4dc8e; }
+html.light .fe-chip[aria-selected='true'] { color: #8a6a14; }

@@ -20,6 +20,30 @@ async function cas(): Promise<Nerd | null> {
 
 const FUNCS = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'log', 'sqrt', 'abs', 'exp'];
 
+/** "sin^2(3x+1)" -> "sin(3x+1)^2" (whole bracket), and "sin x" -> "sin(x)". */
+function trigTidy(src: string): string {
+  const FN = 'sin|cos|tan|cot|sec|csc|sinh|cosh|tanh';
+  const power = new RegExp(`\\b(${FN})\\s*\\^\\s*(\\d+)\\s*`);
+  let s = src;
+  let m: RegExpExecArray | null;
+  while ((m = power.exec(s))) {
+    const start = m.index + m[0].length;
+    let end = start;
+    if (s[start] === '(') {
+      let depth = 0;
+      for (; end < s.length; end++) {
+        if (s[end] === '(') depth++;
+        if (s[end] === ')' && --depth === 0) { end++; break; }
+      }
+    } else end = start + (/^(?:\d*[a-z]|\d+)/.exec(s.slice(start))?.[0].length ?? 0);
+    if (end === start) break;
+    let arg = s.slice(start, end);
+    if (arg[0] !== '(') arg = `(${arg})`;
+    s = s.slice(0, m.index) + `${m[1]}${arg}^${m[2]}` + s.slice(end);
+  }
+  return s.replace(new RegExp(`\\b(${FN}|log)\\s+(\\d*[a-z])\\b`, 'g'), '$1($2)');
+}
+
 function normalise(src: string): string {
   let s = ` ${src} `
     .replace(/[\u2212\u2013\u2014]/g, '-').replace(/[\u00D7\u00B7\u22C5]/g, '*').replace(/\u03C0/g, 'pi')
@@ -30,6 +54,7 @@ function normalise(src: string): string {
     .replace(/\\left|\\right/g, '').replace(/\\cdot/g, '*').replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '(($1)/($2))')
     .replace(/\\(sin|cos|tan|log|ln|sqrt|exp)/g, '$1');
   s = s.replace(/\[/g, '(').replace(/\]/g, ')').trim();
+  s = trigTidy(s);
   // implicit multiplication: 3x, 2(x+1), )(, ) x, x e^x, sin(x)cos(x)
   s = s.replace(/(\d)\s*([A-Za-z(])/g, (m, a, b) => (/e/i.test(b) && /^\d+\.?\d*[eE][-+]?\d/.test(s) ? m : `${a}*${b}`));
   s = s.replace(/(\))\s*([A-Za-z0-9(])/g, '$1*$2');
@@ -189,7 +214,7 @@ async function derivative(N: Nerd, q: string): Promise<SolveResult | null> {
   return result(answer, steps, boxed, `The derivative is the slope of the curve. ${order === 2 ? 'The second derivative tells you how the slope itself changes: positive means the curve bends upward.' : 'Where it is zero the curve is flat, which is where maxima and minima can occur.'}`);
 }
 
-async function integral(N: Nerd, q: string): Promise<SolveResult | null> {
+async function integral(N: Nerd, q: string, areaOnly = false): Promise<SolveResult | null> {
   if (!/integra|\u222B|antiderivative|primitive/i.test(q)) return null;
   const v = (/d([a-z])\s*[?.]?\s*$/i.exec(q.replace(/\s+/g, ' '))?.[1] ?? 'x').toLowerCase();
   const lim = new RegExp(`(?:from|between)\\s+${num}\\s*(?:to|and)\\s*${num}|\\u222B\\s*_?\\{?${num}\\}?\\^?\\{?${num}\\}?`, 'i').exec(q);
@@ -244,6 +269,8 @@ async function integral(N: Nerd, q: string): Promise<SolveResult | null> {
   const lo = a === '-Infinity' ? -40 : Number(N(a).evaluate().text('decimals'));
   const hi = b === 'Infinity' ? 40 : Number(N(b).evaluate().text('decimals'));
   if (!finite(lo) || !finite(hi)) return null;
+  // an area question is only a plain integral when the curve never dips below the axis
+  if (areaOnly) for (let i = 0; i <= 400; i++) if (fx(lo + ((hi - lo) * i) / 400) < -1e-9) return null;
   let chk: number;
   try { chk = simpson(fx, lo, hi, 20000); } catch { return null; }
   if (!finite(chk) || Math.abs(chk - dv) > 5e-3 * Math.max(1, Math.abs(dv))) return null;
@@ -309,7 +336,9 @@ async function laplace(N: Nerd, q: string): Promise<SolveResult | null> {
 }
 
 async function limit(N: Nerd, q: string): Promise<SolveResult | null> {
-  const m = new RegExp(`lim(?:it)?\\s*(?:as\\s+)?(?:_|\\{|\\()?\\s*([a-z])\\s*(?:\\u2192|->|to|approaches|tends to)\\s*${num}\\s*\\}?\\)?\\s*(?:of|:)?\\s*(.+)$`, 'i').exec(q);
+  const alt = new RegExp(`limit\\s+of\\s+(.+?)\\s+as\\s+([a-z])\\s*(?:\\u2192|->|to|approaches|tends to|goes to)\\s*${num}\\s*[?.]?$`, 'i').exec(q);
+  if (alt) q = `limit as ${alt[2]} -> ${alt[3]} of ${alt[1]}`;
+  const m = new RegExp(`lim(?:it)?\\s*(?:as\\s+)?(?:_|\\{|\\()?\\s*([a-z])\\s*(?:\\u2192|->|to|approaches|tends to|goes to)\\s*${num}\\s*\\}?\\)?\\s*(?:of|:)?\\s*(.+)$`, 'i').exec(q);
   if (!m) return null;
   const v = m[1].toLowerCase();
   const a = bound(m[2]);
@@ -442,6 +471,11 @@ async function vectorCalc(N: Nerd, q: string): Promise<SolveResult | null> {
 export async function solveCalculus(query: string): Promise<SolveResult | null> {
   const q = query.trim();
   if (q.length > 300 || /\n/.test(q)) return null;
+  const area = new RegExp(`^(?:(?:find|calculate|what is|determine)\\s+)?(?:the\\s+)?area\\s+(?:under|below)\\s+(?:the\\s+curve\\s+)?(?:y\\s*=\\s*|f\\(x\\)\\s*=\\s*)?(.+?)\\s+(?:from|between)\\s+(?:x\\s*=\\s*)?${num}\\s+(?:to|and)\\s+(?:x\\s*=\\s*)?${num}\\s*[?.]?$`, 'i').exec(q);
+  if (area) {
+    const N0 = await cas();
+    return N0 ? integral(N0, `integrate ${area[1]} from ${area[2]} to ${area[3]}`, true).catch(() => null) : null;
+  }
   if (!/(differentiat|derivative|d\s*\/\s*d[a-z]|integra|\u222B|antiderivative|laplace|\blimit\b|\blim\b|taylor|maclaurin|\bsolve\b|roots? of|partial fraction|gradient|divergence|curl|laplacian|\u2207)/i.test(q)) return null;
   const N = await cas();
   if (!N) return null;
