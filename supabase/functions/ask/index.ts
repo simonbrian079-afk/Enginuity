@@ -1,5 +1,16 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+// Tokens used by the provider calls of ONE request. Each request gets its own counter, so concurrent
+// requests never mix their numbers.
+const usageStore = new AsyncLocalStorage<{ tin: number; tout: number }>();
+function addUsage(tin: unknown, tout: unknown): void {
+  const s = usageStore.getStore();
+  if (!s) return;
+  s.tin += Number(tin) || 0;
+  s.tout += Number(tout) || 0;
+}
 // supabase/functions/ask/index.ts
 //
 // POST { message: "..." }  or  { messages: [{ role, content }, ...] }
@@ -910,7 +921,11 @@ async function callGemini(
   timeoutMs: number,
   onDelta?: (text: string) => void
 ): Promise<any> {
-  if (!onDelta) return await post('gemini', url, headers, body, timeoutMs);
+  if (!onDelta) {
+    const d = await post('gemini', url, headers, body, timeoutMs);
+    addUsage(d?.usageMetadata?.promptTokenCount, (Number(d?.usageMetadata?.candidatesTokenCount) || 0) + (Number(d?.usageMetadata?.thoughtsTokenCount) || 0));
+    return d;
+  }
 
   const streamUrl = url.replace(':generateContent', ':streamGenerateContent') + '?alt=sse';
   const open = async (): Promise<Response> => {
@@ -935,6 +950,8 @@ async function callGemini(
   const parts: any[] = [];
   let finishReason: unknown = null;
   let feedback: unknown = null;
+  let seenIn = 0;
+  let seenOut = 0;
 
   const handle = (raw: string) => {
     let chunk: any;
@@ -944,6 +961,15 @@ async function callGemini(
       return;
     }
     feedback = chunk?.promptFeedback ?? feedback;
+    // streamed usage is cumulative, so only what is new is added
+    const um = chunk?.usageMetadata;
+    if (um) {
+      const tin = Number(um.promptTokenCount) || 0;
+      const tout = (Number(um.candidatesTokenCount) || 0) + (Number(um.thoughtsTokenCount) || 0);
+      addUsage(Math.max(0, tin - seenIn), Math.max(0, tout - seenOut));
+      seenIn = Math.max(seenIn, tin);
+      seenOut = Math.max(seenOut, tout);
+    }
     const cand = chunk?.candidates?.[0];
     if (cand?.finishReason) finishReason = cand.finishReason;
     for (const p of cand?.content?.parts ?? []) {
@@ -1185,6 +1211,7 @@ const claude: Provider = {
     // No streaming client (extraction, plain requests): one ordinary request
     if (!emit) {
       const data = await post('claude', 'https://api.anthropic.com/v1/messages', headers, body, timeoutMs);
+      addUsage(data?.usage?.input_tokens, data?.usage?.output_tokens);
       const text = (data?.content ?? [])
         .filter((b: any) => b?.type === 'text')
         .map((b: any) => b.text)
@@ -1214,6 +1241,8 @@ const claude: Provider = {
       } catch {
         return;
       }
+      if (ev?.type === 'message_start') addUsage(ev?.message?.usage?.input_tokens, 0);
+      else if (ev?.type === 'message_delta') addUsage(0, ev?.usage?.output_tokens);
       if (ev?.type === 'content_block_delta' && ev?.delta?.type === 'text_delta' && ev.delta.text) {
         text += ev.delta.text;
         emit({ t: 'delta', v: ev.delta.text });
@@ -1631,6 +1660,7 @@ async function billingSettle(lease: Lease | null, provider: string, model: strin
   try {
     await lease.admin.rpc('settle_ai_units', {
       p_user: lease.userId, p_request: lease.requestId, p_provider: provider, p_model: model, p_ms: Date.now() - lease.started,
+      p_tokens_in: usageStore.getStore()?.tin || null, p_tokens_out: usageStore.getStore()?.tout || null,
     });
   } catch (err) {
     console.warn('settle failed:', String(err));
@@ -1647,6 +1677,7 @@ async function billingRelease(lease: Lease | null): Promise<void> {
 }
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: ASK_CORS_HEADERS });
+  usageStore.enterWith({ tin: 0, tout: 0 });
 
   try {
     const body = await req.json();
@@ -1717,7 +1748,7 @@ Deno.serve(async (req) => {
             await billingRelease(lease);
             console.error('ask stream failed', err);
             const f = friendlyError(err);
-            send({ t: 'error', v: f.message, detail: f.detail });
+            send({ t: 'error', v: f.message });
           } finally {
             clearInterval(beat);
             controller.close();
@@ -1748,7 +1779,7 @@ Deno.serve(async (req) => {
     if (err instanceof ProviderError) {
       // Full detail is in the function logs; the student gets a normal sentence
       const { message, status, detail } = friendlyError(err);
-      return json({ error: message, status, detail }, 502);
+      return json({ error: message, status }, 502);
     }
     console.error('ask failed', err);
     return json({ error: 'Something went wrong. Please try again.' }, 500);
