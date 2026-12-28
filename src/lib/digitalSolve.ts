@@ -13,7 +13,10 @@ type Node =
   | { t: 'and' | 'or' | 'xor'; a: Node; b: Node };
 
 function tokenize(src: string): string[] | null {
+  // gates this parser does not have are declined, never read as letters
+  if (/\b(?:nand|nor|xnor)\b/i.test(src)) return null;
   const s = src
+    .replace(/\bxor\b/gi, '^').replace(/\band\b/gi, '.').replace(/\bor\b/gi, '+').replace(/\bnot\b/gi, '!')
     .replace(/[\u2227\u00B7\u22C5\u00D7*&]/g, '.')
     .replace(/[\u2228|]/g, '+')
     .replace(/[\u2295^]/g, '^')
@@ -385,7 +388,7 @@ function findConversion(q: string): { raw: string; from: number; to: number } | 
 }
 
 // drops the instruction words that trail the expression ("... simplify", "... using a K-map")
-const cleanExpr = (e: string) => e.trim().replace(/\s+(simplify|minimi[sz]e|reduce|using|find|draw|and|then|to|in|with|show|by|via)\b.*$/i, '').replace(/[.?;,]+$/, '').trim();
+const cleanExpr = (e: string) => e.trim().replace(/\s+(simplify|minimi[sz]e|reduce|using|find|draw|and\s+(?:simplify|minimi[sz]e|reduce|draw|find|show|give|write)|then|to|in|with|show|by|via)\b.*$/i, '').replace(/[.?;,]+$/, '').trim();
 
 function expressionAfter(q: string): string | null {
   const eq = /(?:^|[\s,:])([A-Za-z])\s*(?:\(\s*[A-Za-z](?:\s*,\s*[A-Za-z])*\s*\))?\s*=\s*([^=\n]+?)\s*(?:[?.;]\s*$|$)/.exec(q);

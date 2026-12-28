@@ -15,6 +15,8 @@
 // Optional: supabase secrets set GEMINI_MODEL=<model name> to change the model.
 // Google is retiring the gemini-2.5 models, so don't point this at them.
 
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
 const MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.1-flash-lite';
 
 const CORS = {
@@ -99,8 +101,6 @@ function callGemini(topic: string, discipline: string | undefined, grounded: boo
   });
 }
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
-
 // Only signed-in students may use the paid lookup. The public anon key alone is not enough.
 async function signedIn(req: Request): Promise<boolean> {
   try {
@@ -114,6 +114,39 @@ async function signedIn(req: Request): Promise<boolean> {
   }
 }
 
+// Every lookup uses Google Search grounding, which is billed per request, so it needs a signed-in student and a
+// daily limit (FORMULA_DAILY_LIMIT, default 40). QUOTA_FAIL_CLOSED=true refuses lookups when the count cannot be
+// made, instead of letting them through.
+const FORMULA_LIMIT = Number(Deno.env.get('FORMULA_DAILY_LIMIT') ?? '40');
+const FAIL_CLOSED = Deno.env.get('QUOTA_FAIL_CLOSED') === 'true';
+
+async function formulaGate(req: Request): Promise<Response | null> {
+  const deny = (error: string, status: number) => new Response(JSON.stringify({ found: false, error }), { status, headers: CORS });
+  const unavailable = () => (FAIL_CLOSED ? deny('Formula lookup could not check your daily allowance. Please try again shortly.', 503) : null);
+  try {
+    const url = Deno.env.get('SUPABASE_URL');
+    const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!url || !service) return unavailable();
+    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const admin = createClient(url, service, { auth: { persistSession: false } });
+    const { data } = await admin.auth.getUser(token);
+    const user = data?.user;
+    if (!user) return deny('Please sign in to look up formulas.', 401);
+    const { data: count, error } = await admin.rpc('bump_ai_usage', { p_user: user.id, p_scope: 'formula' });
+    if (error) {
+      console.warn('formula limit skipped:', error.message);
+      return unavailable();
+    }
+    if (typeof count === 'number' && count > FORMULA_LIMIT) {
+      return deny('You have used your ' + FORMULA_LIMIT + ' formula lookups for today. The limit resets at midnight UTC.', 429);
+    }
+    return null;
+  } catch (err) {
+    console.warn('formula limit check failed:', err);
+    return unavailable();
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (!(await signedIn(req))) return new Response(JSON.stringify({ found: false, error: 'Please sign in to search.' }), { status: 401, headers: CORS });
@@ -123,6 +156,9 @@ Deno.serve(async (req) => {
     if (typeof topic !== 'string' || !topic.trim() || topic.length > 200) {
       return new Response(JSON.stringify({ found: false, error: 'Invalid topic' }), { status: 400, headers: CORS });
     }
+
+    const blocked = await formulaGate(req);
+    if (blocked) return blocked;
 
     // 1) with Google Search; 2) if Google refuses search for this key, without it
     let grounded = true;
@@ -137,7 +173,7 @@ Deno.serve(async (req) => {
       const detail = await res.text();
       console.error('Gemini error', res.status, detail);
       return new Response(
-        JSON.stringify({ found: false, error: 'Upstream error', status: res.status, detail: detail.slice(0, 300) }),
+        JSON.stringify({ found: false, error: 'Upstream error', status: res.status }),
         { status: 502, headers: CORS }
       );
     }
