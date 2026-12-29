@@ -15,6 +15,7 @@ import { solveDigital } from './digitalSolve';
 import { solveEngineering } from './engSolve';
 import { solveEM } from './emSolve';
 import { solvePhysics } from './physSolve';
+import { solveNumerical } from './numSolve';
 import { solveRoots } from './rootSolve';
 import { looksLikeTheory } from './queryKind';
 import { solveComplex } from './complexSolve';
@@ -364,6 +365,9 @@ export async function runTextPipeline(
     // Coulomb, fields, capacitors, solenoids, Lorentz force, Faraday, waves, transmission lines, power-factor correction, RMS values
     const em = solveEM(query);
     if (em) return { model, solution: em };
+    // Numerical methods named in the question (Simpson, Romberg, Euler, Runge–Kutta, Gauss, interpolation): worked with every table
+    const numerical = solveNumerical(query);
+    if (numerical) return { model, solution: numerical };
     // Statistics, thermodynamics, fluids, mechanics and materials: standard formulas, solved exactly, no model call
     const physics = solvePhysics(query);
     if (physics) return { model, solution: physics };
