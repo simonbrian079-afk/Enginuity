@@ -11,6 +11,7 @@ const NAMES: Record<string, string> = {
   free: 'Free', student_exam_week: 'Exam week', student_month: 'Monthly',
   student_semester: 'Semester', student_year: 'Year', admin: 'Admin',
 };
+const TAGS: Record<string, string> = { student_exam_week: 'Short sprint', student_month: 'Flexible', student_semester: 'Semester long', student_year: 'Full year' };
 const STATUS: Record<string, string> = { initiated: 'Not completed', success: 'Paid', failed: 'Failed', refunded: 'Refunded' };
 
 async function billing(body: Record<string, unknown>): Promise<any> {
@@ -86,6 +87,10 @@ export default function Billing() {
     }
   };
 
+  const paid = plans.filter((p) => Number(p.price_kes) > 0 && p.period_days);
+  const free = plans.find((p) => p.code === 'free');
+  const best = [...paid].sort((m, n) => m.price_kes / (m.period_days ?? 1) - n.price_kes / (n.period_days ?? 1))[0]?.code;
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`hist bill ${theme === 'dark' ? 'is-dark' : 'is-light'}`}>
       <header className="hist-head">
@@ -94,6 +99,7 @@ export default function Billing() {
           <h1>Choose how you study</h1>
           <p className="hist-sub">
             Questions the program solves exactly stay free and unlimited.
+            {free && ` Free AI help: ${free.limits.ai_units_day} units a day.`}
             {current && ` You are on the ${NAMES[current] ?? current} plan.`}
           </p>
         </div>
@@ -103,21 +109,23 @@ export default function Billing() {
       {loading && <div className="hist-skeleton" aria-hidden="true"><i /><i /><i /></div>}
 
       <div className="bill-grid">
-        {plans.map((p) => (
-          <article key={p.code} className="bill-card" data-featured={p.code === 'student_semester'}>
-            <h2>{NAMES[p.code] ?? p.code}</h2>
-            <p className="bill-price">
-              KSh {Number(p.price_kes).toLocaleString()}
-              <small>{p.period_days ? `for ${p.period_days} days` : 'always'}</small>
-            </p>
-            <ul>
-              {p.limits.ai_units_day != null && <li><Check size={14} />{p.limits.ai_units_day} AI units a day</li>}
-              {p.limits.ai_units_month != null && <li><Check size={14} />{p.limits.ai_units_month} AI units a month</li>}
-              {p.limits.upload_mb != null && <li><Check size={14} />Uploads up to {p.limits.upload_mb} MB</li>}
-            </ul>
-            {Number(p.price_kes) > 0
-              ? <button type="button" onClick={() => buy(p.code)} disabled={!!busy}>{busy === p.code ? 'Opening...' : 'Upgrade'}</button>
-              : <span className="bill-included">Included</span>}
+        {paid.map((p) => (
+          <article key={p.code} className="bill-card" data-featured={p.code === best}>
+            <div className="bill-face">
+              <span className="bill-tag">{p.code === best ? 'Best value' : TAGS[p.code] ?? ''}</span>
+              <h2>{NAMES[p.code] ?? p.code}</h2>
+              <p className="bill-price"><em>KSh</em>{Number(p.price_kes).toLocaleString()}</p>
+              <p className="bill-term">
+                {p.period_days} days
+                {(p.period_days ?? 0) >= 90 && `, about KSh ${Math.round((p.price_kes / (p.period_days ?? 1)) * 30)} a month`}
+              </p>
+              <ul>
+                {p.limits.ai_units_day != null && <li><Check size={13} />{p.limits.ai_units_day} AI units a day</li>}
+                {p.limits.ai_units_month != null && <li><Check size={13} />{p.limits.ai_units_month} AI units a month</li>}
+                {p.limits.upload_mb != null && <li><Check size={13} />Uploads up to {p.limits.upload_mb} MB</li>}
+              </ul>
+              <button type="button" onClick={() => buy(p.code)} disabled={!!busy}>{busy === p.code ? 'Opening...' : 'Upgrade'}</button>
+            </div>
           </article>
         ))}
       </div>
