@@ -1,4 +1,4 @@
-﻿import { useState, useCallback, lazy, Suspense } from 'react';
+import { useState, useCallback, lazy, Suspense } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import GalaxyBackground from './components/GalaxyBackground';
@@ -18,8 +18,9 @@ const FormulaEngine = lazy(() => import('./pages/FormulaEngine'));
 const CircuitAnalysis = lazy(() => import('./pages/CircuitAnalysis'));
 const EngineeringLab = lazy(() => import('./pages/EngineeringLab'));
 const History = lazy(() => import('./pages/History'));
+const Billing = lazy(() => import('./pages/Billing'));
 
-type Page = 'ask' | 'formula' | 'circuit' | 'lab' | 'history';
+type Page = 'ask' | 'formula' | 'circuit' | 'lab' | 'history' | 'billing';
 
 interface SolutionState {
   query: string;
@@ -27,7 +28,7 @@ interface SolutionState {
 }
 
 function AppInner() {
-  const [page, setPage] = useState<Page>('ask');
+  const [page, setPage] = useState<Page>(() => (new URLSearchParams(window.location.search).has('payment') ? 'billing' : 'ask'));
   const [solution, setSolution] = useState<SolutionState | null>(null);
   const { theme } = useTheme();
   const { user, loading, signOut } = useAuth();
@@ -66,6 +67,7 @@ function AppInner() {
     circuit: <CircuitAnalysis />,
     lab: <EngineeringLab onSolve={handleSolve} />,
     history: <History onOpen={handleSolve} />,
+    billing: <Billing />,
   };
 
   return (

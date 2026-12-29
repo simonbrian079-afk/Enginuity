@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Terminal, Calculator, CircuitBoard, FlaskConical,
-  History, Sun, Moon, LogOut, ChevronLeft, ChevronRight,
+  History, CreditCard, Sun, Moon, LogOut, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { useTheme } from '../lib/theme';
 import EnginuityMark from './EnginuityMark';
@@ -19,6 +19,7 @@ const navItems = [
   { id: 'circuit', icon: CircuitBoard, label: 'Circuit Analysis' },
   { id: 'lab', icon: FlaskConical, label: 'Engineering Lab' },
   { id: 'history', icon: History, label: 'History' },
+  { id: 'billing', icon: CreditCard, label: 'Plans' },
 ];
 
 export default function Sidebar({ activePage, onNavigate, onSignOut }: SidebarProps) {
