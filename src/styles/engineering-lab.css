@@ -856,3 +856,22 @@
 }
 .lab-kpi span, .vl-read span { font-weight: 500; }
 .lab-kpi b, .vl-read b { font-family: inherit; font-variant-numeric: tabular-nums slashed-zero; letter-spacing: -0.01em; }
+
+/* pictures waiting on the report shelf */
+.lr-shelf { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--lab-line); border-radius: 12px; }
+.lr-shelf > div { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
+.lr-shelf figure { flex: 0 0 190px; margin: 0; display: grid; gap: 6px; align-content: start; }
+.lr-shelf img { width: 100%; height: 110px; object-fit: contain; border-radius: 8px; background: #fff; }
+.lr-shelf figcaption { font-size: 12px; color: var(--lab-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lr-shelf figure > div { display: flex; gap: 6px; flex-wrap: wrap; }
+.lr-shelf .cs-btn { padding: 5px 9px; font-size: 12px; }
+
+/* Round 19: Insight Studio: data and settings share the top row, everything else runs full width beneath */
+.lab-studio { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; gap: 16px; align-items: stretch; }
+.lab-main > .lab-welcome { grid-column: 1 / -1; order: 0; }
+.lab-main > .lab-panel:not(.lab-welcome):not(.lab-stats):not(.lab-panel-bare) { grid-column: 1; grid-row: auto; order: 1; position: static; max-height: none; overflow: visible; align-self: stretch; }
+.lab-side > .lab-rail { grid-column: 2; grid-row: auto; order: 2; position: static; max-height: none; overflow: visible; align-self: stretch; }
+.lab-main > .lab-stats { grid-column: 1 / -1; order: 3; }
+.lab-main > .lab-graph-card { grid-column: 1 / -1; order: 4; }
+.lab-main > .lab-panel-bare { grid-column: 1 / -1; order: 5; }
+.lab-graph-note:empty { display: none; }
