@@ -9,12 +9,13 @@ const done = (answer: string, steps: string[], formula: string, insight: string)
 /* ------------------------------ expression tree ------------------------------ */
 
 type N =
-  | { t: 'num'; v: number } | { t: 'x' } | { t: 'c'; n: 'pi' | 'e' }
+  | { t: 'num'; v: number } | { t: 'x' } | { t: 'y' } | { t: 'c'; n: 'pi' | 'e' }
   | { t: 'add' | 'sub' | 'mul' | 'div' | 'pow'; a: N; b: N }
   | { t: 'neg'; a: N } | { t: 'fn'; f: string; a: N };
 
 const num = (v: number): N => ({ t: 'num', v });
 const X: N = { t: 'x' };
+const Y: N = { t: 'y' };
 const bin = (t: 'add' | 'sub' | 'mul' | 'div' | 'pow', a: N, b: N): N => ({ t, a, b });
 const FUNCS = ['asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'log10', 'sqrt', 'sin', 'cos', 'tan', 'exp', 'ln', 'log', 'abs'];
 
@@ -39,6 +40,7 @@ function tokenise(src: string): Tok[] | null {
         if (f) { out.push({ k: 'id', v: f }); word = word.slice(f.length); }
         else if (word.startsWith('pi')) { out.push({ k: 'id', v: 'pi' }); word = word.slice(2); }
         else if (word[0] === 'x') { out.push({ k: 'id', v: 'x' }); word = word.slice(1); }
+        else if (word[0] === 'y') { out.push({ k: 'id', v: 'y' }); word = word.slice(1); }
         else if (word[0] === 'e') { out.push({ k: 'id', v: 'e' }); word = word.slice(1); }
         else if (/^\d/.test(word)) { const d = /^\d+/.exec(word)![0]; out.push({ k: 'num', v: Number(d) }); word = word.slice(d.length); }
         else return null;
@@ -92,6 +94,7 @@ class Parser {
     if (t.k === 'op' && t.v === '(') { const e = this.expr(); if (!this.isOp(')')) throw new Error('missing )'); this.p++; return e; }
     if (t.k === 'id') {
       if (t.v === 'x') return X;
+      if (t.v === 'y') return Y;
       if (t.v === 'pi') return { t: 'c', n: 'pi' };
       if (t.v === 'e') return { t: 'c', n: 'e' };
       // a function: sin(x), sin x, sin 3x
@@ -125,12 +128,12 @@ function parseExpr(text: string): N | null {
 /* ------------------------------ calculus on the tree ------------------------------ */
 
 const isNum = (n: N, v?: number): n is { t: 'num'; v: number } => n.t === 'num' && (v === undefined || n.v === v);
-const hasFn = (n: N): boolean => n.t === 'fn' ? true : n.t === 'num' || n.t === 'x' || n.t === 'c' ? false : n.t === 'neg' ? hasFn(n.a) : hasFn(n.a) || hasFn(n.b) || (n.t === 'pow' && hasX(n.b));
-const hasX = (n: N): boolean => n.t === 'x' ? true : n.t === 'num' || n.t === 'c' ? false : n.t === 'neg' || n.t === 'fn' ? hasX(n.a) : hasX(n.a) || hasX(n.b);
+const hasFn = (n: N): boolean => n.t === 'fn' ? true : n.t === 'num' || n.t === 'x' || n.t === 'c' || n.t === 'y' ? false : n.t === 'neg' ? hasFn(n.a) : hasFn(n.a) || hasFn(n.b) || (n.t === 'pow' && hasX(n.b));
+const hasX = (n: N): boolean => n.t === 'x' ? true : n.t === 'num' || n.t === 'c' || n.t === 'y' ? false : n.t === 'neg' || n.t === 'fn' ? hasX(n.a) : hasX(n.a) || hasX(n.b);
 
 function simp(n: N): N {
   switch (n.t) {
-    case 'num': case 'x': case 'c': return n;
+    case 'num': case 'x': case 'y': case 'c': return n;
     case 'neg': { const a = simp(n.a); return isNum(a) ? num(-a.v) : a.t === 'neg' ? a.a : { t: 'neg', a }; }
     case 'fn': return { t: 'fn', f: n.f, a: simp(n.a) };
     default: {
@@ -150,7 +153,7 @@ function simp(n: N): N {
 
 function d(n: N): N {
   switch (n.t) {
-    case 'num': case 'c': return num(0);
+    case 'num': case 'c': case 'y': return num(0);
     case 'x': return num(1);
     case 'neg': return { t: 'neg', a: d(n.a) };
     case 'add': return bin('add', d(n.a), d(n.b));
@@ -185,19 +188,20 @@ function d(n: N): N {
   }
 }
 
-function ev(n: N, x: number): number {
+export function ev(n: N, x: number, y = 0): number {
   switch (n.t) {
     case 'num': return n.v;
     case 'x': return x;
+    case 'y': return y;
     case 'c': return n.n === 'pi' ? Math.PI : Math.E;
-    case 'neg': return -ev(n.a, x);
-    case 'add': return ev(n.a, x) + ev(n.b, x);
-    case 'sub': return ev(n.a, x) - ev(n.b, x);
-    case 'mul': return ev(n.a, x) * ev(n.b, x);
-    case 'div': return ev(n.a, x) / ev(n.b, x);
-    case 'pow': return ev(n.a, x) ** ev(n.b, x);
+    case 'neg': return -ev(n.a, x, y);
+    case 'add': return ev(n.a, x, y) + ev(n.b, x, y);
+    case 'sub': return ev(n.a, x, y) - ev(n.b, x, y);
+    case 'mul': return ev(n.a, x, y) * ev(n.b, x, y);
+    case 'div': return ev(n.a, x, y) / ev(n.b, x, y);
+    case 'pow': return ev(n.a, x, y) ** ev(n.b, x, y);
     case 'fn': {
-      const u = ev(n.a, x);
+      const u = ev(n.a, x, y);
       switch (n.f) {
         case 'sin': return Math.sin(u); case 'cos': return Math.cos(u); case 'tan': return Math.tan(u);
         case 'exp': return Math.exp(u); case 'ln': return Math.log(u); case 'log10': return Math.log10(u); case 'sqrt': return Math.sqrt(u);
@@ -218,6 +222,7 @@ function tex(n: N): string {
   switch (n.t) {
     case 'num': return n.v < 0 ? `(${g(n.v)})` : g(n.v);
     case 'x': return 'x';
+    case 'y': return 'y';
     case 'c': return n.n === 'pi' ? '\\pi' : 'e';
     case 'neg': return `-${wrap(n.a, 3)}`;
     case 'add': return `${tex(n.a)} + ${tex(n.b)}`;
@@ -283,7 +288,7 @@ function read(query: string): Parsed | null {
   const eq = rest.split('=');
   if (eq.length > 2) return null;
   const lhsE = parseExpr(eq[0]); const rhsE = eq.length === 2 ? parseExpr(eq[1]) : num(0);
-  if (!lhsE || !rhsE || !(hasX(lhsE) || hasX(rhsE))) return null;
+  if (!lhsE || !rhsE || !(hasX(lhsE) || hasX(rhsE)) || /\by\b/.test(rest.toLowerCase().replace(/\b(?:sin|asin|tan|atan)\b/g, ''))) return null;
   if (eq.length === 1 && !/\bf\s*\(/i.test(eq[0]) && !wantsMethod) return null;
   const f = simp(moveOver(lhsE, rhsE));
   // Plain algebra (no named method, no accuracy asked, nothing but powers of x) has an exact answer from the algebra engine
@@ -375,7 +380,8 @@ const logArg = (n: N): N[] => n.t === 'fn' ? [...(['ln', 'log10', 'sqrt'].includ
 
 /* ------------------------------ entry point ------------------------------ */
 
-export const _internals = { parseExpr, d, simp, ev, tex };
+export const _internals = { parseExpr, d, simp, ev, tex, hasX };
+export type Node = N;
 
 export function solveRoots(query: string): SolveResult | null {
   let p: Parsed | null;

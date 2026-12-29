@@ -97,3 +97,19 @@ TypeScript check and production build passed in Claude's copy. Drag wiring and a
 - routed in pipeline.ts before the calculus engine; plain algebra without a method or accuracy is left to the algebra engine
 - tests: roots.test.ts (30), latex.test.ts (13); derivatives checked against finite differences
 - Cause of the wrong headline answers: these questions went to the language model, whose stated answer disagreed with its own calculator working
+
+## Round 17: pictures from the Studios into the Lab Report
+- "Add to report" in Circuit Studio and on the Insight Studio graph: print-ready PNG (cropped, white, darkened) via src/lib/snapshot.ts, shared shelf src/lib/reportBasket.ts (localStorage)
+- Lab Report shows the shelf; "Use in Procedure" / "Use in Data analysis" place it; Word export verified to contain both pictures and captions
+- Limit: the graph legend is outside the SVG so it is not in the picture; name the series in the caption
+
+## Round 18: Insight Studio is data | graph and analysis | settings at 1280px and wider; double scrollbar on the data panel removed (CSS only)
+
+## Round 19: Insight Studio top row is data | settings (half and half), summary, graph and analysis tools full width beneath; redundant graph footer sentence removed
+
+## Round 20: numerical methods suite (src/lib/numSolve.ts)
+- Named methods worked with full tables: trapezoidal, Simpson 1/3 and 3/8, Romberg (single, tabulated, double integrals); Euler, Heun, midpoint, RK4; Gauss, Gauss-Jordan, Gauss-Seidel, Jacobi; Lagrange, Newton divided differences; forward/backward/central differences
+- Routed in pipeline.ts before physSolve and the calculus engine. Fixes: Simpson/Romberg questions used to be claimed by the calculus engine, which ignored the method and gave only the exact integral
+- rootSolve.ts now also understands the variable y (root finder rejects equations containing y)
+- tests: num.test.ts (28); latex.test.ts extended
+- NOTE: sandbox was reset mid-session; project rebuilt from the original zip plus every delivered package and re-verified (128 tests identical) before this work was re-created

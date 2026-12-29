@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
+import { FilePlus2, ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
+import { snapshotSvg } from '../../lib/snapshot';
+import { addFigure } from '../../lib/reportBasket';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useTheme } from '../../lib/theme';
 import ImageAnalyzer from '../ImageAnalyzer';
@@ -592,6 +594,15 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
   }, [doc, settings, nodeMap, nodesInfo]);
 
   const [practice, setPractice] = useState(false); // hides every computed answer
+  const [shareNote, setShareNote] = useState('');
+  const sendToReport = async () => {
+    if (!svgRef.current || !doc.parts.length) return;
+    try {
+      const shot = await snapshotSvg(svgRef.current);
+      setShareNote(addFigure({ kind: 'circuit', ...shot, caption: 'Circuit diagram' }) ? 'Added to your report. Open Lab Report to place it.' : 'The picture could not be saved: browser storage is full.');
+    } catch (e) { setShareNote(e instanceof Error ? e.message : 'The picture could not be captured.'); }
+    window.setTimeout(() => setShareNote(''), 3500);
+  };
   // node voltage badges on the canvas
   const badges = useMemo(() => {
     if (outcome.kind !== 'dc' && outcome.kind !== 'ac') return [];
@@ -688,6 +699,8 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
           <button type="button" className="cs-btn" onClick={rotateSelection} disabled={selPart?.kind === undefined || selPart.kind === 'GND'} title="Rotate (R)"><RotateCcw size={14} />Rotate</button>
           <button type="button" className="cs-btn" onClick={deleteSelection} disabled={!sel} title="Delete (Del)"><Trash2 size={14} />Delete</button>
           <button type="button" className="cs-btn quiet" onClick={clearAll}>Clear</button>
+          <button type="button" className="cs-btn" onClick={sendToReport} disabled={!doc.parts.length} title="Send a print-ready picture of this circuit to the Lab Report"><FilePlus2 size={14} />Add to report</button>
+          {shareNote && <span className="cs-fine" role="status">{shareNote}</span>}
         </div>
       </div>
 

@@ -325,6 +325,15 @@ export default function AskEnginuity({ onSolve }: Props) {
   return (
     <div className="relative min-h-[100svh]">
       {/* Small corner wordmark — scoped gold sheen, independent of the old teal shimmer-text class */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.15, duration: 0.5 }}
+        className="absolute top-6 right-8 corner-wordmark"
+      >
+        ENGINUITY
+      </motion.div>
+
 
       <motion.div
         initial={{ opacity: 0 }}

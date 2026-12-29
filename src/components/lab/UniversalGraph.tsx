@@ -4,7 +4,9 @@ import {
   Pie, PieChart, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart,
   ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { Activity, Download } from 'lucide-react';
+import { Activity, Download, FilePlus2 } from 'lucide-react';
+import { snapshotSvg } from '../../lib/snapshot';
+import { addFigure } from '../../lib/reportBasket';
 import type { TableGraphConfig } from '../../types/lab';
 import { evaluateMathExpression, exportSVGToPNG } from '../../lib/graphUtils';
 import { useTheme } from '../../lib/theme';
@@ -115,6 +117,16 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
   const axis = dark ? '#8d8d90' : '#64748b';
   const text = dark ? '#f1f1ee' : '#172536';
 
+  const [shareNote, setShareNote] = useState('');
+  const sendToReport = async () => {
+    const svg = document.querySelector(`#${svgId}-container svg`);
+    if (!(svg instanceof SVGSVGElement)) return;
+    try {
+      const shot = await snapshotSvg(svg, { pad: 6 });
+      setShareNote(addFigure({ kind: 'graph', ...shot, caption: config.title ? `Graph: ${config.title}` : 'Graph' }) ? 'Added to your report.' : 'The picture could not be saved: browser storage is full.');
+    } catch (e) { setShareNote(e instanceof Error ? e.message : 'The graph could not be captured.'); }
+    window.setTimeout(() => setShareNote(''), 3500);
+  };
   const exportGraph = async () => {
     const svg = document.querySelector(`#${svgId}-container svg`);
     if (!(svg instanceof SVGElement)) return;
@@ -314,6 +326,8 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
             {showEquation && <div><input aria-label="Function minimum x" type="number" value={equationMin} onChange={event => setEquationMin(Number(event.target.value))} /><span>to</span><input aria-label="Function maximum x" type="number" value={equationMax} onChange={event => setEquationMax(Number(event.target.value))} /></div>}
           </div>}
           <button type="button" onClick={exportGraph} className="eng-lab-graph-export"><Download size={14} /> Export PNG</button>
+          <button type="button" onClick={sendToReport} className="eng-lab-graph-export" title="Send a print-ready copy of this graph to the Lab Report"><FilePlus2 size={14} /> Add to report</button>
+          {shareNote && <span role="status" style={{ fontSize: 12, opacity: 0.8 }}>{shareNote}</span>}
         </div>
       </div>
       <div className="h-[390px] w-full px-3 py-4" id={`${svgId}-container`}>
@@ -339,8 +353,8 @@ export const UniversalGraph: React.FC<Props> = ({ config }) => {
           </ResponsiveContainer>
         )}
       </div>
-      <div className={`px-5 py-3 border-t text-[11px] ${dark ? 'border-white/[0.06] text-slate-500' : 'border-slate-100 text-slate-500'}`}>
-        {kind === 'histogram' ? 'Shows how often values fall within each range. Choose the signal and number of bins above.' : (kind === 'pie' || kind === 'donut') ? 'Each X value or category becomes a slice. Choose which signal supplies the slice values.' : kind === 'bar' ? 'Compares every configured signal side by side for each X value or category.' : kind === 'stacked-bar' ? 'Stacks the configured signals to compare both totals and contributions by category.' : kind === 'spectrum' ? 'Shows the frequency content of a uniformly resampled numeric signal. Choose the signal above.' : kind === 'scatter' ? 'Shows individual numeric X–Y measurement points, useful for relationships and regression.' : kind === 'radar' ? 'Compares multiple signals across the measurement categories.' : 'Change the chart type above whenever you need; your original measurements are not changed.'}
+      <div className={`lab-graph-note px-5 py-3 border-t text-[11px] ${dark ? 'border-white/[0.06] text-slate-500' : 'border-slate-100 text-slate-500'}`}>
+        {kind === 'histogram' ? 'Shows how often values fall within each range. Choose the signal and number of bins above.' : (kind === 'pie' || kind === 'donut') ? 'Each X value or category becomes a slice. Choose which signal supplies the slice values.' : kind === 'bar' ? 'Compares every configured signal side by side for each X value or category.' : kind === 'stacked-bar' ? 'Stacks the configured signals to compare both totals and contributions by category.' : kind === 'spectrum' ? 'Shows the frequency content of a uniformly resampled numeric signal. Choose the signal above.' : kind === 'scatter' ? 'Shows individual numeric X–Y measurement points, useful for relationships and regression.' : kind === 'radar' ? 'Compares multiple signals across the measurement categories.' : ''}
       </div>
     </section>
   );

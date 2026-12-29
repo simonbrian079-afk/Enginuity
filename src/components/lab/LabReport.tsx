@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import { Download, ImagePlus, Trash2 } from 'lucide-react';
 import { buildDocx, type Block } from '../../lib/docx';
 import { analyse, drawGraph, parseRows } from '../../lib/labAnalysis';
+import { basket, removeFigure, subscribe, type Figure as Shelved } from '../../lib/reportBasket';
 import { EXPERIMENTS } from '../../lib/virtualLabs';
 import { LIBRARY_LABS } from '../../lib/libraryLabs';
 
@@ -36,6 +37,13 @@ export default function LabReport() {
   const [report, setReport] = useState<Report>(load);
   const [current, setCurrent] = useState<string>('details');
   const [note, setNote] = useState('');
+  const [shelf, setShelf] = useState<Shelved[]>(basket);
+  useEffect(() => subscribe(() => setShelf(basket())), []);
+  const place = (item: Shelved, where: 'figure' | 'graph') => {
+    setReport((r) => ({ ...r, [where]: { url: item.url, width: item.width, height: item.height, caption: item.caption } }));
+    setCurrent(where === 'figure' ? 'procedure' : 'analysis');
+    setNote(where === 'figure' ? 'Circuit diagram placed in Procedure.' : 'Graph placed in Data analysis.');
+  };
   const f = report.fields;
   const set = (key: string, value: string) => setReport((r) => ({ ...r, fields: { ...r.fields, [key]: value } }));
   useEffect(() => {
@@ -124,6 +132,23 @@ export default function LabReport() {
         <button type="button" className="cs-btn quiet" onClick={() => { if (window.confirm('Clear the whole report?')) { setReport(EMPTY); setNote(''); } }}><Trash2 size={13} />New report</button>
       </aside>
       <section className="cs-card wide lr-main">
+        {shelf.length > 0 && (
+          <div className="lr-shelf" aria-label="Pictures from your Studios">
+            <span className="cs-fine">From your Studios</span>
+            <div>
+              {shelf.map((f) => (
+                <figure key={f.id}>
+                  <img src={f.url} alt={f.caption} />
+                  <figcaption>{f.caption}</figcaption>
+                  <div>
+                    <button type="button" className="cs-btn" onClick={() => place(f, f.kind === 'circuit' ? 'figure' : 'graph')}>{f.kind === 'circuit' ? 'Use in Procedure' : 'Use in Data analysis'}</button>
+                    <button type="button" className="cs-btn quiet" onClick={() => removeFigure(f.id)} aria-label={`Remove ${f.caption}`}>Remove</button>
+                  </div>
+                </figure>
+              ))}
+            </div>
+          </div>
+        )}
         <ol className="lr-guide"><li>Optional: import an experiment you ran</li><li>Fill each section on the left</li><li>Export to Word</li></ol>
         <label className="cs-field"><span>Import readings from a Virtual Lab experiment</span>
           <select value="" onChange={(e) => importLab(e.target.value)}>
