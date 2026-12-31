@@ -1,5 +1,5 @@
 // Linear differential equations with constant coefficients. Right-hand side: a constant, a straight line,
-// an exponential, or a single sine or cosine.
+// an exponential, or a single sine or cosine, resonance included.
 import { done } from './engSolve';
 import type { SolveResult } from './supabase';
 
@@ -29,12 +29,21 @@ function particular(rhs: string, v: string, a: number, b: number, c: number): Fo
   }
   if ((m = new RegExp(`^(-?(?:\\d+(?:\\.\\d+)?)?)e\\^\\(?(-?(?:\\d+(?:\\.\\d+)?)?)${v}\\)?$`).exec(t))) {
     const A = coef(m[1]), r = coef(m[2]), den = a * r * r + b * r + c;
-    if (Math.abs(den) < 1e-10) return null;
+    if (Math.abs(den) < 1e-10) {
+      // resonance: the usual guess already solves the left side, so multiply it by the variable (or its square)
+      const slope = 2 * a * r + b;
+      const twice = Math.abs(slope) < 1e-10;
+      const k = A / (twice ? 2 * a : slope);
+      return { tex: term(A, exp(r, v)), yp: term(k, `${v}${twice ? '^2' : ''}${exp(r, v)}`), at0: 0, d0: twice ? 0 : k, constant: null };
+    }
     return { tex: term(A, exp(r, v)), yp: term(A / den, exp(r, v)), at0: A / den, d0: (A / den) * r, constant: null };
   }
   if ((m = new RegExp(`^(-?(?:\\d+(?:\\.\\d+)?)?)(sin|cos)\\(?((?:\\d+(?:\\.\\d+)?)?)${v}\\)?$`).exec(t))) {
     const A = coef(m[1]), w = coef(m[3]), re = c - a * w * w, im = b * w, den = re * re + im * im;
-    if (den < 1e-10) return null;
+    if (den < 1e-10) {
+      const k = A / (2 * a * w), arg = `(${term(w, v)})`, sine = m[2] === 'sin';
+      return { tex: term(A, `\\${m[2]}${arg}`), yp: term(sine ? -k : k, `${v}\\${sine ? 'cos' : 'sin'}${arg}`), at0: 0, d0: sine ? -k : 0, constant: null };
+    }
     const hr = re / den, hi = -im / den;
     const S = m[2] === 'sin' ? A * hr : -A * hi, C = m[2] === 'sin' ? A * hi : A * hr;
     const arg = `(${term(w, v)})`;

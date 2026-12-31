@@ -18,6 +18,8 @@ const cases: [string, string][] = [
   ['A zener regulator has Vin = 12 V, Vz = 5.1 V, series resistance 220 ohm and load 1 kohm. Find the zener current', 'Iz = 26.2636 mA'],
   ['A 555 astable has R1 = 1 kohm, R2 = 10 kohm, C = 10 uF. Find the frequency and duty cycle', 'f = 6.86998 Hz, duty cycle = 52.381%'],
   ['A DC shunt motor is supplied at 220 V, armature current 20 A, armature resistance 0.5 ohm. Find the back emf', 'Eb = 210 V'],
+  ['Find the resolution of a 10-bit ADC with a 5 V reference', 'Resolution = 4.88281 mV'],
+  ['Find the wavelength of a radio signal at 100 MHz', 'Wavelength = 3 m'],
   ['A synchronous generator has 6 poles and runs at 1000 rpm. Find the frequency', 'f = 50 Hz'],
   ['A transformer has output power 9 kW, iron loss 200 W and copper loss 300 W. Find the efficiency', 'Efficiency = 94.7368%'],
 ];
@@ -48,5 +50,6 @@ describe('forced differential equations', () => {
   it('exponential', () => expect(check("y'' + 3y' + 2y = 6e^(x), y(0)=0, y'(0)=0", 1, 3, 2, (x) => 6 * Math.exp(x))(0)).toBeCloseTo(0));
   it('sine', () => expect(check("y'' + 4y = sin x, y(0)=0, y'(0)=0", 1, 0, 4, Math.sin)(0)).toBeCloseTo(0));
   it('cosine with damping', () => check("y' + y = 2cos(3x), y(0)=0", 0, 1, 1, (x) => 2 * Math.cos(3 * x)));
-  it('leaves resonance alone', () => expect(solveODE("y'' + y = sin x")).toBeNull());
+  it('sine resonance', () => expect(solveODE("y'' + y = sin x, y(0)=0, y'(0)=0")!.answer).toBe('y(x) = 0.5sin(x) - 0.5xcos(x)'));
+  it('exponential resonance', () => expect(solveODE("y' - y = e^x, y(0)=0")!.answer).toBe('y(x) = xe^x'));
 });

@@ -9,7 +9,7 @@ describe('differential equations', () => {
   it('constant forcing, time variable', () => expect(s('Solve dy/dt + 2y = 6, y(0) = 0')!.answer).toBe('y(t) = -3e^-2t + 3'));
   it('general solution', () => expect(s("y'' - y = 0")!.answer).toBe('y(x) = C_1e^x + C_2e^-x'));
   it('stays quiet when it cannot read all of it', () => {
-    for (const q of ["y'' + y = sin x", "y' + 2y = x^2", "x y' + y = 0", "y' + y = 0, y(1) = 2", "y'' + y = 0, y(0)=1", "y' + y^2 = 0", "sin(x) + y' + y = 0"]) expect(s(q), q).toBeNull();
+    for (const q of ["y' + 2y = x^2", "x y' + y = 0", "y' + y = 0, y(1) = 2", "y'' + y = 0, y(0)=1", "y' + y^2 = 0", "sin(x) + y' + y = 0"]) expect(s(q), q).toBeNull();
   });
 });
 describe('eigenvectors', () => {
