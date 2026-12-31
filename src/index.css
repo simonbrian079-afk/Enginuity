@@ -489,3 +489,41 @@ html.light .fe-chip[aria-selected='true'] { color: #8a6a14; }
 .bill-active > button { flex: none; height: 40px; padding: 0 18px; border: 1px solid var(--h-gold); border-radius: 11px; background: transparent; color: var(--h-gold-hi); font-size: 13px; font-weight: 600; cursor: pointer; }
 @media (max-width: 640px) { .bill-active { flex-direction: column; text-align: center; } .bill-active-main, .bill-active > button { width: 100%; } }
 /* <<< plan-status-v1 */
+
+/* >>> plans-quiet-v1 */
+.hist.bill { max-width: 980px; }
+.hist.bill .hist-head { justify-content: flex-start; text-align: left; margin-bottom: 28px; }
+.hist.bill .hist-eyebrow { color: var(--h-muted); font-size: 11px; font-weight: 500; letter-spacing: .08em; }
+.hist.bill .hist-head h1 { font-size: 28px; font-weight: 500; letter-spacing: -.01em; }
+.hist.bill .hist-sub { font-size: 13.5px; line-height: 1.6; }
+
+.hist.bill .bill-active { max-width: none; gap: 24px; margin: 0 0 24px; padding: 20px 24px; border: 1px solid var(--h-line); border-radius: 14px; background: var(--h-panel); }
+.hist.bill .bill-seal { display: none; }
+.hist.bill .bill-active-main h2 { font-size: 18px; font-weight: 500; letter-spacing: 0; }
+.hist.bill .bill-active-main p strong { color: var(--h-ink); font-weight: 500; }
+.hist.bill .bill-time { height: 2px; max-width: 420px; margin: 14px 0 8px; }
+.hist.bill .bill-time i { background: var(--h-gold); opacity: .8; }
+.hist.bill .bill-active > button { height: 36px; border-color: var(--h-line2); border-radius: 9px; color: var(--h-ink); font-weight: 500; }
+.hist.bill .bill-active > button:hover { border-color: var(--h-gold); }
+
+.hist.bill .bill-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.hist.bill .bill-card { width: auto; }
+.hist.bill .bill-card::before { inset: -1px; border-radius: 15px; background: var(--h-line2); opacity: .8; }
+.hist.bill .bill-card::after { opacity: 0; }
+.hist.bill .bill-card[data-featured='true']::before { background: linear-gradient(-45deg, #6f5220, #c9a75c, #6f5220); opacity: 1; }
+.hist.bill .bill-card:hover::before, .hist.bill .bill-card:focus-within::before { background: linear-gradient(-45deg, #7a5a22, #c9a75c, #6f5220); opacity: .7; }
+.hist.bill .bill-card:hover::after, .hist.bill .bill-card:focus-within::after { opacity: .1; filter: blur(28px); }
+.hist.bill .bill-face { padding: 20px; border-radius: 14px; background: #0e0e10; }
+.hist.bill.is-light .bill-face { background: #fff; }
+.hist.bill .bill-tag { color: var(--h-muted); font-size: 11.5px; font-weight: 500; }
+.hist.bill .bill-card[data-featured='true'] .bill-tag { color: var(--h-gold-hi); }
+.hist.bill .bill-card h2 { font-size: 15px; font-weight: 500; }
+.hist.bill .bill-price { font-size: 30px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.hist.bill .bill-price em { font-weight: 400; }
+.hist.bill .bill-card li svg { color: var(--h-muted); }
+.hist.bill .bill-card button, .hist.bill .bill-card:hover button { height: 36px; border: 1px solid var(--h-line2); border-radius: 9px; background: transparent; color: var(--h-ink); font-weight: 500; }
+.hist.bill .bill-card:hover button { border-color: var(--h-gold); }
+.hist.bill .bill-card[data-featured='true'] button { border-color: transparent; background: #c9a75c; color: #16120a; }
+.hist.bill .bill-note { max-width: none; margin: 0 0 20px; border-color: var(--h-line2); background: var(--h-panel); text-align: left; }
+@media (max-width: 640px) { .hist.bill .bill-active { text-align: left; align-items: flex-start; } }
+/* <<< plans-quiet-v1 */
