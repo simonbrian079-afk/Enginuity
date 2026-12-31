@@ -90,9 +90,10 @@ const checks: Check[] = [
     mustNotBeUnsolved: true,
   },
   {
-    name: 'Unsupported nonlinear equation safely falls back',
+    name: 'Quadratic equation returns both verified roots',
     query: 'Solve for x: x^2 + 3x + 2 = 0',
-    mustBeUnsolved: true,
+    mustInclude: ['x = -1', 'x = -2', 'Verification by substitution'],
+    mustNotBeUnsolved: true,
   },
 ];
 

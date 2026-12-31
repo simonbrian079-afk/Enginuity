@@ -11,11 +11,12 @@ export type AskMode = 'problem' | 'theory' | 'extract' | 'followup' | 'netlist' 
 
 export type ImageInput = { mimeType: string; data: string }; // data is base64 without the data: prefix
 
-export type AskOptions = { mode?: AskMode; images?: ImageInput[]; hard?: boolean };
+export type AskOptions = { mode?: AskMode; images?: ImageInput[]; hard?: boolean; requestId?: string };
 
 function requestBody(input: string | ChatMessage[], options: AskOptions) {
   return {
     ...(typeof input === 'string' ? { message: input } : { messages: input }),
+    request_id: options.requestId ?? crypto.randomUUID(),
     ...(options.mode ? { mode: options.mode } : {}),
     ...(options.images?.length ? { images: options.images } : {}),
     // Sent when it is explicitly true OR false. Leaving it out makes the server guess from the
@@ -73,6 +74,8 @@ export async function askEnginuityStream(
   options: AskOptions = {},
   handlers: StreamHandlers = {}
 ): Promise<string> {
+  // the same id is used for the stream and for the fallback below, so one question is only ever charged once
+  options = { ...options, requestId: options.requestId ?? crypto.randomUUID() };
   const env = ((import.meta as any).env ?? {}) as Record<string, string | undefined>;
   const base: string | undefined = (supabase as any)?.supabaseUrl ?? env.VITE_SUPABASE_URL;
   const key: string | undefined = (supabase as any)?.supabaseKey ?? env.VITE_SUPABASE_ANON_KEY;

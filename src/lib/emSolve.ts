@@ -34,10 +34,11 @@ function coulomb(q: string): SolveResult | null {
 }
 
 function pointField(q: string): SolveResult | null {
-  if (!/electric field|field strength|potential/i.test(q) || !/point charge|charge of|charge q/i.test(q)) return null;
+  if (!/electric field|\be[- ]?field|field strength|electric potential|potential (?:due to|at|from)|potential.*point charge/i.test(q) || !/charge/i.test(q)) return null;
+  if (/magnetic|plate|capacit|line charge|sheet|surface|sphere|shell|ring|disc|disk|density|permittivity|dielectric|work done/i.test(q)) return null;
   const qs = charges(q);
   const r = length(q, ['r', 'd', 'distance', 'from']);
-  if (!qs.length || r === undefined || r <= 0) return null;
+  if (qs.length !== 1 || r === undefined || r <= 0) return null;
   const E = (K * Math.abs(qs[0])) / (r * r), V = (K * qs[0]) / r;
   return done(`E = ${plain(E, 'V/m')}, V = ${plain(V, 'V')}`, [
     `Given: a point charge $q = ${tex(qs[0], 'C')}$ and a point $r = ${tex(r, 'm')}$ away.`,
@@ -75,6 +76,19 @@ function wireField(q: string): SolveResult | null {
 function solenoid(q: string): SolveResult | null {
   if (!/solenoid|toroid|coil/i.test(q) || !/magnetic field|flux density|inductance|\bB\b/i.test(q)) return null;
   const I = grab(q, ['I', 'current'], 'A') ?? withUnit(q, 'A')[0];
+  // an iron core changes the answer and is not handled here
+  if (/permeab|\u03BCr|\bmu_?r\b|iron|ferr/i.test(q)) return null;
+  const per = /(\d+(?:\.\d+)?)\s*turns\s*(?:per\s*|\/\s*)(unit\s*length|metres?|meters?|cm|mm|m)\b/i.exec(q);
+  if (per) {
+    if (I === undefined || /inductance/i.test(q)) return null;
+    const unit = per[2].toLowerCase();
+    const nPer = Number(per[1]) * (unit === 'cm' ? 100 : unit === 'mm' ? 1000 : 1);
+    const Bn = MU0 * nPer * I;
+    return done(`B = ${plain(Bn, 'T')}`, [
+      `Given: $n = ${g(nPer)}$ turns per metre, carrying $I = ${tex(I, 'A')}$.`,
+      `Inside a long solenoid: $B = \\mu_0 n I = 4\\pi\\times10^{-7}\\times ${g(nPer)}\\times ${g(I)} = ${tex(Bn, 'T')}$.`,
+    ], `B = ${tex(Bn, 'T')}`, 'The field depends only on the turns per metre and the current.');
+  }
   const N = /(\d+)\s*turns/i.exec(q)?.[1] ?? grab(q, ['N'], '')?.toString();
   const l = length(q, ['l', 'length']);
   if (I === undefined || N === undefined || l === undefined || l <= 0) return null;
@@ -87,7 +101,7 @@ function solenoid(q: string): SolveResult | null {
 }
 
 function lorentz(q: string): SolveResult | null {
-  if (!(/magnetic (?:field|force)|lorentz/i.test(q) && /electron|proton|charge|particle|ion/i.test(q) && /force|radius|path|orbit/i.test(q))) return null;
+  if (!(/magnetic (?:field|force)|lorentz|\d\s*(?:m|\u00B5|u)?T\b/i.test(q) && /electron|proton|charge|particle|ion/i.test(q) && /force|radius|path|orbit/i.test(q))) return null;
   const B = grab(q, ['B'], 'T') ?? (() => { const m = /(\d+(?:\.\d+)?)\s*(m|\u00B5|u)?T\b/.exec(q); return m ? Number(m[1]) * (m[2] === 'm' ? 1e-3 : m[2] ? 1e-6 : 1) : undefined; })();
   const v = grab(q, ['v', 'speed', 'velocity'], '(?:m/s)') ?? (() => { const m = /(\d+(?:\.\d+)?(?:e[-+]?\d+)?)\s*(k)?m\/s/i.exec(q); return m ? Number(m[1]) * (m[2] ? 1e3 : 1) : undefined; })();
   if (B === undefined || v === undefined) return null;
