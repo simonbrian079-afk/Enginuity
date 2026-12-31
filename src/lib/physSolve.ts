@@ -295,7 +295,7 @@ function continuity(q: string): SolveResult | null {
     const steps = [`The fluid cannot pile up or vanish, so the volume flowing past each section per second is the same: $A_1 v_1 = A_2 v_2$.`,
       `The areas are $A_1 = \\dfrac{\\pi d_1^2}{4} = ${g(A1)}$ m² and $A_2 = \\dfrac{\\pi d_2^2}{4} = ${g(A2)}$ m².`,
       `So $v_2 = \\dfrac{A_1 v_1}{A_2} = \\dfrac{${g(A1)} \\times ${g(vs[0].v)}}{${g(A2)}} = ${g(v2)}$ m/s. The flow rate is $Q = A_1 v_1 = ${g(A1 * vs[0].v)}$ m³/s, which is ${g(A1 * vs[0].v * 1000)} L/s.`];
-    return done(`v2 = ${g(v2)} m/s, Q = ${g(A1 * vs[0].v)} m³/s`, steps, `v_2 = ${g(v2)}\\,\\text{m/s}`, 'Where the pipe narrows the fluid has to speed up, in proportion to the area ratio.');
+    return done(`v2 = ${g(v2)} m/s, Q = ${g(A1 * vs[0].v)} m³/s`, steps, `v_2 = ${g(v2)}\\,\\text{m/s},\\quad Q = ${g(A1 * vs[0].v)}\\,\\text{m}^3/\\text{s}`, 'Where the pipe narrows the fluid has to speed up, in proportion to the area ratio.');
   }
   if (ds.length === 1 && vs.length === 1) {
     const A = circle(ds[0].v), Qv = A * vs[0].v;
@@ -443,7 +443,7 @@ function projectile(q: string): SolveResult | null {
   const steps = [`Split the launch velocity into a horizontal part $v_0\\cos\\theta = ${g(v0 * Math.cos(th))}$ m/s, which never changes, and a vertical part $v_0\\sin\\theta = ${g(v0 * Math.sin(th))}$ m/s, which gravity changes at 9.81 m/s² (air resistance is ignored).`,
     `Time of flight: the projectile lands when the vertical motion returns to the start, $T = \\dfrac{2 v_0 \\sin\\theta}{g} = ${g(T_)}$ s.`,
     `Maximum height: $H = \\dfrac{v_0^2 \\sin^2\\theta}{2g} = ${g(H)}$ m.`, `Horizontal range: $R = \\dfrac{v_0^2 \\sin 2\\theta}{g} = ${g(R)}$ m.`];
-  return done(`Time of flight = ${g(T_)} s, maximum height = ${g(H)} m, range = ${g(R)} m`, steps, `R = ${g(R)}\\,\\text{m}`, 'For a given speed, the range is greatest at 45°, and angles that add up to 90° give the same range.');
+  return done(`Time of flight = ${g(T_)} s, maximum height = ${g(H)} m, range = ${g(R)} m`, steps, `T = ${g(T_)}\\,\\text{s},\\quad H = ${g(H)}\\,\\text{m},\\quad R = ${g(R)}\\,\\text{m}`, 'For a given speed, the range is greatest at 45°, and angles that add up to 90° give the same range.');
 }
 
 function newton(q: string): SolveResult | null {
@@ -511,7 +511,7 @@ function materials(q: string): SolveResult | null {
   if (/thin[- ]walled|hoop|boiler|pressure vessel|cylinder.{0,30}pressure|pipe.{0,30}pressure/i.test(q) && pr && dHit && t) {
     const hoop = (pr.v * dHit.v) / (2 * t.v), lon = hoop / 2;
     const steps = [`In a thin-walled cylinder the internal pressure tries to split the wall along its length (hoop stress) and to pull the ends off (longitudinal stress).`, `Hoop stress: $\\sigma_h = \\dfrac{pd}{2t} = \\dfrac{${g(pr.v)} \\times ${g(dHit.v)}}{2 \\times ${g(t.v)}} = ${g(hoop)}$ Pa, which is ${g(hoop / 1e6)} MPa.`, `Longitudinal stress is exactly half of that: $\\sigma_L = \\dfrac{pd}{4t} = ${g(lon / 1e6)}$ MPa.`];
-    return done(`Hoop stress = ${g(hoop / 1e6)} MPa, longitudinal stress = ${g(lon / 1e6)} MPa`, steps, `\\sigma_h = ${g(hoop / 1e6)}\\,\\text{MPa}`, 'The wall is stressed twice as hard around the circumference as along the axis, so seams are placed to take the hoop stress.');
+    return done(`Hoop stress = ${g(hoop / 1e6)} MPa, longitudinal stress = ${g(lon / 1e6)} MPa`, steps, `\\sigma_h = ${g(hoop / 1e6)}\\,\\text{MPa},\\quad \\sigma_l = ${g(lon / 1e6)}\\,\\text{MPa}`, 'The wall is stressed twice as hard around the circumference as along the axis, so seams are placed to take the hoop stress.');
   }
   // thermal expansion
   const al = /(?:coefficient of (?:linear )?(?:thermal )?expansion|\u03B1|alpha)\s*(?:of|=|is)?\s*(\d+(?:\.\d+)?)\s*(?:[x\u00D7*]\s*10\s*\^?\s*[-\u2212]?\s*(\d+)|e\s*-?(\d+))?/i.exec(q);

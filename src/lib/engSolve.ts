@@ -311,7 +311,7 @@ function parsePoly(src: string): Poly | null {
   return Array.from({ length: deg + 1 }, (_, i) => coef.get(deg - i) ?? 0);
 }
 
-function roots(p: Poly): [number, number][] {
+export function roots(p: Poly): [number, number][] {
   let a = [...p];
   while (a.length > 1 && Math.abs(a[0]) < 1e-14) a = a.slice(1);
   const n = a.length - 1;
@@ -354,7 +354,92 @@ function routh(p: Poly): { rows: number[][]; flips: number } | null {
   return { rows, flips };
 }
 
+/* ------------------------------ feedback ------------------------------ */
+
+const polyMul = (a: Poly, b: Poly): Poly => {
+  const out: number[] = new Array(a.length + b.length - 1).fill(0);
+  a.forEach((x, i) => b.forEach((y, j) => { out[i + j] += x * y; }));
+  return out;
+};
+const polyAdd = (a: Poly, b: Poly): Poly => {
+  const n = Math.max(a.length, b.length);
+  return Array.from({ length: n }, (_, i) => (a[i - (n - a.length)] ?? 0) + (b[i - (n - b.length)] ?? 0));
+};
+
+/** "10", "s(s+2)", "5(s+1)(s+3)", "s^2+2s+5" -> coefficients, or null if any part is unreadable */
+function product(text: string): Poly | null {
+  const t = text.replace(/[\s*]/g, '').replace(/\u2212/g, '-');
+  if (!t) return null;
+  if (!t.includes('(')) return parsePoly(t);
+  let out: Poly = [1];
+  let rest = t;
+  while (rest) {
+    const m = /^(?:\(([^()]+)\)|(\d+(?:\.\d+)?)|(s))(?:\^(\d))?/.exec(rest);
+    if (!m) return null;
+    const f = m[1] ? parsePoly(m[1]) : parsePoly(m[2] ?? 's');
+    if (!f) return null;
+    for (let i = 0; i < Number(m[4] ?? 1); i++) out = polyMul(out, f);
+    rest = rest.slice(m[0].length);
+  }
+  return out;
+}
+
+function ratio(q: string, name: 'G' | 'H'): { num: Poly; den: Poly } | null {
+  const m = new RegExp(`${name}\\s*(?:\\(\\s*s\\s*\\))?\\s*=\\s*(.+?)(?=\\s*(?:,|;|\\.(?!\\d)|\\?|$|\\b(?:and|with|in|find|determine|what|where|for)\\b|[GH]\\s*\\(\\s*s))`, 'i').exec(q);
+  if (!m) return null;
+  let depth = 0, cut = -1;
+  for (let i = 0; i < m[1].length; i++) {
+    const c = m[1][i];
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (c === '/' && depth === 0) { if (cut >= 0) return null; cut = i; }
+  }
+  // drop brackets that wrap the whole expression, e.g. (s(s+2)) but not (s+1)(s+3)
+  const strip = (x: string) => {
+    const t = x.trim();
+    if (!t.startsWith('(') || !t.endsWith(')')) return t;
+    let d = 0;
+    for (let i = 0; i < t.length - 1; i++) {
+      d += t[i] === '(' ? 1 : t[i] === ')' ? -1 : 0;
+      if (d === 0) return t;
+    }
+    return t.slice(1, -1);
+  };
+  const num = product(strip(cut < 0 ? m[1] : m[1].slice(0, cut)));
+  const den = cut < 0 ? [1] : product(strip(m[1].slice(cut + 1)));
+  return num && den ? { num, den } : null;
+}
+
+function closedLoop(q: string): SolveResult | null {
+  const G = ratio(q, 'G');
+  const unity = /unity/i.test(q);
+  const H = unity ? { num: [1], den: [1] } : ratio(q, 'H');
+  // never guess: without a readable G and H, leave the question to someone else
+  if (!G || !H) return null;
+  const positive = /positive[\s-]+(?:unity[\s-]+)?feedback/i.test(q);
+  const num = polyMul(G.num, H.den);
+  const loop = polyMul(G.num, H.num);
+  const den = polyAdd(polyMul(G.den, H.den), positive ? loop.map((x) => -x) : loop);
+  while (den.length > 1 && Math.abs(den[0]) < 1e-12) den.shift();
+  if (den.every((x) => Math.abs(x) < 1e-12)) return null;
+  const pr = den.length > 1 ? roots(den) : [];
+  const frac = (n: Poly, d: Poly) => `\\dfrac{${polyTex(n)}}{${polyTex(d)}}`;
+  const sign = positive ? '-' : '+';
+  const stable = pr.every((r) => r[0] < -1e-9);
+  const steps = [
+    `Given: $G(s) = ${frac(G.num, G.den)}$ and $H(s) = ${unity ? '1' : frac(H.num, H.den)}$, with ${positive ? 'positive' : 'negative'} feedback.`,
+    `Closed-loop formula: $T(s) = \\dfrac{G(s)}{1 ${sign} G(s)H(s)}$.`,
+    `Clearing the fractions: $T(s) = ${frac(num, den)}$.`,
+  ];
+  if (pr.length) steps.push(`Closed-loop poles (roots of $${polyTex(den)} = 0$): ${pr.map((r) => `$s = ${cx(r)}$`).join(', ')}. The system is ${stable ? 'stable' : 'not asymptotically stable'}.`);
+  return done(`T(s) = ${num.length > 1 && polyText(num).includes(' ') ? `(${polyText(num)})` : polyText(num)} / (${polyText(den)})`, steps, `T(s) = ${frac(num, den)}`,
+    'Feedback moves the poles, so the closed-loop behaviour is set by the new denominator, not by the poles of G(s).');
+}
+const polyText = (p: Poly) => polyTex(p).replace(/[{}]/g, '');
+
 function control(q: string): SolveResult | null {
+  if (/closed[\s-]?loop|feedback/i.test(q) && /G\s*(?:\(\s*s\s*\))?\s*=/i.test(q)) return closedLoop(q);
+  if (/closed[\s-]?loop|unity[\s-]+(?:negative[\s-]+)?feedback/i.test(q)) return null;
   if (!/G\s*\(s\)|H\s*\(s\)|transfer function|poles?|stab|routh|damping|overshoot|natural frequency|characteristic equation/i.test(q)) return null;
   const named = (label: string) => {
     const m = new RegExp(`${label}\\s*(?:of|is|=|:)?\\s*(\\d*\\.?\\d+)(?![\\d.]|\\s*[kMm](?:rad|Hz))`, 'i').exec(q);
@@ -398,7 +483,7 @@ function control(q: string): SolveResult | null {
     if (wn2 > 0) { const w = Math.sqrt(wn2); const z = den[1] / den[0] / (2 * w); steps.push(`Comparing with $s^2 + 2\\zeta\\omega_n s + \\omega_n^2$: $\\omega_n = ${g(w)}\\ \\text{rad/s}$ and $\\zeta = ${g(z)}$ (${z > 1 ? 'over-damped' : z === 1 ? 'critically damped' : z > 0 ? 'under-damped' : 'not damped'}).`); void zz; }
   }
   const verdict = stable ? 'Stable' : marginal ? 'Marginally stable' : 'Unstable';
-  return done(`${verdict}. Poles: ${pr.map(cx).join(', ')}`, steps, `\\text{${verdict}}`,
+  return done(`${verdict}. Poles: ${pr.map(cx).join(', ')}`, steps, `\\text{${verdict}},\\quad s = ${pr.map(cx).join(',\\ ')}`,
     stable ? 'Every pole has a negative real part, so any disturbance dies away and the output settles.' : marginal ? 'A pole sits on the imaginary axis, so the output oscillates forever without growing or shrinking.' : 'At least one pole has a positive real part, so the response grows without limit.');
 }
 function polyTex(p: Poly): string {
