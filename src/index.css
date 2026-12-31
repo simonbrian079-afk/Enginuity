@@ -434,3 +434,16 @@ h1, h2, h3 { text-wrap: balance; }
 html.light .fe-chip:hover { color: #000; }
 .fe-chip[aria-selected='true'], html.light .fe-chip[aria-selected='true'] { border-color: #e9c46e; background: transparent; color: #f4dc8e; }
 html.light .fe-chip[aria-selected='true'] { color: #8a6a14; }
+
+/* clean answer sheet: PDF export (@page margin 0 keeps the browser's date and URL off the paper) */
+#eng-print { display: none; }
+@media print {
+  @page { margin: 0; }
+  body.eng-printing > *:not(#eng-print) { display: none !important; }
+  body.eng-printing { background: #fff !important; }
+  body.eng-printing #eng-print { display: block !important; padding: 18mm; color: #111; font: 11.5pt/1.55 Calibri, Arial, sans-serif; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  #eng-print * { color: #111 !important; }
+  #eng-print h2 { font-size: 13pt; margin: 0 0 10pt; }
+  #eng-print .p { margin: 0 0 8pt; white-space: pre-line; break-inside: avoid; }
+  #eng-print img { display: block; max-width: 100%; max-height: 110mm; margin: 10pt auto; break-inside: avoid; }
+}

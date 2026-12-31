@@ -13,6 +13,8 @@ import { looksLikeAC, solveWithAC } from './acSolve';
 import { solveWithDC, enrichBasic } from './dcSolve';
 import { solveDigital } from './digitalSolve';
 import { solveEngineering } from './engSolve';
+import { solveLinearAlgebra } from './linalgSolve';
+import { chunkQuestions } from './textChunks';
 import { solveEM } from './emSolve';
 import { solvePhysics } from './physSolve';
 import { solveNumerical } from './numSolve';
@@ -360,6 +362,8 @@ export async function runTextPipeline(
     const digital = solveDigital(query);
     if (digital) return { model, solution: digital };
     // Op-amps, BJT bias, filters, resonance, transformers, induction motors, three-phase power, control systems
+    const matrix = solveLinearAlgebra(query);
+    if (matrix) return { model, solution: matrix };
     const engineering = solveEngineering(query);
     if (engineering) return { model, solution: engineering };
     // Coulomb, fields, capacitors, solenoids, Lorentz force, Faraday, waves, transmission lines, power-factor correction, RMS values
@@ -634,6 +638,20 @@ function parseExtraction(raw: string): Extraction | null {
 }
 
 async function extractQuestions(
+  source: { text?: string; images?: ImageInput[] },
+  note: string
+): Promise<Extraction> {
+  // A long file is read in pieces: one huge reply gets cut off and the questions in it are lost
+  const chunks = source.text ? chunkQuestions(source.text) : [];
+  if (chunks.length < 2) return extractPiece(source, note);
+  const parts = await mapPool(chunks, 3, (text) => extractPiece({ text }, note));
+  return {
+    preamble: parts[0].preamble,
+    questions: parts.flatMap((p) => p.questions),
+  };
+}
+
+async function extractPiece(
   source: { text?: string; images?: ImageInput[] },
   note: string
 ): Promise<Extraction> {

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BlockMath, InlineMath } from 'react-katex';
 import 'katex/dist/katex.min.css';
 import { mathToLatex } from '../lib/mathToLatex';
+import { answerDocx, answerText, printAnswer, type Figure } from '../lib/exportAnswer';
+import { snapshotSvg } from '../lib/snapshot';
 import { plainToLatex, looksLikeEquation, inlineFormulas, parseResults } from '../lib/Plainmath.ts';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -540,7 +542,7 @@ function MethodChip({ solution }: { solution: SolveResult }) {
 function CopyAnswer({ text, isDark }: { text: string; isDark: boolean }) {
   const [done, setDone] = useState(false);
   const copy = async () => {
-    const plain = text.replace(/\$\$?/g, '').replace(/\\boxed\{([^{}]*)\}/g, '$1');
+    const plain = text;
     try {
       await navigator.clipboard.writeText(plain);
       setDone(true);
@@ -1361,6 +1363,22 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
       .filter((s) => s && s.trim())
       .join('\n\n') || 'The solution is shown above.';
 
+  // Diagrams drawn on the page (icons are too small to count), made print-ready
+  const figures = async (): Promise<Figure[]> => {
+    const svgs = [...document.querySelectorAll<SVGSVGElement>('.eng-solution-workspace svg')]
+      .filter((s) => !s.closest('.katex') && s.getBoundingClientRect().width > 160 && s.getBoundingClientRect().height > 80);
+    const shots = await Promise.all(svgs.map((s) => snapshotSvg(s).catch(() => null)));
+    return shots.filter((s): s is NonNullable<typeof s> => s !== null);
+  };
+  const saveWord = async () => {
+    const bytes = answerDocx(query, solution, await figures());
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+    a.download = 'enginuity-solution.docx';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
   const sendFollowUp = async (text: string) => {
     const message = text.trim();
     if (!message || asking) return;
@@ -1446,10 +1464,13 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
         </button>
         <div className={`w-px h-4 ${isDark ? 'bg-white/10' : 'bg-slate-200'}`} />
         <div className="eng-ws-actions flex items-center gap-2">
-          <CopyAnswer text={solutionText} isDark={isDark} />
-          <button type="button" onClick={() => window.print()} className={pillClassFor(isDark)} title="Open the print dialog, then choose Save as PDF">
+          <CopyAnswer text={answerText(query, solution)} isDark={isDark} />
+          <button type="button" onClick={async () => printAnswer(query, solution, await figures())} className={pillClassFor(isDark)} title="Open the print dialog, then choose Save as PDF">
             <Printer size={13} />
             Save as PDF
+          </button>
+          <button type="button" onClick={saveWord} className={pillClassFor(isDark)}>
+            Save as Word
           </button>
         </div>
         <p className={`text-sm truncate min-w-0 flex-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>

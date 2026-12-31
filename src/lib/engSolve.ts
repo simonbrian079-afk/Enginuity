@@ -287,7 +287,7 @@ function parsePoly(src: string): Poly | null {
   return Array.from({ length: deg + 1 }, (_, i) => coef.get(deg - i) ?? 0);
 }
 
-function roots(p: Poly): [number, number][] {
+export function roots(p: Poly): [number, number][] {
   let a = [...p];
   while (a.length > 1 && Math.abs(a[0]) < 1e-14) a = a.slice(1);
   const n = a.length - 1;
@@ -459,7 +459,7 @@ function control(q: string): SolveResult | null {
     if (wn2 > 0) { const w = Math.sqrt(wn2); const z = den[1] / den[0] / (2 * w); steps.push(`Comparing with $s^2 + 2\\zeta\\omega_n s + \\omega_n^2$: $\\omega_n = ${g(w)}\\ \\text{rad/s}$ and $\\zeta = ${g(z)}$ (${z > 1 ? 'over-damped' : z === 1 ? 'critically damped' : z > 0 ? 'under-damped' : 'not damped'}).`); void zz; }
   }
   const verdict = stable ? 'Stable' : marginal ? 'Marginally stable' : 'Unstable';
-  return done(`${verdict}. Poles: ${pr.map(cx).join(', ')}`, steps, `\\text{${verdict}}`,
+  return done(`${verdict}. Poles: ${pr.map(cx).join(', ')}`, steps, `\\text{${verdict}},\\quad s = ${pr.map(cx).join(',\\ ')}`,
     stable ? 'Every pole has a negative real part, so any disturbance dies away and the output settles.' : marginal ? 'A pole sits on the imaginary axis, so the output oscillates forever without growing or shrinking.' : 'At least one pole has a positive real part, so the response grows without limit.');
 }
 function polyTex(p: Poly): string {
