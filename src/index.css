@@ -489,3 +489,6 @@ html.light .fe-chip[aria-selected='true'] { color: #8a6a14; }
 .bill-active > button { flex: none; height: 40px; padding: 0 18px; border: 1px solid var(--h-gold); border-radius: 11px; background: transparent; color: var(--h-gold-hi); font-size: 13px; font-weight: 600; cursor: pointer; }
 @media (max-width: 640px) { .bill-active { flex-direction: column; text-align: center; } .bill-active-main, .bill-active > button { width: 100%; } }
 /* <<< plan-status-v1 */
+
+/* Powers rise above their line, and a sideways-scrolling box cuts whatever sticks out: give maths headroom */
+.eng-solution-workspace .overflow-x-auto:not(.rounded-xl):has(.katex) { padding-top: 0.6em; padding-bottom: 0.25em; }
