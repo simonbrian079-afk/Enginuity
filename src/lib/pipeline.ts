@@ -14,6 +14,7 @@ import { solveWithDC, enrichBasic } from './dcSolve';
 import { solveDigital } from './digitalSolve';
 import { solveEngineering } from './engSolve';
 import { solveLinearAlgebra } from './linalgSolve';
+import { solveODE } from './odeSolve';
 import { chunkQuestions } from './textChunks';
 import { solveEM } from './emSolve';
 import { solvePhysics } from './physSolve';
@@ -364,6 +365,8 @@ export async function runTextPipeline(
     // Op-amps, BJT bias, filters, resonance, transformers, induction motors, three-phase power, control systems
     const matrix = solveLinearAlgebra(query);
     if (matrix) return { model, solution: matrix };
+    const ode = solveODE(query);
+    if (ode) return { model, solution: ode };
     const engineering = solveEngineering(query);
     if (engineering) return { model, solution: engineering };
     // Coulomb, fields, capacitors, solenoids, Lorentz force, Faraday, waves, transmission lines, power-factor correction, RMS values

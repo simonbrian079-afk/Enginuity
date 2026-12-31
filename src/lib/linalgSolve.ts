@@ -63,9 +63,30 @@ function charPoly(A: F[][]): F[] {
 
 const dec = (x: number) => String(Number((Math.abs(x) < 1e-9 ? 0 : x).toPrecision(8)));
 
+/** Basis of the solutions of (A - λI)v = 0 for a rational eigenvalue, as whole numbers. */
+function eigenvectors(A: F[][], l: F): bigint[][] {
+  const M = A.map((r, i) => r.map((x, j) => (i === j ? add(x, neg(l)) : x)));
+  const n = A.length, pivots: number[] = [];
+  for (let c = 0, row = 0; c < n; c++) {
+    const p = M.findIndex((r, i) => i >= row && r[c][0] !== 0n);
+    if (p < 0) continue;
+    [M[p], M[row]] = [M[row], M[p]];
+    M[row] = M[row].map((x) => div(x, M[row][c]));
+    for (let i = 0; i < n; i++) if (i !== row) { const k = M[i][c]; M[i] = M[i].map((x, j) => add(x, neg(mul(k, M[row][j])))); }
+    pivots.push(c); row++;
+  }
+  return [...Array(n).keys()].filter((c) => !pivots.includes(c)).map((free) => {
+    const v: F[] = Array.from({ length: n }, (_, i) => f(i === free ? 1n : 0n));
+    pivots.forEach((c, row) => { v[c] = neg(M[row][free]); });
+    const L = v.reduce((m, x) => (m / gcd(m, x[1])) * x[1], 1n);
+    return v.map((x) => x[0] * (L / x[1]));
+  });
+}
+
 export function solveLinearAlgebra(q: string): SolveResult | null {
-  const wantDet = /\bdeterminant\b|\bdet\b/i.test(q), wantInv = /\binverse\b/i.test(q), wantEig = /\beigen\s*-?\s*values?\b/i.test(q);
-  if (!(wantDet || wantInv || wantEig) || /eigen\s*-?\s*vectors?/i.test(q)) return null;
+  const wantDet = /\bdeterminant\b|\bdet\b/i.test(q), wantInv = /\binverse\b/i.test(q), wantVec = /\beigen\s*-?\s*vectors?\b/i.test(q);
+  const wantEig = wantVec || /\beigen\s*-?\s*values?\b/i.test(q);
+  if (!(wantDet || wantInv || wantEig)) return null;
   const A = parseMatrix(q);
   if (!A) return null;
   const steps = [`Given: $A = ${mat(A)}$`];
@@ -91,6 +112,23 @@ export function solveLinearAlgebra(q: string): SolveResult | null {
     steps.push(`Characteristic equation, $\\det(\\lambda I - A) = 0$: $${poly} = 0$`, `Its roots are the eigenvalues: $\\lambda = ${values.join(',\\ ')}$`);
     answers.push(`λ = ${values.join(', ')}`);
     boxed.push(`\\lambda = ${values.join(',\\ ')}`);
+    if (wantVec) {
+      // exact eigenvectors need whole-number or fraction eigenvalues; otherwise leave the question to someone else
+      const found = new Map<string, F>();
+      for (const [re, im] of roots(c.map(num))) {
+        if (Math.abs(im) > 1e-5) return null;
+        let l: F | null = null;
+        for (let d = 1; d <= 1000 && !l; d++) if (Math.abs(re * d - Math.round(re * d)) < 1e-5 * d) l = f(BigInt(Math.round(re * d)), BigInt(d));
+        if (!l || c.reduce((s, x) => add(mul(s, l!), x), f(0n))[0] !== 0n) return null;
+        found.set(str(l), l);
+      }
+      for (const [name, l] of found) {
+        const vs = eigenvectors(A, l);
+        steps.push(`For $\\lambda = ${tex(l)}$, solve $(A - \\lambda I)v = 0$: ${vs.map((v) => `$v = [${v.join(',\\ ')}]^T$`).join(', ')}`);
+        answers.push(`λ=${name}: ${vs.map((v) => `v = [${v.join(', ')}]`).join(', ')}`);
+        boxed.push(`\\lambda = ${tex(l)}: ${vs.map((v) => `[${v.join(',\\ ')}]^T`).join(',\\ ')}`);
+      }
+    }
   }
   return done(answers.join('; '), steps, boxed.join(',\\quad '), wantEig && !wantDet && !wantInv ? 'Check: the eigenvalues add up to the trace of A.' : 'Worked with exact fractions, so there is no rounding.');
 }
