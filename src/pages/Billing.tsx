@@ -32,6 +32,9 @@ export default function Billing() {
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
+  const [until, setUntil] = useState('');
+  const [since, setSince] = useState('');
+  const [fresh, setFresh] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase) { setLoading(false); return; }
@@ -40,6 +43,9 @@ export default function Billing() {
       supabase.from('payment_transactions').select('provider_ref,plan_code,amount_kes,status,created_at').order('created_at', { ascending: false }).limit(20),
     ]);
     setPlans((p.data ?? []) as Plan[]);
+    const s = await supabase.from('subscriptions').select('period_start,period_end').in('state', ['active', 'cancelled']).gt('period_end', new Date().toISOString()).order('period_end', { ascending: false });
+    setUntil(s.data?.[0]?.period_end ?? '');
+    setSince(s.data?.[s.data.length - 1]?.period_start ?? new Date().toISOString());
     setPayments((t.data ?? []) as Payment[]);
     if (p.error) setNote('Plans could not be loaded. Please refresh.');
     try { setCurrent((await billing({ action: 'entitlements' })).entitlements.plan); }
@@ -60,7 +66,8 @@ export default function Billing() {
         try {
           const { status } = await billing({ action: 'status', reference });
           if (status === 'success') {
-            setNote('Payment confirmed. Your plan is active.');
+            setNote('');
+            setFresh(true);
             window.history.replaceState({}, '', window.location.pathname);
             void load();
             return;
@@ -100,10 +107,26 @@ export default function Billing() {
           <p className="hist-sub">
             Questions the program solves exactly stay free and unlimited.
             {free && ` Free AI help: ${free.limits.ai_units_day} units a day.`}
-            {current && ` You are on the ${NAMES[current] ?? current} plan.`}
+            {current && !until && ` You are on the ${NAMES[current] ?? current} plan.`}
           </p>
         </div>
       </header>
+
+      {until && current && current !== 'free' && (
+        <motion.section className="bill-active" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
+          <motion.div className="bill-seal" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.2 }}>
+            <Check size={26} strokeWidth={2.6} />
+          </motion.div>
+          <div className="bill-active-main">
+            <p className="hist-eyebrow">{fresh ? 'Payment confirmed' : 'Your plan'}</p>
+            <h2>{fresh ? `You're in. ${NAMES[current] ?? current} is active.` : `${NAMES[current] ?? current} plan`}</h2>
+            <p>Active until <strong>{new Date(until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</strong></p>
+            <div className="bill-time"><i style={{ width: `${Math.min(100, Math.max(2, ((Date.parse(until) - Date.now()) / (Date.parse(until) - Date.parse(since))) * 100))}%` }} /></div>
+            <small>{Math.max(0, Math.ceil((Date.parse(until) - Date.now()) / 86400000))} days left</small>
+          </div>
+          <button type="button" onClick={() => window.location.assign(window.location.pathname)}>Start solving</button>
+        </motion.section>
+      )}
 
       {note && <p className="bill-note" role="status">{note}</p>}
       {loading && <div className="hist-skeleton" aria-hidden="true"><i /><i /><i /></div>}
@@ -112,7 +135,7 @@ export default function Billing() {
         {paid.map((p) => (
           <article key={p.code} className="bill-card" data-featured={p.code === best}>
             <div className="bill-face">
-              <span className="bill-tag">{p.code === best ? 'Best value' : TAGS[p.code] ?? ''}</span>
+              <span className="bill-tag">{until && p.code === current ? 'Your plan' : p.code === best ? 'Best value' : TAGS[p.code] ?? ''}</span>
               <h2>{NAMES[p.code] ?? p.code}</h2>
               <p className="bill-price"><em>KSh</em>{Number(p.price_kes).toLocaleString()}</p>
               <p className="bill-term">
@@ -124,7 +147,7 @@ export default function Billing() {
                 {p.limits.ai_units_month != null && <li><Check size={13} />{p.limits.ai_units_month} AI units a month</li>}
                 {p.limits.upload_mb != null && <li><Check size={13} />Uploads up to {p.limits.upload_mb} MB</li>}
               </ul>
-              <button type="button" onClick={() => buy(p.code)} disabled={!!busy}>{busy === p.code ? 'Opening...' : 'Upgrade'}</button>
+              <button type="button" onClick={() => buy(p.code)} disabled={!!busy}>{busy === p.code ? 'Opening...' : until && p.code === current ? 'Add more time' : 'Upgrade'}</button>
             </div>
           </article>
         ))}
