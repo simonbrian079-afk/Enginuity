@@ -465,3 +465,15 @@ html.light .fe-chip[aria-selected='true'] { color: #8a6a14; }
 .bill-pay { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; }
 @media (prefers-reduced-motion: reduce) { .bill-card::before { transition: none; } .bill-card:hover::before, .bill-card:focus-within::before { transform: none; } }
 /* <<< billing-v1 */
+/* >>> plan-status-v1 */
+.bill-active { display: flex; align-items: center; gap: 22px; max-width: 760px; margin: 0 auto 30px; padding: 24px 26px; border: 1px solid rgba(233,196,110,.35); border-radius: 20px; background: linear-gradient(135deg, rgba(233,196,110,.10), transparent 55%), var(--h-panel); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.bill-seal { display: grid; place-items: center; flex: none; width: 58px; height: 58px; border-radius: 50%; background: linear-gradient(180deg, #dfc274, #b98f3f); color: #1b1508; box-shadow: 0 0 0 8px rgba(233,196,110,.10); }
+.bill-active-main { flex: 1; min-width: 0; }
+.bill-active-main h2 { margin: 0 0 4px; font-size: 21px; font-weight: 650; letter-spacing: -.02em; }
+.bill-active-main p:not(.hist-eyebrow) { margin: 0; color: var(--h-soft); font-size: 13.5px; }
+.bill-active-main small { color: var(--h-muted); font-size: 11.5px; }
+.bill-time { height: 4px; margin: 12px 0 6px; overflow: hidden; border-radius: 4px; background: var(--h-line); }
+.bill-time i { display: block; height: 100%; background: linear-gradient(90deg, #b98f3f, #dfc274); }
+.bill-active > button { flex: none; height: 40px; padding: 0 18px; border: 1px solid var(--h-gold); border-radius: 11px; background: transparent; color: var(--h-gold-hi); font-size: 13px; font-weight: 600; cursor: pointer; }
+@media (max-width: 640px) { .bill-active { flex-direction: column; text-align: center; } .bill-active-main, .bill-active > button { width: 100%; } }
+/* <<< plan-status-v1 */
