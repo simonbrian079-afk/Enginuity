@@ -1,0 +1,222 @@
+// Standard control, electronics, machines and communications questions, solved by formula.
+// Every engine needs all its values; if one is missing it stays quiet rather than guessing.
+import { done } from './engSolve';
+import type { SolveResult } from './supabase';
+
+const n = (x: number) => String(Number(x.toPrecision(6)));
+const PRE: Record<string, number> = { p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6, m: 1e-3, '': 1, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
+const NUM = '(-?\\d+(?:\\.\\d+)?)';
+/** value written after a label: label (words / = / of) 4.7 k<unit> */
+function read(q: string, label: string, unit: string): number | undefined {
+  const m = new RegExp(`(?:${label})\\s*(?:=|:|is|of|at)?\\s*${NUM}\\s*([pnuµμmkKMG]?)(?:${unit})(?![A-Za-z])`).exec(q);
+  return m ? Number(m[1]) * PRE[m[2]] : undefined;
+}
+/** the only value in the question carrying this unit */
+function only(q: string, unit: string): number | undefined {
+  const all = [...q.matchAll(new RegExp(`${NUM}\\s*([pnuµμmkKMG]?)(?:${unit})(?![A-Za-z/])`, 'g'))];
+  return all.length === 1 ? Number(all[0][1]) * PRE[all[0][2]] : undefined;
+}
+const OHM = '(?:\\u03A9|\\u2126|[Oo]hms?)';
+const answer = (text: string, steps: string[], boxed: string, meaning: string) => done(text, steps, boxed, meaning);
+
+/* ------------------------------ control ------------------------------ */
+
+/** "s(s+2)" or "s^2+3s" -> [number of poles at s=0, value of the rest at s=0] */
+function atOrigin(t: string): [number, number] | null {
+  let rest = t.replace(/[\s*]/g, ''), type = 0, value = 1;
+  if (!rest.includes('(')) rest = `(${rest})`;
+  while (rest) {
+    const m = /^(?:\(([^()]+)\)|(s)|(\d+(?:\.\d+)?))(?:\^(\d))?/.exec(rest);
+    if (!m) return null;
+    const power = Number(m[4] ?? 1);
+    if (m[2]) type += power;
+    else if (m[3]) value *= Number(m[3]) ** power;
+    else {
+      const terms = m[1].replace(/-/g, '+-').split('+').filter(Boolean);
+      const parsed = terms.map((x) => /^(-?)(\d*\.?\d*)(s(?:\^(\d))?)?$/.exec(x));
+      if (parsed.some((p) => !p || (!p[2] && !p[3]))) return null;
+      const list = parsed.map((p) => ({ c: (p![1] ? -1 : 1) * Number(p![2] || 1), k: p![3] ? Number(p![4] ?? 1) : 0 }));
+      const low = Math.min(...list.map((x) => x.k));
+      type += low * power;
+      value *= list.filter((x) => x.k === low).reduce((s, x) => s + x.c, 0) ** power;
+    }
+    rest = rest.slice(m[0].length);
+  }
+  return [type, value];
+}
+
+function steadyState(q: string): SolveResult | null {
+  if (!/steady[\s-]*state error/i.test(q) || !/unity/i.test(q) || /positive/i.test(q)) return null;
+  const input = /\b(step|ramp|parabolic)\b/i.exec(q)?.[1].toLowerCase();
+  const g = /G\s*\(\s*s\s*\)\s*=\s*(.+?)(?=\s*(?:,|\.(?!\d)|\?|$|\b(?:find|determine|with|for|and|calculate)\b))/i.exec(q)?.[1];
+  if (!input || !g || !g.includes('/')) return null;
+  const cut = g.indexOf('/');
+  const strip = (x: string) => x.trim().replace(/^\(((?:[^()]|\([^()]*\))*)\)$/, '$1');
+  const top = atOrigin(strip(g.slice(0, cut))), bottom = atOrigin(strip(g.slice(cut + 1)));
+  if (!top || !bottom || !bottom[1]) return null;
+  const type = bottom[0] - top[0], K = top[1] / bottom[1];
+  if (type < 0 || K <= 0) return null;
+  const order = { step: 0, ramp: 1, parabolic: 2 }[input as 'step' | 'ramp' | 'parabolic'];
+  const name = ['K_p', 'K_v', 'K_a'][order];
+  const amp = Number(new RegExp(`${input} (?:input )?of (?:magnitude |amplitude |slope )?${NUM}`, 'i').exec(q)?.[1] ?? 1);
+  const constant = type > order ? Infinity : type < order ? 0 : K;
+  const ess = order === 0 ? amp / (1 + constant) : amp / constant;
+  const show = (x: number) => (x === Infinity ? '\\infty' : n(x));
+  return answer(`ess = ${ess === Infinity ? 'infinite' : n(ess)}`, [
+    `**Given:** unity feedback, ${input} input of size ${n(amp)}.`,
+    `**1. System type:** ${type} (poles of $G(s)$ at $s = 0$).`,
+    `**2. Error constant:** $${name} = \\lim_{s\\to 0} s^{${order}}G(s) = ${show(constant)}$`,
+    `**3. Error:** $e_{ss} = ${order === 0 ? `\\dfrac{${n(amp)}}{1+K_p}` : `\\dfrac{${n(amp)}}{${name}}`} = ${show(ess)}$`,
+  ], `${name} = ${show(constant)},\\quad e_{ss} = ${show(ess)}`, 'This assumes the closed loop is stable.');
+}
+
+function gainRange(q: string): SolveResult | null {
+  if (!/range|values? of\s+K/i.test(q) || !/stab/i.test(q)) return null;
+  const m = /s\^3\s*\+\s*(\d*\.?\d*)\s*s\^2\s*\+\s*(\d*\.?\d*)\s*s\s*\+\s*K(\s*=\s*0)?(?!\s*[+\-*/\dA-Za-z(])/.exec(q);
+  if (!m || /\d\s*s\^3/.test(q)) return null;
+  const a = Number(m[1] || 1), b = Number(m[2] || 1), limit = a * b;
+  if (!(a > 0 && b > 0)) return null;
+  return answer(`0 < K < ${n(limit)}`, [
+    `**Given:** $s^3 + ${n(a)}s^2 + ${n(b)}s + K = 0$`,
+    `**1. Routh first column:** $1,\\ ${n(a)},\\ \\dfrac{${n(limit)} - K}{${n(a)}},\\ K$`,
+    `**2. Stable when every entry is positive:** $K > 0$ and $${n(limit)} - K > 0$.`,
+  ], `0 < K < ${n(limit)}`, `At K = ${n(limit)} the system oscillates at ${n(Math.sqrt(b))} rad/s.`);
+}
+
+/* --------------------------- communications --------------------------- */
+
+function comms(q: string): SolveResult | null {
+  if (/nyquist (?:rate|frequency)|sampling rate/i.test(q) && /nyquist/i.test(q)) {
+    const fm = only(q, 'Hz');
+    if (fm === undefined || !/max|highest|bandlimited|band[\s-]limited/i.test(q)) return null;
+    return answer(`Nyquist rate = ${n(2 * fm)} Hz`, [`**Formula:** $f_s = 2f_{max} = 2 \\times ${n(fm)} = ${n(2 * fm)}$ Hz`], `f_s = ${n(2 * fm)}\\,\\text{Hz}`, 'Sample at least this fast to avoid aliasing.');
+  }
+  if (/\bAM\b|amplitude modulat/.test(q)) {
+    const mGiven = new RegExp(`modulation (?:index|depth)\\s*(?:=|is|of)?\\s*${NUM}(\\s*%)?`, 'i').exec(q);
+    const ac = read(q, 'carrier amplitude|carrier voltage', 'V'), am = read(q, 'message amplitude|modulating amplitude|message voltage|modulating voltage', 'V');
+    const m = mGiven ? Number(mGiven[1]) / (mGiven[2] ? 100 : 1) : ac && am ? am / ac : undefined;
+    if (m === undefined || !(m > 0)) return null;
+    const pc = read(q, 'carrier power', 'W');
+    if (/power/i.test(q)) {
+      if (pc === undefined) return null;
+      const pt = pc * (1 + m * m / 2);
+      return answer(`Pt = ${n(pt)} W, sideband power = ${n(pt - pc)} W`, [
+        `**Given:** $P_c = ${n(pc)}$ W, $m = ${n(m)}$`,
+        `**1. Total power:** $P_t = P_c\\left(1 + \\dfrac{m^2}{2}\\right) = ${n(pt)}$ W`,
+        `**2. Sidebands:** $P_t - P_c = ${n(pt - pc)}$ W (${n((pt - pc) / 2)} W each)`,
+      ], `P_t = ${n(pt)}\\,\\text{W},\\quad P_{SB} = ${n(pt - pc)}\\,\\text{W}`, 'Only the sidebands carry the message.');
+    }
+    if (mGiven || !/modulation (?:index|depth)/i.test(q)) return null;
+    return answer(`m = ${n(m)}`, [`**Formula:** $m = \\dfrac{A_m}{A_c} = \\dfrac{${n(am!)}}{${n(ac!)}} = ${n(m)}$`], `m = ${n(m)}`, m > 1 ? 'Above 1 the signal is over-modulated and distorts.' : 'At or below 1 there is no over-modulation.');
+  }
+  if (/\bFM\b|frequency modulat/.test(q)) {
+    const dev = read(q, 'frequency deviation|deviation', 'Hz'), fm = read(q, 'modulating frequency|modulating signal frequency|message frequency', 'Hz');
+    if (!dev || !fm || !/index|bandwidth|carson/i.test(q)) return null;
+    const beta = dev / fm, bw = 2 * (dev + fm);
+    return answer(`β = ${n(beta)}, bandwidth = ${n(bw)} Hz`, [
+      `**1. Modulation index:** $\\beta = \\dfrac{\\Delta f}{f_m} = ${n(beta)}$`,
+      `**2. Carson's rule:** $B = 2(\\Delta f + f_m) = ${n(bw)}$ Hz`,
+    ], `\\beta = ${n(beta)},\\quad B = ${n(bw)}\\,\\text{Hz}`, 'Carson’s rule covers about 98% of the signal power.');
+  }
+  if (/channel capacity|shannon/i.test(q)) {
+    const B = only(q, 'Hz'), db = new RegExp(`${NUM}\\s*dB(?![A-Za-z])`).exec(q);
+    const linear = new RegExp(`(?:SNR|signal[\\s-]to[\\s-]noise ratio)\\s*(?:=|is|of)\\s*${NUM}(?!\\.?\\d|\\s*dB)`, 'i').exec(q);
+    const snr = db ? 10 ** (Number(db[1]) / 10) : linear ? Number(linear[1]) : undefined;
+    if (!B || snr === undefined || !(snr > 0)) return null;
+    const C = B * Math.log2(1 + snr);
+    return answer(`C = ${n(C)} bit/s`, [
+      ...(db ? [`**1. SNR as a ratio:** $10^{${db[1]}/10} = ${n(snr)}$`] : []),
+      `**Shannon:** $C = B\\log_2(1 + SNR) = ${n(B)}\\log_2(${n(1 + snr)}) = ${n(C)}$ bit/s`,
+    ], `C = ${n(C)}\\,\\text{bit/s}`, 'No error-free scheme can send faster than this on this channel.');
+  }
+  if (/\bPCM\b/.test(q) && /bit ?rate|bits per second/i.test(q)) {
+    const fs = only(q, 'Hz'), bits = /(\d+)\s*bits?(?:\s*per\s*|\s*\/\s*)sample/i.exec(q);
+    if (!fs || !bits) return null;
+    const R = fs * Number(bits[1]);
+    return answer(`R = ${n(R)} bit/s`, [`**Formula:** $R = f_s \\times n = ${n(fs)} \\times ${bits[1]} = ${n(R)}$ bit/s`], `R = ${n(R)}\\,\\text{bit/s}`, 'This is the raw bit rate, before any coding overhead.');
+  }
+  return null;
+}
+
+/* ---------------------------- electronics ---------------------------- */
+
+function electronics(q: string): SolveResult | null {
+  if (/rectifier/i.test(q)) {
+    const full = /full[\s-]?wave|bridge/i.test(q), half = /half[\s-]?wave/i.test(q);
+    if (full === half) return null;
+    if (/ripple voltage/i.test(q) && !/factor/i.test(q)) {
+      const I = only(q, 'A'), C = only(q, 'F'), f = only(q, 'Hz');
+      if (!I || !C || !f) return null;
+      const k = full ? 2 : 1, v = I / (k * f * C);
+      return answer(`Vr = ${n(v)} V peak-to-peak`, [`**Formula:** $V_r = \\dfrac{I_L}{${k === 2 ? '2' : ''}fC} = \\dfrac{${n(I)}}{${k === 2 ? '2 \\times ' : ''}${n(f)} \\times ${n(C)}} = ${n(v)}$ V`], `V_r = ${n(v)}\\,\\text{V}`, 'A bigger capacitor gives less ripple.');
+    }
+    const vm = read(q, 'peak (?:input|voltage|input voltage|secondary voltage)', 'V');
+    if (vm && /(?:dc|average) (?:output )?voltage/i.test(q) && !/capacitor|diode drop|0\.7/i.test(q)) {
+      const k = full ? 2 : 1, v = (k * vm) / Math.PI;
+      return answer(`Vdc = ${n(v)} V`, [`**Ideal diodes:** $V_{dc} = \\dfrac{${k === 2 ? '2' : ''}V_m}{\\pi} = ${n(v)}$ V`], `V_{dc} = ${n(v)}\\,\\text{V}`, 'Real diodes drop about 0.7 V each, which lowers this slightly.');
+    }
+    return null;
+  }
+  if (/zener/i.test(q) && /zener current/i.test(q)) {
+    const vin = read(q, 'Vin|V_in|input voltage|supply', 'V'), vz = read(q, 'Vz|V_z|zener voltage', 'V');
+    const rs = read(q, 'series resistance|series resistor|Rs|R_s', OHM);
+    const rl = read(q, 'load resistance|load resistor|load|RL|R_L', OHM);
+    if (vin === undefined || vz === undefined || !rs || !rl) return null;
+    if ((vin * rl) / (rs + rl) <= vz) return null;
+    const is = (vin - vz) / rs, il = vz / rl, iz = is - il;
+    return answer(`Iz = ${n(iz * 1000)} mA`, [
+      `**1. Series current:** $I_S = \\dfrac{V_{in} - V_Z}{R_S} = ${n(is * 1000)}$ mA`,
+      `**2. Load current:** $I_L = \\dfrac{V_Z}{R_L} = ${n(il * 1000)}$ mA`,
+      `**3. Zener current:** $I_Z = I_S - I_L = ${n(iz * 1000)}$ mA`,
+    ], `I_Z = ${n(iz * 1000)}\\,\\text{mA}`, 'The zener takes whatever current the load does not.');
+  }
+  if (/\b555\b/.test(q) && /astable/i.test(q)) {
+    const r1 = read(q, 'R1|R_1|RA|R_A', OHM), r2 = read(q, 'R2|R_2|RB|R_B', OHM), C = read(q, 'C1?', 'F');
+    if (!r1 || !r2 || !C) return null;
+    const hi = Math.LN2 * (r1 + r2) * C, lo = Math.LN2 * r2 * C, f = 1 / (hi + lo), D = (100 * hi) / (hi + lo);
+    return answer(`f = ${n(f)} Hz, duty cycle = ${n(D)}%`, [
+      `**1. High time:** $t_H = \\ln 2\\,(R_1+R_2)C = ${n(hi)}$ s`,
+      `**2. Low time:** $t_L = \\ln 2\\,R_2C = ${n(lo)}$ s`,
+      `**3.** $f = \\dfrac{1}{t_H+t_L} = ${n(f)}$ Hz, duty $= \\dfrac{t_H}{t_H+t_L} = ${n(D)}\\%$`,
+    ], `f = ${n(f)}\\,\\text{Hz},\\quad D = ${n(D)}\\%`, 'Textbooks often round 1/ln 2 to 1.44, so the last digit may differ slightly.');
+  }
+  return null;
+}
+
+/* ------------------------------ machines ------------------------------ */
+
+function machines(q: string): SolveResult | null {
+  if (/back[\s-]*e\.?m\.?f/i.test(q) && /\b(shunt|separately excited|series)\b/i.test(q) && !/brush|field (?:current|resistance)/i.test(q)) {
+    const V = read(q, 'supplied at|supply(?: voltage)?|terminal voltage|connected to', 'V');
+    const Ia = read(q, 'armature current', 'A'), Ra = read(q, 'armature resistance', OHM);
+    if (V === undefined || Ia === undefined || Ra === undefined || /series (?:motor|wound|field)/i.test(q)) return null;
+    const E = V - Ia * Ra;
+    return answer(`Eb = ${n(E)} V`, [`**Motor equation:** $E_b = V - I_aR_a = ${n(V)} - ${n(Ia)} \\times ${n(Ra)} = ${n(E)}$ V`], `E_b = ${n(E)}\\,\\text{V}`, 'For a generator the sign flips: E = V + IaRa.');
+  }
+  if (/synchronous|alternator/i.test(q) && /frequency/i.test(q)) {
+    const P = /(\d+)[\s-]*poles?\b/i.exec(q), N = only(q, '(?:rpm|r/min)');
+    if (!P || !N) return null;
+    const f = (Number(P[1]) * N) / 120;
+    return answer(`f = ${n(f)} Hz`, [`**Formula:** $f = \\dfrac{PN}{120} = \\dfrac{${P[1]} \\times ${n(N)}}{120} = ${n(f)}$ Hz`], `f = ${n(f)}\\,\\text{Hz}`, 'P is the total number of poles, not pole pairs.');
+  }
+  if (/transformer/i.test(q) && /efficiency/i.test(q) && !/half|fraction|all[\s-]day|kVA/i.test(q)) {
+    const out = read(q, 'output power|output', 'W'), fe = read(q, 'iron loss(?:es)?|core loss(?:es)?', 'W'), cu = read(q, 'copper loss(?:es)?', 'W');
+    if (out === undefined || fe === undefined || cu === undefined) return null;
+    const eta = (100 * out) / (out + fe + cu);
+    return answer(`Efficiency = ${n(eta)}%`, [
+      `**1. Input:** $P_{in} = P_{out} + P_{Fe} + P_{Cu} = ${n(out + fe + cu)}$ W`,
+      `**2. Efficiency:** $\\eta = \\dfrac{P_{out}}{P_{in}} \\times 100 = ${n(eta)}\\%$`,
+    ], `\\eta = ${n(eta)}\\%`, 'Iron loss stays fixed; copper loss changes with load.');
+  }
+  return null;
+}
+
+export function solveCore(query: string): SolveResult | null {
+  const q = query.trim();
+  if (q.length > 500) return null;
+  for (const run of [steadyState, gainRange, comms, electronics, machines]) {
+    const r = run(q);
+    if (r) return r;
+  }
+  return null;
+}

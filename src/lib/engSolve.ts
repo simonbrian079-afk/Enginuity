@@ -438,6 +438,7 @@ function closedLoop(q: string): SolveResult | null {
 const polyText = (p: Poly) => polyTex(p).replace(/[{}]/g, '');
 
 function control(q: string): SolveResult | null {
+  if (/steady[\s-]*state error/i.test(q)) return null;
   if (/closed[\s-]?loop|feedback/i.test(q) && /G\s*(?:\(\s*s\s*\))?\s*=/i.test(q)) return closedLoop(q);
   if (/closed[\s-]?loop|unity[\s-]+(?:negative[\s-]+)?feedback/i.test(q)) return null;
   if (!/G\s*\(s\)|H\s*\(s\)|transfer function|poles?|stab|routh|damping|overshoot|natural frequency|characteristic equation/i.test(q)) return null;

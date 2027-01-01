@@ -15,6 +15,7 @@ import { solveDigital } from './digitalSolve';
 import { solveEngineering } from './engSolve';
 import { solveLinearAlgebra } from './linalgSolve';
 import { solveODE } from './odeSolve';
+import { solveCore } from './coreSolve';
 import { chunkQuestions } from './textChunks';
 import { solveEM } from './emSolve';
 import { solvePhysics } from './physSolve';
@@ -367,6 +368,8 @@ export async function runTextPipeline(
     if (matrix) return { model, solution: matrix };
     const ode = solveODE(query);
     if (ode) return { model, solution: ode };
+    const core = solveCore(query);
+    if (core) return { model, solution: core };
     const engineering = solveEngineering(query);
     if (engineering) return { model, solution: engineering };
     // Coulomb, fields, capacitors, solenoids, Lorentz force, Faraday, waves, transmission lines, power-factor correction, RMS values
