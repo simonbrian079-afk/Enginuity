@@ -1,18 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/theme';
+import '../styles/billing.css';
 
 interface Plan { code: string; period_days: number | null; price_kes: number; limits: Record<string, number> }
 interface Payment { provider_ref: string; plan_code: string; amount_kes: number; status: string; created_at: string }
 
 const NAMES: Record<string, string> = {
   free: 'Free', student_exam_week: 'Exam week', student_month: 'Monthly',
-  student_semester: 'Semester', student_year: 'Year', admin: 'Admin',
+  student_semester: 'Semester', student_year: 'Yearly', admin: 'Admin',
 };
-const TAGS: Record<string, string> = { student_exam_week: 'Short sprint', student_month: 'Flexible', student_semester: 'Semester long', student_year: 'Full year' };
 const STATUS: Record<string, string> = { initiated: 'Not completed', success: 'Paid', failed: 'Failed', refunded: 'Refunded' };
+
+const money = (n: number) => `KSh ${Number(n).toLocaleString()}`;
+const date = (s: string) => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const perDay = (p: Plan) => Number(p.price_kes) / (p.period_days ?? 1);
+const features = (p: Plan) => [
+  p.limits.ai_units_day != null ? `${p.limits.ai_units_day} AI units a day` : '',
+  p.limits.ai_units_month != null ? `${p.limits.ai_units_month} a month` : '',
+  p.limits.upload_mb != null ? `uploads up to ${p.limits.upload_mb} MB` : '',
+].filter(Boolean).join(', ');
 
 async function billing(body: Record<string, unknown>): Promise<any> {
   if (!supabase) throw new Error('Sign-in is not set up.');
@@ -29,24 +36,23 @@ export default function Billing() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [current, setCurrent] = useState('');
+  const [span, setSpan] = useState<{ from: string; to: string } | null>(null);
+  const [fresh, setFresh] = useState(false);
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
-  const [until, setUntil] = useState('');
-  const [since, setSince] = useState('');
-  const [fresh, setFresh] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase) { setLoading(false); return; }
-    const [p, t] = await Promise.all([
+    const [p, t, s] = await Promise.all([
       supabase.from('plans').select('code,period_days,price_kes,limits').order('price_kes'),
       supabase.from('payment_transactions').select('provider_ref,plan_code,amount_kes,status,created_at').order('created_at', { ascending: false }).limit(20),
+      supabase.from('subscriptions').select('period_start,period_end').in('state', ['active', 'cancelled']).gt('period_end', new Date().toISOString()).order('period_end', { ascending: false }),
     ]);
     setPlans((p.data ?? []) as Plan[]);
-    const s = await supabase.from('subscriptions').select('period_start,period_end').in('state', ['active', 'cancelled']).gt('period_end', new Date().toISOString()).order('period_end', { ascending: false });
-    setUntil(s.data?.[0]?.period_end ?? '');
-    setSince(s.data?.[s.data.length - 1]?.period_start ?? new Date().toISOString());
     setPayments((t.data ?? []) as Payment[]);
+    const subs = (s.data ?? []) as { period_start: string; period_end: string }[];
+    setSpan(subs.length ? { from: subs[subs.length - 1].period_start, to: subs[0].period_end } : null);
     if (p.error) setNote('Plans could not be loaded. Please refresh.');
     try { setCurrent((await billing({ action: 'entitlements' })).entitlements.plan); }
     catch (e) { setNote((e as Error).message); }
@@ -96,82 +102,74 @@ export default function Billing() {
 
   const paid = plans.filter((p) => Number(p.price_kes) > 0 && p.period_days);
   const free = plans.find((p) => p.code === 'free');
-  const best = [...paid].sort((m, n) => m.price_kes / (m.period_days ?? 1) - n.price_kes / (n.period_days ?? 1))[0]?.code;
+  const best = [...paid].sort((a, b) => perDay(a) - perDay(b))[0]?.code;
+  const shared = paid.length > 0 && paid.every((p) => features(p) === features(paid[0])) ? features(paid[0]) : '';
+  const active = span && current && current !== 'free' ? span : null;
+  const left = active ? Math.max(0, Math.ceil((Date.parse(active.to) - Date.now()) / 86400000)) : 0;
+  const share = active ? Math.min(100, Math.max(2, ((Date.parse(active.to) - Date.now()) / (Date.parse(active.to) - Date.parse(active.from))) * 100)) : 0;
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`hist bill ${theme === 'dark' ? 'is-dark' : 'is-light'}`}>
-      <header className="hist-head">
-        <div>
-          <p className="hist-eyebrow">Plans</p>
-          <h1>Choose how you study</h1>
-          <p className="hist-sub">
-            Questions the program solves exactly stay free and unlimited.
-            {free && ` Free AI help: ${free.limits.ai_units_day} units a day.`}
-            {current && !until && ` You are on the ${NAMES[current] ?? current} plan.`}
-          </p>
-        </div>
+    <div className={`pl ${theme === 'dark' ? 'is-dark' : 'is-light'}`}>
+      <header className="pl-head">
+        <h1>Plans</h1>
+        <p>
+          Exact solutions are always free and unlimited. Plans give you more AI help.
+          {free?.limits.ai_units_day != null && ` Free includes ${free.limits.ai_units_day} AI units a day.`}
+        </p>
       </header>
 
-      {until && current && current !== 'free' && (
-        <motion.section className="bill-active" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
-          <motion.div className="bill-seal" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.2 }}>
-            <Check size={26} strokeWidth={2.6} />
-          </motion.div>
-          <div className="bill-active-main">
-            <p className="hist-eyebrow">{fresh ? 'Payment confirmed' : 'Your plan'}</p>
-            <h2>{fresh ? `You're in. ${NAMES[current] ?? current} is active.` : `${NAMES[current] ?? current} plan`}</h2>
-            <p>Active until <strong>{new Date(until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</strong></p>
-            <div className="bill-time"><i style={{ width: `${Math.min(100, Math.max(2, ((Date.parse(until) - Date.now()) / (Date.parse(until) - Date.parse(since))) * 100))}%` }} /></div>
-            <small>{Math.max(0, Math.ceil((Date.parse(until) - Date.now()) / 86400000))} days left</small>
+      {note && <p className="pl-note" role="status">{note}</p>}
+
+      {active && (
+        <section className="pl-glass pl-member">
+          <div className="pl-member-name">
+            <h2>{NAMES[current] ?? current}</h2>
+            <p role="status">{fresh ? 'Payment received. Your plan is active.' : 'Your current plan'}</p>
           </div>
-          <button type="button" onClick={() => window.location.assign(window.location.pathname)}>Start solving</button>
-        </motion.section>
+          <div className="pl-member-time">
+            <p><span>Active until {date(active.to)}</span><span>{left} {left === 1 ? 'day' : 'days'} left</span></p>
+            <div className="pl-bar"><i style={{ width: `${share}%` }} /></div>
+          </div>
+          <button type="button" className="pl-btn" onClick={() => window.location.assign(window.location.pathname)}>Start solving</button>
+        </section>
       )}
 
-      {note && <p className="bill-note" role="status">{note}</p>}
-      {loading && <div className="hist-skeleton" aria-hidden="true"><i /><i /><i /></div>}
+      {loading && <p className="pl-quiet">Loading plans...</p>}
 
-      <div className="bill-grid">
+      <div className="pl-grid">
         {paid.map((p) => (
-          <article key={p.code} className="bill-card" data-featured={p.code === best}>
-            <div className="bill-face">
-              <span className="bill-tag">{until && p.code === current ? 'Your plan' : p.code === best ? 'Best value' : TAGS[p.code] ?? ''}</span>
-              <h2>{NAMES[p.code] ?? p.code}</h2>
-              <p className="bill-price"><em>KSh</em>{Number(p.price_kes).toLocaleString()}</p>
-              <p className="bill-term">
-                {p.period_days} days
-                {(p.period_days ?? 0) >= 90 && `, about KSh ${Math.round((p.price_kes / (p.period_days ?? 1)) * 30)} a month`}
-              </p>
-              <ul>
-                {p.limits.ai_units_day != null && <li><Check size={13} />{p.limits.ai_units_day} AI units a day</li>}
-                {p.limits.ai_units_month != null && <li><Check size={13} />{p.limits.ai_units_month} AI units a month</li>}
-                {p.limits.upload_mb != null && <li><Check size={13} />Uploads up to {p.limits.upload_mb} MB</li>}
-              </ul>
-              <button type="button" onClick={() => buy(p.code)} disabled={!!busy}>{busy === p.code ? 'Opening...' : until && p.code === current ? 'Add more time' : 'Upgrade'}</button>
+          <article key={p.code} className="pl-card" data-best={p.code === best}>
+            <div className="pl-face">
+              <div className="pl-title">
+                <h2>{NAMES[p.code] ?? p.code}</h2>
+                {p.code === best && <span>Best value</span>}
+              </div>
+              <p className="pl-price"><small>KSh</small>{Number(p.price_kes).toLocaleString()}</p>
+              <p className="pl-term">{p.period_days} days, KSh {Math.round(perDay(p))} a day</p>
+              {!shared && <p className="pl-term">{features(p)}</p>}
+              <button type="button" className="pl-btn" onClick={() => buy(p.code)} disabled={!!busy}>
+                {busy === p.code ? 'Opening...' : active && p.code === current ? 'Add more time' : `Get ${(NAMES[p.code] ?? p.code).toLowerCase()}`}
+              </button>
             </div>
           </article>
         ))}
       </div>
 
+      {shared && <p className="pl-quiet">Every paid plan includes {shared}. No automatic renewal.</p>}
+
       {payments.length > 0 && (
-        <section className="hist-group">
-          <h2>Your payments</h2>
-          <div className="hist-list">
-            {payments.map((t) => (
-              <div key={t.provider_ref} className="hist-row bill-pay">
-                <div>
-                  <p className="hist-q">{NAMES[t.plan_code] ?? t.plan_code}</p>
-                  <p className="hist-a">{new Date(t.created_at).toLocaleDateString()} | {t.provider_ref.slice(0, 14)}</p>
-                </div>
-                <div className="hist-meta">
-                  <span>KSh {Number(t.amount_kes).toLocaleString()}</span>
-                  <span className="hist-kind">{STATUS[t.status] ?? t.status}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+        <section className="pl-glass pl-history">
+          <h2>Payments</h2>
+          {payments.map((t) => (
+            <div key={t.provider_ref} className="pl-row">
+              <span>{NAMES[t.plan_code] ?? t.plan_code}</span>
+              <span>{date(t.created_at)}</span>
+              <span>{money(t.amount_kes)}</span>
+              <span>{STATUS[t.status] ?? t.status}</span>
+            </div>
+          ))}
         </section>
       )}
-    </motion.div>
+    </div>
   );
 }
