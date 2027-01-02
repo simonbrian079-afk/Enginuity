@@ -875,3 +875,15 @@
 .lab-main > .lab-graph-card { grid-column: 1 / -1; order: 4; }
 .lab-main > .lab-panel-bare { grid-column: 1 / -1; order: 5; }
 .lab-graph-note:empty { display: none; }
+
+/* phones: all lab tabs visible, and an option to enlarge the circuit drawing */
+.cs-zoom { display: none; }
+@media (max-width: 720px) {
+  nav.lab-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; overflow: visible; }
+  .lab-tabs .eng-lab-tab { justify-content: flex-start; min-width: 0; }
+  .lab-tabs .eng-lab-tab .lab-tab-text { display: flex; }
+  .lab-tabs .eng-lab-tab .lab-tab-text small { display: none; }
+  .cs-zoom { display: inline-flex; justify-self: start; align-self: flex-start; }
+  .cs-canvas.zoomed { overflow: auto; }
+  .cs-canvas.zoomed .cs-svg { width: 760px; max-width: none; touch-action: pan-x pan-y; }
+}

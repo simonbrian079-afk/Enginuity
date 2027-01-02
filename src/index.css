@@ -452,3 +452,9 @@ html.light .fe-chip[aria-selected='true'] { color: #8a6a14; }
 
 /* Powers rise above their line, and a sideways-scrolling box cuts whatever sticks out: give maths headroom */
 .eng-solution-workspace .overflow-x-auto:not(.rounded-xl):has(.katex) { padding-top: 0.6em; padding-bottom: 0.25em; }
+
+/* phones: every export button stays on screen */
+@media (max-width: 640px) {
+  .eng-solution-workspace .eng-topbar { flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 0.75rem; }
+  .eng-solution-workspace .eng-topbar > span, .eng-solution-workspace .eng-topbar > p, .eng-solution-workspace .eng-topbar > .w-px { display: none; }
+}

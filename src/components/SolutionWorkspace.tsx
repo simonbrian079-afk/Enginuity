@@ -1453,7 +1453,7 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
     >
       <style>{KATEX_GUARD_CSS}</style>
       {/* Top bar */}
-      <div className={`sticky top-0 z-20 px-6 py-3 flex items-center gap-3 border-b backdrop-blur-xl ${
+      <div className={`eng-topbar sticky top-0 z-20 px-6 py-3 flex items-center gap-3 border-b backdrop-blur-xl ${
         isDark ? 'bg-black/30 border-white/[0.07]' : 'bg-white/70 border-slate-200'
       }`}>
         <button
