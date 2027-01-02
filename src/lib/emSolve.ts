@@ -174,7 +174,10 @@ function line(q: string): SolveResult | null {
   if ((z0 === undefined || zl === undefined) && ohms.length === 2) {
     const pl = q.search(/\bload\b/i) >= 0 ? q.search(/\bload\b/i) : q.search(/terminat/i);
     const [a, b] = ohms;
-    const aIsLoad = pl >= 0 && Math.abs(a.at - pl) < Math.abs(b.at - pl);
+    // "50 ohm line terminated in 100 ohm": the load is the value written after "terminated in"
+    const end = /terminat\w*\s+(?:in|with|by)\b/i.exec(q);
+    const after = end ? ohms.find((o) => o.at > end.index && o.at - end.index < 30) : undefined;
+    const aIsLoad = after ? after === a : pl >= 0 && Math.abs(a.at - pl) < Math.abs(b.at - pl);
     zl = (aIsLoad ? a : b).v;
     z0 = (aIsLoad ? b : a).v;
   }
@@ -193,7 +196,7 @@ function line(q: string): SolveResult | null {
 /* ---------------------------- circuit extras ---------------------------- */
 
 function pfCorrection(q: string): SolveResult | null {
-  if (!/power factor (?:correction|improve|improvement)|improve the power factor|raise the power factor|correct the power factor/i.test(q)) return null;
+  if (!/power factor (?:correction|improve|improvement)|improve the power factor|raise the power factor|correct the power factor|power factor.*\bto be (?:corrected|improved|raised)/i.test(q)) return null;
   const P = withUnit(q, 'W')[0], V = withUnit(q, 'V')[0], f = withUnit(q, 'Hz')[0] ?? 50;
   const pf = [...q.matchAll(/(0?\.\d+)/g)].map((m) => Number(m[1])).filter((x) => x > 0 && x <= 1);
   if (P === undefined || V === undefined || pf.length < 2) return null;
