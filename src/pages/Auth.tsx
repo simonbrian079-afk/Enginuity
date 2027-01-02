@@ -4,6 +4,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import EnginuityMark from '../components/EnginuityMark';
+import { TERMS_VERSION } from '../lib/terms';
 
 type Mode = 'signin' | 'signup';
 
@@ -409,6 +410,7 @@ export default function Auth() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -427,6 +429,7 @@ export default function Auth() {
   };
 
   const social = async (provider: 'google' | 'apple') => {
+    if (mode === 'signup' && !agreed) { setError('Tick the box to accept the terms first.'); return; }
     setError(null);
     setInfo(null);
     const { error: err } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } });
@@ -450,7 +453,8 @@ export default function Auth() {
       setSubmitting(false);
       return;
     }
-    if (mode === 'signup' && !trimmedName) {
+    if (mode === 'signup' && !agreed) { setError('Tick the box to accept the terms first.'); setSubmitting(false); return; }
+if (mode === 'signup' && !trimmedName) {
       setError('Enter your name.');
       setSubmitting(false);
       return;
@@ -459,7 +463,7 @@ export default function Auth() {
     const result =
       mode === 'signin'
         ? await signIn(trimmedEmail, password)
-        : await signUp(trimmedEmail, password, trimmedName);
+        : await signUp(trimmedEmail, password, trimmedName, TERMS_VERSION);
 
     if (result.error) {
       setError(result.error);
@@ -631,7 +635,13 @@ export default function Auth() {
             </p>
           )}
 
-          <button className="ea-submit" type="submit" disabled={submitting}>
+          {mode === 'signup' && (
+            <label className="ea-agree">
+              <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setError(null); }} />
+              <span>I agree to the <a href="/?page=terms" target="_blank" rel="noreferrer">Terms of Service</a> and <a href="/?page=terms#privacy" target="_blank" rel="noreferrer">Privacy Notice</a>.</span>
+            </label>
+          )}
+<button className="ea-submit" type="submit" disabled={submitting}>
             {submitting ? 'One moment' : mode === 'signin' ? 'Log in' : 'Create account'}
           </button>
 
@@ -659,10 +669,12 @@ export default function Auth() {
             </button>
           </div>
 
-          <p className="ea-legal">
-            By continuing, you agree to Enginuity&apos;s <a href="#">Terms of Service</a> and{' '}
-            <a href="#">Privacy Policy</a>.
-          </p>
+          {mode === 'signin' && (
+            <p className="ea-legal">
+              By continuing, you agree to Enginuity&apos;s <a href="/?page=terms" target="_blank" rel="noreferrer">Terms of Service</a> and{' '}
+              <a href="/?page=terms#privacy" target="_blank" rel="noreferrer">Privacy Notice</a>.
+            </p>
+          )}
         </form>
       </main>
 
@@ -918,7 +930,8 @@ export default function Auth() {
         .ea-legal a { color: #8f8f8a; text-decoration: none; }
         .ea-legal a:hover { color: #e9c46e; }
 
-        .ea-tab:focus-visible,
+        .ea-agree { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; font-size: 12.5px; line-height: 1.5; color: #b9b8b1; cursor: pointer; } .ea-agree input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: #e9c46e; flex: none; } .ea-agree a { color: #e9c46e; }
+.ea-tab:focus-visible,
         .ea-submit:focus-visible,
         .ea-eye:focus-visible,
         .ea-social-btn:focus-visible,

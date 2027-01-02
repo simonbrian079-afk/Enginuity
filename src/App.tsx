@@ -8,6 +8,7 @@ import Sidebar from './components/Sidebar';
 import PulseLoader from './components/.PulseLoader';
 import AskEnginuity from './pages/AskEnginuity';
 import Auth from './pages/Auth';
+import Terms from './pages/Terms';
 import { ThemeProvider, useTheme } from './lib/theme';
 import { AuthProvider, useAuth } from './lib/auth';
 import type { PipelineResult } from './lib/pipeline';
@@ -110,6 +111,7 @@ function AppInner() {
 }
 
 export default function App() {
+  if (new URLSearchParams(window.location.search).get('page') === 'terms') return <Terms />;
   return (
     <ThemeProvider>
       <AuthProvider>
