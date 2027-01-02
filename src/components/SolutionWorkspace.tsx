@@ -122,8 +122,8 @@ function stripBoxed(latex: string): { math: string; boxed: boolean } {
   return { math: out, boxed };
 }
 
-// ── Look: handwriting for labels, ink colour for equations ──
-const HAND = "'Caveat', 'Segoe Script', 'Bradley Hand', cursive";
+// ── Look: plain labels, ink colour for equations ──
+const HAND = 'inherit'; // section labels use the page font
 
 function useHandFont() {
   useEffect(() => {
@@ -969,7 +969,7 @@ function DiagramFigures({ diagrams, isDark }: { diagrams?: SolveDiagram[]; isDar
     <div className="space-y-9">
       {shown.map((d, i) => (
         <figure key={i}>
-          <figcaption className={`text-xs uppercase tracking-[0.18em] mb-4 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+          <figcaption className={`text-sm font-medium mb-4 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
             {d.title}
           </figcaption>
           <div className={isDark ? 'text-slate-200' : 'text-slate-800'} dangerouslySetInnerHTML={{ __html: d.svg }} />
@@ -1855,12 +1855,12 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
           <div className="mt-2">
             <button
               onClick={() => setShowAnalysis(prev => !prev)}
-              className={`flex items-center gap-2 text-xs font-medium uppercase tracking-widest px-1 py-2 transition-colors ${
+              className={`flex items-center gap-2 text-xs font-medium px-1 py-2 transition-colors ${
                 isDark ? 'text-slate-600 hover:text-slate-400' : 'text-slate-400 hover:text-slate-600'
               }`}
             >
               <Cpu size={12} />
-              View Detailed Analysis
+              Detailed analysis
               <motion.div
                 animate={{ rotate: showAnalysis ? 180 : 0 }}
                 transition={{ duration: 0.2 }}

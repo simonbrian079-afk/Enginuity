@@ -1,6 +1,7 @@
 // Standard control, electronics, machines and communications questions, solved by formula.
 // Every engine needs all its values; if one is missing it stays quiet rather than guessing.
 import { done } from './engSolve';
+import { asksMore } from './asksMore';
 import type { SolveResult } from './supabase';
 
 const n = (x: number) => String(Number(x.toPrecision(6)));
@@ -170,7 +171,7 @@ function electronics(q: string): SolveResult | null {
       `**3. Zener current:** $I_Z = I_S - I_L = ${n(iz * 1000)}$ mA`,
     ], `I_Z = ${n(iz * 1000)}\\,\\text{mA}`, 'The zener takes whatever current the load does not.');
   }
-  if (/\b555\b/.test(q) && /astable/i.test(q)) {
+  if (/\b555\b/.test(q) && /astable/i.test(q) && !/diode/i.test(q)) {
     const r1 = read(q, 'R1|R_1|RA|R_A', OHM), r2 = read(q, 'R2|R_2|RB|R_B', OHM), C = read(q, 'C1?', 'F');
     if (!r1 || !r2 || !C) return null;
     const hi = Math.LN2 * (r1 + r2) * C, lo = Math.LN2 * r2 * C, f = 1 / (hi + lo), D = (100 * hi) / (hi + lo);
@@ -303,7 +304,7 @@ export function solveCore(query: string): SolveResult | null {
   if (q.length > 500) return null;
   for (const run of [steadyState, gainRange, comms, electronics, machines, basics, everyday, laplaceTable]) {
     const r = run(q);
-    if (r) return r;
+    if (r) return asksMore(q, r.answer) ? null : r;
   }
   return null;
 }
