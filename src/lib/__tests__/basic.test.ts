@@ -32,6 +32,15 @@ describe('basic engines', () => {
       expect(solveBasics(q), q).toBeNull();
   });
 });
+describe('no half answers', () => {
+  it.each([
+    'Three resistors of 10 ohm, 20 ohm and 30 ohm are connected in parallel across 60 V. Find the power dissipated in each',
+    'A series RL circuit has R = 30 ohm and XL = 40 ohm across 250 V. Find the reactive power',
+    'Find the energy stored in a 100 uF capacitor charged to 50 V after it is disconnected and connected to another capacitor',
+    'A 230 V 50 Hz supply feeds a 100 mH inductor. Find the inductive reactance, current and instantaneous current equation',
+    'A transformer is rated 10 kVA, 2200/220 V. Find the full load secondary current and the output power',
+  ])('%s', (q) => expect(solveBasics(q)).toBeNull());
+});
 describe('fixed answers', () => {
   it('load after "terminated in" gives a positive reflection coefficient', () => {
     expect(solveEM('Find the reflection coefficient and VSWR for a 50 ohm line terminated in 100 ohm')!.answer).toMatch(/Γ = 0\.3333, VSWR = 2/);

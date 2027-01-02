@@ -1,6 +1,7 @@
 // First- and second-year staples: DC and AC circuits, power, machines, gain and lines.
 // Each one needs every value it uses; otherwise it stays quiet.
 import { done } from './engSolve';
+import { asksMore } from './asksMore';
 import type { SolveResult } from './supabase';
 
 const n = (x: number) => String(Number(x.toPrecision(6)));
@@ -167,7 +168,7 @@ export function solveBasics(query: string): SolveResult | null {
   if (q.length > 400) return null;
   for (const run of [resistors, divider, stored, reactance, seriesRL, sine, power, maxPower, transformerCurrents, dcMachine, gains, lines]) {
     const r = run(q);
-    if (r) return r;
+    if (r) return asksMore(q, r.answer) ? null : r;
   }
   return null;
 }
