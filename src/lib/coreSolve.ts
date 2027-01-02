@@ -1,6 +1,6 @@
 // Standard control, electronics, machines and communications questions, solved by formula.
 // Every engine needs all its values; if one is missing it stays quiet rather than guessing.
-import { done } from './engSolve';
+import { done, ratio, roots } from './engSolve';
 import { asksMore } from './asksMore';
 import type { SolveResult } from './supabase';
 
@@ -44,6 +44,36 @@ function atOrigin(t: string): [number, number] | null {
     rest = rest.slice(m[0].length);
   }
   return [type, value];
+}
+
+/** Step or impulse response by partial fractions, for distinct real poles. */
+function timeResponse(q: string): SolveResult | null {
+  const kind = /\b(step|impulse) response\b/i.exec(q)?.[1].toLowerCase();
+  if (!kind || /closed|feedback|overshoot|settling|rise|peak|ramp|magnitude|amplitude/i.test(q)) return null;
+  const G = ratio(q, 'G');
+  if (!G || G.num.length >= G.den.length) return null;
+  const value = (p: number[], x: number) => p.reduce((s, c) => s * x + c, 0);
+  const slope = G.den.slice(0, -1).map((c, i) => c * (G.den.length - 1 - i));
+  const found = roots(G.den);
+  if (found.some(([re, im]) => Math.abs(im) > 1e-6 || Math.abs(re) < 1e-9)) return null;
+  const poles = found.map(([re]) => re).sort((a, b) => b - a);
+  if (poles.some((p, i) => i && Math.abs(p - poles[i - 1]) < 1e-4)) return null;
+  const step = kind === 'step';
+  const terms: [number, number][] = poles.map((p) => [value(G.num, p) / (value(slope, p) * (step ? p : 1)), p]);
+  const dc = step ? value(G.num, 0) / value(G.den, 0) : 0;
+  const size = (c: number) => n(Math.abs(c));
+  let y = dc ? n(dc) : '';
+  for (const [c, p] of terms) {
+    if (Math.abs(c) < 1e-9) continue;
+    const k = size(c) === '1' ? '' : size(c), r = n(p) === '1' ? '' : n(p) === '-1' ? '-' : n(p);
+    y += `${y ? (c < 0 ? ' - ' : ' + ') : c < 0 ? '-' : ''}${k}e^{${r}t}`;
+  }
+  const parts = terms.map(([c, p]) => `\\dfrac{${n(c)}}{s ${p < 0 ? '+' : '-'} ${n(Math.abs(p))}}`);
+  return answer(`y(t) = ${y.replace(/[{}]/g, '')}`, [
+    `**1. Output:** $Y(s) = ${step ? '\\dfrac{G(s)}{s}' : 'G(s)'}$, since the input is a unit ${kind}.`,
+    `**2. Partial fractions:** $Y(s) = ${[...(dc ? [`\\dfrac{${n(dc)}}{s}`] : []), ...parts].join(' + ').replace(/\+ \\dfrac\{-/g, '- \\dfrac{')}$`,
+    `**3. Inverse Laplace**, term by term, for $t \\ge 0$.`,
+  ], `y(t) = ${y}`, poles.every((p) => p < 0) ? (step ? `The output settles at ${n(dc)}.` : 'The response dies away to zero.') : 'A positive pole makes the output grow without limit.');
 }
 
 function steadyState(q: string): SolveResult | null {
@@ -302,7 +332,7 @@ function laplaceTable(q: string): SolveResult | null {
 export function solveCore(query: string): SolveResult | null {
   const q = query.trim();
   if (q.length > 500) return null;
-  for (const run of [steadyState, gainRange, comms, electronics, machines, basics, everyday, laplaceTable]) {
+  for (const run of [timeResponse, steadyState, gainRange, comms, electronics, machines, basics, everyday, laplaceTable]) {
     const r = run(q);
     if (r) return asksMore(q, r.answer) ? null : r;
   }

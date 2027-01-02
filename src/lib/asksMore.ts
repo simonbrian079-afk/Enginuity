@@ -15,3 +15,18 @@ export function asksMore(question: string, answer: string): boolean {
   const request = /\b(?:find|calculate|determine|compute|obtain|what)\b[\s\S]*/i.exec(question)?.[0] ?? question;
   return ALWAYS.test(question) || NEEDS.some(([asked, answered]) => asked.test(request) && !answered.test(answer));
 }
+
+/* Quantities the older engines are known to leave out */
+const OLDER: [asked: RegExp, answered: RegExp][] = [
+  [/\b(?:step|impulse|ramp) response\b/i, /y\(t\)/],
+  [/\bzeros?\b(?![\s-](?:state|input|order))/i, /\bzeros?\b/i],
+  [/rise time/i, /\btr =/],
+  [/input impedance/i, /\bZin\b/],
+  [/velocity (?:after|at) /i, /\bafter\b/],
+  [/surface resistance/i, /\bRs\b/],
+  [/\band (?:the )?power\b/i, /\bP\w* =/],
+];
+export function leavesOut(question: string, answer: string): boolean {
+  const request = /\b(?:find|calculate|determine|compute|obtain|what)\b[\s\S]*/i.exec(question)?.[0] ?? question;
+  return OLDER.some(([asked, answered]) => asked.test(request) && !answered.test(answer));
+}

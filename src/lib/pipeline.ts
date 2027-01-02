@@ -17,6 +17,7 @@ import { solveLinearAlgebra } from './linalgSolve';
 import { solveODE } from './odeSolve';
 import { solveCore } from './coreSolve';
 import { solveBasics } from './basicSolve';
+import { leavesOut } from './asksMore';
 import { chunkQuestions } from './textChunks';
 import { solveEM } from './emSolve';
 import { solvePhysics } from './physSolve';
@@ -374,16 +375,16 @@ export async function runTextPipeline(
     const basic = solveBasics(query);
     if (basic) return { model, solution: basic };
     const engineering = solveEngineering(query);
-    if (engineering) return { model, solution: engineering };
+    if (engineering && !leavesOut(query, engineering.answer)) return { model, solution: engineering };
     // Coulomb, fields, capacitors, solenoids, Lorentz force, Faraday, waves, transmission lines, power-factor correction, RMS values
     const em = solveEM(query);
-    if (em) return { model, solution: em };
+    if (em && !leavesOut(query, em.answer)) return { model, solution: em };
     // Numerical methods named in the question (Simpson, Romberg, Euler, Runge–Kutta, Gauss, interpolation): worked with every table
     const numerical = solveNumerical(query);
     if (numerical) return { model, solution: numerical };
     // Statistics, thermodynamics, fluids, mechanics and materials: standard formulas, solved exactly, no model call
     const physics = solvePhysics(query);
-    if (physics) return { model, solution: physics };
+    if (physics && !leavesOut(query, physics.answer)) return { model, solution: physics };
     // Roots of equations (Newton–Raphson, bisection, secant): the headline answer is the last row of the table shown
     const roots = solveRoots(query);
     if (roots) return { model, solution: roots };

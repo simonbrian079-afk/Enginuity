@@ -385,7 +385,7 @@ function product(text: string): Poly | null {
   return out;
 }
 
-function ratio(q: string, name: 'G' | 'H'): { num: Poly; den: Poly } | null {
+export function ratio(q: string, name: 'G' | 'H'): { num: Poly; den: Poly } | null {
   const m = new RegExp(`${name}\\s*(?:\\(\\s*s\\s*\\))?\\s*=\\s*(.+?)(?=\\s*(?:,|;|\\.(?!\\d)|\\?|$|\\b(?:and|with|in|find|determine|what|where|for)\\b|[GH]\\s*\\(\\s*s))`, 'i').exec(q);
   if (!m) return null;
   let depth = 0, cut = -1;
@@ -494,6 +494,10 @@ function control(q: string): SolveResult | null {
     const w = Math.sqrt(den[2] / den[0]), z = den[1] / den[0] / (2 * w);
     extraText = `zeta = ${g(z)}, wn = ${g(w)} rad/s. `;
     extraTex = `\\zeta = ${g(z)},\\quad \\omega_n = ${g(w)}\\,\\text{rad/s},\\quad `;
+  }
+  if (/\bzeros?\b/i.test(q)) {
+    extraText += zeros.length ? `Zeros: ${zeros.map(cx).join(', ')}. ` : 'No finite zeros. ';
+    extraTex += zeros.length ? `\\text{zeros: } s = ${zeros.map(cx).join(',\\ ')},\\quad ` : '\\text{no finite zeros},\\quad ';
   }
   const result = done(`${extraText}${verdict}. Poles: ${pr.map(cx).join(', ')}`, steps, `${extraTex}\\text{${verdict}},\\quad s = ${pr.map(cx).join(',\\ ')}`,
     stable ? 'Every pole has a negative real part, so any disturbance dies away and the output settles.' : marginal ? 'A pole sits on the imaginary axis, so the output does not die away.' : 'At least one pole has a positive real part, so the response grows without limit.');
