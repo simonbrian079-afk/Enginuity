@@ -227,10 +227,55 @@ function basics(q: string): SolveResult | null {
   return null;
 }
 
+function everyday(q: string): SolveResult | null {
+  if (/time constant/i.test(q) && /\b(RC|RL)\b/.test(q) && !/parallel|series with|\bR[12]\b|two/i.test(q)) {
+    const R = only(q, OHM), C = only(q, 'F'), L = only(q, 'H');
+    if (!R || (!C && !L) || (C && L)) return null;
+    const tau = C ? R * C : L! / R;
+    return answer(`τ = ${n(tau)} s`, [
+      `**Formula:** $\\tau = ${C ? 'RC' : 'L/R'} = ${n(tau)}$ s`,
+      `**Settling:** about $5\\tau = ${n(5 * tau)}$ s to finish charging or decaying.`,
+    ], `\\tau = ${n(tau)}\\,\\text{s}`, 'After one time constant the change is about 63% complete.');
+  }
+  if (/\b(BJT|transistor)\b/i.test(q) && /collector current/i.test(q) && !/biased?\b|V_?CC|resistor|saturat/i.test(q)) {
+    const beta = new RegExp(`(?:beta|β|h_?FE)\\s*(?:=|is|of)?\\s*${NUM}`, 'i').exec(q), ib = read(q, 'base current|I_?B', 'A');
+    if (!beta || ib === undefined) return null;
+    const ic = Number(beta[1]) * ib, ie = ic + ib;
+    return answer(`Ic = ${n(ic * 1000)} mA, Ie = ${n(ie * 1000)} mA`, [
+      `**1. Collector current:** $I_C = \\beta I_B = ${n(ic * 1000)}$ mA`,
+      `**2. Emitter current:** $I_E = I_C + I_B = ${n(ie * 1000)}$ mA`,
+    ], `I_C = ${n(ic * 1000)}\\,\\text{mA},\\quad I_E = ${n(ie * 1000)}\\,\\text{mA}`, 'This assumes the transistor is in its active region.');
+  }
+  if (/power factor/i.test(q) && !/correct|improve|capacitor|raise/i.test(q)) {
+    const P = only(q, 'W'), Q = only(q, '(?:VAR|VAr|var)');
+    if (!P || Q === undefined) return null;
+    const S = Math.hypot(P, Q), pf = P / S;
+    return answer(`power factor = ${n(pf)}, S = ${n(S)} VA`, [
+      `**1. Apparent power:** $S = \\sqrt{P^2 + Q^2} = ${n(S)}$ VA`,
+      `**2. Power factor:** $\\text{pf} = \\dfrac{P}{S} = ${n(pf)}$`,
+    ], `\\text{pf} = ${n(pf)},\\quad S = ${n(S)}\\,\\text{VA}`, 'Lagging for an inductive load, leading for a capacitive one.');
+  }
+  if (/induction/i.test(q) && /rotor (?:current )?frequency/i.test(q) && !/torque|power|loss/i.test(q)) {
+    const P = /(\d+)[\s-]*poles?\b/i.exec(q), f = only(q, 'Hz');
+    const pct = /slip\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*%/i.exec(q), rpm = only(q, '(?:rpm|r/min)');
+    if (!P || !f) return null;
+    const ns = (120 * f) / Number(P[1]);
+    const s = pct ? Number(pct[1]) / 100 : rpm !== undefined ? (ns - rpm) / ns : undefined;
+    if (s === undefined || s < 0 || s > 1) return null;
+    const N = ns * (1 - s);
+    return answer(`Ns = ${n(ns)} rpm, rotor speed = ${n(N)} rpm, slip = ${n(100 * s)}%, rotor frequency = ${n(s * f)} Hz`, [
+      `**1. Synchronous speed:** $N_s = \\dfrac{120f}{P} = ${n(ns)}$ rpm`,
+      `**2. Rotor speed:** $N = N_s(1 - s) = ${n(N)}$ rpm, with $s = ${n(s)}$`,
+      `**3. Rotor frequency:** $f_r = sf = ${n(s * f)}$ Hz`,
+    ], `N = ${n(N)}\\,\\text{rpm},\\quad f_r = ${n(s * f)}\\,\\text{Hz}`, 'Rotor currents alternate at the slip frequency.');
+  }
+  return null;
+}
+
 export function solveCore(query: string): SolveResult | null {
   const q = query.trim();
   if (q.length > 500) return null;
-  for (const run of [steadyState, gainRange, comms, electronics, machines, basics]) {
+  for (const run of [steadyState, gainRange, comms, electronics, machines, basics, everyday]) {
     const r = run(q);
     if (r) return r;
   }
