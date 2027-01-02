@@ -24,6 +24,11 @@ const cases: [string, string][] = [
   ['A BJT has beta = 100 and base current 20 uA. Find the collector current and emitter current', 'Ic = 2 mA, Ie = 2.02 mA'],
   ['Find the power factor of a load drawing 4 kW and 3 kVAR', 'power factor = 0.8, S = 5000 VA'],
   ['A 4 pole, 50 Hz induction motor has a slip of 4%. Find the rotor speed and rotor frequency', 'Ns = 1500 rpm, rotor speed = 1440 rpm, slip = 4%, rotor frequency = 2 Hz'],
+  ['Find the Laplace transform of e^(-2t) sin 3t', 'F(s) = 3/((s + 2)^2 + 9)'],
+  ['Find the Laplace transform of e^(-t) cos 2t', 'F(s) = (s + 1)/((s + 1)^2 + 4)'],
+  ['Find the Laplace transform of 5 cos 4t', 'F(s) = 5s/(s^2 + 16)'],
+  ['Find the Laplace transform of t^2 e^(3t)', 'F(s) = 2/((s - 3)^3)'],
+  ['Find the Laplace transform of t^3', 'F(s) = 6/s^4'],
   ['A synchronous generator has 6 poles and runs at 1000 rpm. Find the frequency', 'f = 50 Hz'],
   ['A transformer has output power 9 kW, iron loss 200 W and copper loss 300 W. Find the efficiency', 'Efficiency = 94.7368%'],
 ];
