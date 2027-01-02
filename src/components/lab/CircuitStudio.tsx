@@ -308,6 +308,7 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
   const history = useRef<Doc[]>([]);
   const [settings, setSettings] = useState<Settings>(initial.settings);
   const [tool, setTool] = useState<Tool>('select');
+  const [zoomed, setZoomed] = useState(false); // phones only: a larger drawing you can swipe across
   const [sel, setSel] = useState<Selection>(null);
   const [wireFrom, setWireFrom] = useState<string | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
@@ -710,7 +711,8 @@ export function CircuitStudio({ onSolve }: { onSolve?: (query: string, result: P
       )}
 
       <div className="cs-main">
-        <div className="cs-canvas" tabIndex={0}>
+        <button type="button" className="lab-btn cs-zoom" aria-pressed={zoomed} onClick={() => setZoomed((z) => !z)}>{zoomed ? 'Fit to screen' : 'Enlarge drawing'}</button>
+        <div className={`cs-canvas${zoomed ? ' zoomed' : ''}`} tabIndex={0}>
           <svg
             ref={svgRef}
             className={`cs-svg${activeItem ? ' placing' : ''}${wireFrom ? ' wiring' : ''}`}
