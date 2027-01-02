@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/theme';
 import '../styles/billing.css';
+import { TERMS_VERSION } from '../lib/terms';
 
 interface Plan { code: string; period_days: number | null; price_kes: number; limits: Record<string, number> }
 interface Payment { provider_ref: string; plan_code: string; amount_kes: number; status: string; created_at: string }
@@ -41,6 +42,7 @@ export default function Billing() {
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
+  const [agreed, setAgreed] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase) { setLoading(false); return; }
@@ -89,10 +91,13 @@ export default function Billing() {
   }, [load]);
 
   const buy = async (code: string) => {
+    if (!agreed) { setNote('Tick the box below the plans to accept the terms first.'); return; }
     setBusy(code);
     setNote('');
     try {
-      const { url } = await billing({ action: 'checkout', plan: code });
+      const accepted = await supabase.auth.updateUser({ data: { terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() } });
+      if (accepted.error) throw new Error('Could not record your acceptance. Please try again.');
+const { url } = await billing({ action: 'checkout', plan: code });
       window.location.assign(url);
     } catch (e) {
       setNote((e as Error).message);
@@ -157,7 +162,12 @@ export default function Billing() {
 
       {shared && <p className="pl-quiet">Every paid plan includes {shared}. No automatic renewal.</p>}
 
-      {payments.length > 0 && (
+      <label className="pl-agree">
+        <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setNote(''); }} />
+        <span>I agree to the <a href="/?page=terms" target="_blank" rel="noreferrer">Terms of Service, refund rules and Privacy Notice</a>.</span>
+      </label>
+
+{payments.length > 0 && (
         <section className="pl-glass pl-history">
           <h2>Payments</h2>
           {payments.map((t) => (

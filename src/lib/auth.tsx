@@ -10,7 +10,7 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<AuthResult>;
-  signUp: (email: string, password: string, fullName?: string) => Promise<AuthResult>;
+  signUp: (email: string, password: string, fullName?: string, termsVersion?: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
 }
 
@@ -41,11 +41,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error?.message ?? null };
   };
 
-  const signUp = async (email: string, password: string, fullName?: string): Promise<AuthResult> => {
+  const signUp = async (email: string, password: string, fullName?: string, termsVersion?: string): Promise<AuthResult> => {
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: fullName ? { data: { full_name: fullName } } : undefined,
+      options: { data: { full_name: fullName, ...(termsVersion ? { terms_version: termsVersion, terms_accepted_at: new Date().toISOString() } : {}) } },
     });
     return { error: error?.message ?? null };
   };
