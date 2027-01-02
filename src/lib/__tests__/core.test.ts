@@ -20,6 +20,10 @@ const cases: [string, string][] = [
   ['A DC shunt motor is supplied at 220 V, armature current 20 A, armature resistance 0.5 ohm. Find the back emf', 'Eb = 210 V'],
   ['Find the resolution of a 10-bit ADC with a 5 V reference', 'Resolution = 4.88281 mV'],
   ['Find the wavelength of a radio signal at 100 MHz', 'Wavelength = 3 m'],
+  ['Find the time constant of an RC circuit with R = 10 kohm and C = 100 uF', 'τ = 1 s'],
+  ['A BJT has beta = 100 and base current 20 uA. Find the collector current and emitter current', 'Ic = 2 mA, Ie = 2.02 mA'],
+  ['Find the power factor of a load drawing 4 kW and 3 kVAR', 'power factor = 0.8, S = 5000 VA'],
+  ['A 4 pole, 50 Hz induction motor has a slip of 4%. Find the rotor speed and rotor frequency', 'Ns = 1500 rpm, rotor speed = 1440 rpm, slip = 4%, rotor frequency = 2 Hz'],
   ['A synchronous generator has 6 poles and runs at 1000 rpm. Find the frequency', 'f = 50 Hz'],
   ['A transformer has output power 9 kW, iron loss 200 W and copper loss 300 W. Find the efficiency', 'Efficiency = 94.7368%'],
 ];
