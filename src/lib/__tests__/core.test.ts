@@ -29,6 +29,8 @@ const cases: [string, string][] = [
   ['Find the Laplace transform of 5 cos 4t', 'F(s) = 5s/(s^2 + 16)'],
   ['Find the Laplace transform of t^2 e^(3t)', 'F(s) = 2/((s - 3)^3)'],
   ['Find the Laplace transform of t^3', 'F(s) = 6/s^4'],
+  ['Find the step response of G(s) = 10/(s^2+3s+2)', 'y(t) = 5 - 10e^-t + 5e^-2t'],
+  ['Find the unit impulse response of G(s) = 1/(s+3)', 'y(t) = e^-3t'],
   ['A synchronous generator has 6 poles and runs at 1000 rpm. Find the frequency', 'f = 50 Hz'],
   ['A transformer has output power 9 kW, iron loss 200 W and copper loss 300 W. Find the efficiency', 'Efficiency = 94.7368%'],
 ];
@@ -61,4 +63,21 @@ describe('forced differential equations', () => {
   it('cosine with damping', () => check("y' + y = 2cos(3x), y(0)=0", 0, 1, 1, (x) => 2 * Math.cos(3 * x)));
   it('sine resonance', () => expect(solveODE("y'' + y = sin x, y(0)=0, y'(0)=0")!.answer).toBe('y(x) = 0.5sin(x) - 0.5xcos(x)'));
   it('exponential resonance', () => expect(solveODE("y' - y = e^x, y(0)=0")!.answer).toBe('y(x) = xe^x'));
+});
+
+import { leavesOut } from '../asksMore';
+import { solveEngineering } from '../engSolve';
+import { solvePhysics } from '../physSolve';
+
+describe('older engines', () => {
+  it('never reads an acceleration as a speed', () => {
+    const r = solvePhysics('A 2 kg block accelerates at 3 m/s^2. Find the force and the power after 4 s');
+    expect(r?.answer ?? '').not.toContain('u = -9');
+  });
+  it('lists zeros when asked', () => expect(solveEngineering('Find the zeros and poles of G(s) = (s+4)/(s^2+2s+5)')!.answer).toMatch(/^Zeros: -4\./));
+  it('knows what was left out', () => {
+    expect(leavesOut('Find the peak overshoot and rise time', '%OS = 16.3%, tp = 0.36 s')).toBe(true);
+    expect(leavesOut('Find the input impedance of the line', 'Γ = 0.3333, VSWR = 2')).toBe(true);
+    expect(leavesOut('Find the poles of G(s)', 'Stable. Poles: -1')).toBe(false);
+  });
 });

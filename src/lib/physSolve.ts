@@ -32,7 +32,7 @@ const prep = (q: string) => q.replace(/\u00B7/g, '·').replace(/\s+/g, ' ').repl
 interface Hit { v: number; raw: number; unit: string; at: number; end: number }
 function all(q: string, table: Table): Hit[] {
   const units = Object.keys(table).sort((a, b) => b.length - a.length).map(esc).join('|');
-  const re = new RegExp(`${NUMRE}\\s*(${units})(?![A-Za-z0-9²³]|\\s?/\\s?[A-Za-z])`, 'g');
+  const re = new RegExp(`${NUMRE}\\s*(${units})(?![A-Za-z0-9²³^]|\\s?/\\s?[A-Za-z])`, 'g');
   return [...q.matchAll(re)].map((m) => ({ raw: Number(m[1]), unit: m[2], v: Number(m[1]) * table[m[2]], at: m.index ?? 0, end: (m.index ?? 0) + m[0].length }));
 }
 /** The number-with-unit closest to a label: just after it ("diameter of 50 mm", "d = 50 mm") or just before it ("50 mm diameter"). */
