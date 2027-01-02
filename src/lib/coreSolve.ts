@@ -211,10 +211,26 @@ function machines(q: string): SolveResult | null {
   return null;
 }
 
+function basics(q: string): SolveResult | null {
+  if (/\bADC\b|analog[\s-]to[\s-]digital/i.test(q) && /resolution|step size/i.test(q)) {
+    const bits = /(\d+)[\s-]*bits?\b/i.exec(q), ref = only(q, 'V');
+    if (!bits || !ref || Number(bits[1]) > 32) return null;
+    const levels = 2 ** Number(bits[1]), step = ref / levels;
+    return answer(`Resolution = ${n(step * 1000)} mV`, [`**Formula:** $\\Delta = \\dfrac{V_{ref}}{2^n} = \\dfrac{${n(ref)}}{${levels}} = ${n(step * 1000)}$ mV`], `\\Delta = ${n(step * 1000)}\\,\\text{mV}`, 'Some books divide by 2^n − 1 instead; use your course convention.');
+  }
+  if (/wavelength/i.test(q) && /antenna|radio|electromagnetic|carrier|signal/i.test(q) && !/medium|cable|line|permittivity|velocity|dipole/i.test(q)) {
+    const fr = only(q, 'Hz');
+    if (!fr) return null;
+    const l = 3e8 / fr;
+    return answer(`Wavelength = ${n(l)} m`, [`**Formula:** $\\lambda = \\dfrac{c}{f} = \\dfrac{3\\times10^8}{${n(fr)}} = ${n(l)}$ m`], `\\lambda = ${n(l)}\\,\\text{m}`, 'This uses c = 3×10^8 m/s in free space.');
+  }
+  return null;
+}
+
 export function solveCore(query: string): SolveResult | null {
   const q = query.trim();
   if (q.length > 500) return null;
-  for (const run of [steadyState, gainRange, comms, electronics, machines]) {
+  for (const run of [steadyState, gainRange, comms, electronics, machines, basics]) {
     const r = run(q);
     if (r) return r;
   }

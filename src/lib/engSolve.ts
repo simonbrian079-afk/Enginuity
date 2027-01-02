@@ -1,6 +1,7 @@
 // Exact engines for common electronics, power and control questions. Each one reads the numbers it needs from the
 // question, solves with the standard formulas, and shows the working. If a number is missing it says nothing and
 // the question carries on to the rest of the pipeline.
+import { poleDiagram } from './poleDiagram';
 import type { SolveResult } from './supabase';
 
 /* ---------------------------- reading numbers ---------------------------- */
@@ -469,23 +470,27 @@ function control(q: string): SolveResult | null {
     if (found.length === 1) den = parsePoly(found[0]);
   }
   if (!den || den.length < 2 || den[0] === 0) return null;
-  const steps = [`Given: ${num ? `$G(s) = \\dfrac{${polyTex(num)}}{${polyTex(den)}}$` : `the characteristic equation $${polyTex(den)} = 0$`}.`];
   const pr = roots(den);
-  steps.push(`The poles are the roots of the denominator: ${pr.map((r) => `$s = ${cx(r)}$`).join(', ')}.`);
-  if (num && num.length > 1) steps.push(`The zeros are the roots of the numerator: ${roots(num).map((r) => `$s = ${cx(r)}$`).join(', ')}.`);
+  const zeros = num && num.length > 1 ? roots(num) : [];
   const stable = pr.every((r) => r[0] < -1e-9), marginal = !stable && pr.every((r) => r[0] <= 1e-9);
-  const rh = den.every((x) => Math.abs(x) > 1e-12) || den.length <= 3 ? routh(den) : null;
-  if (rh && den.length >= 3) {
-    steps.push(`Routh array, first column: ${rh.rows.map((r) => `$${g(r[0])}$`).join(', ')}. There ${rh.flips === 0 ? 'are no sign changes' : `are ${rh.flips} sign change${rh.flips === 1 ? '' : 's'}`}, so ${rh.flips} pole${rh.flips === 1 ? ' is' : 's are'} in the right half of the s-plane.`);
-  }
-  if (num && den.length >= 1 && Math.abs(den[den.length - 1]) > 1e-12 && stable) steps.push(`DC gain: $G(0) = ${g(num[num.length - 1] / den[den.length - 1])}$, which is the final value of the step response.`);
-  if (den.length === 3 && den[0] !== 0) {
-    const wn2 = den[2] / den[0], zz = den[1] / (2 * Math.sqrt(Math.abs(wn2) * 1));
-    if (wn2 > 0) { const w = Math.sqrt(wn2); const z = den[1] / den[0] / (2 * w); steps.push(`Comparing with $s^2 + 2\\zeta\\omega_n s + \\omega_n^2$: $\\omega_n = ${g(w)}\\ \\text{rad/s}$ and $\\zeta = ${g(z)}$ (${z > 1 ? 'over-damped' : z === 1 ? 'critically damped' : z > 0 ? 'under-damped' : 'not damped'}).`); void zz; }
-  }
   const verdict = stable ? 'Stable' : marginal ? 'Marginally stable' : 'Unstable';
-  return done(`${verdict}. Poles: ${pr.map(cx).join(', ')}`, steps, `\\text{${verdict}},\\quad s = ${pr.map(cx).join(',\\ ')}`,
-    stable ? 'Every pole has a negative real part, so any disturbance dies away and the output settles.' : marginal ? 'A pole sits on the imaginary axis, so the output oscillates forever without growing or shrinking.' : 'At least one pole has a positive real part, so the response grows without limit.');
+  const steps = [
+    `**Given:** ${num ? `$G(s) = \\dfrac{${polyTex(num)}}{${polyTex(den)}}$` : `$${polyTex(den)} = 0$`}`,
+    `**1. Poles** (set the denominator to zero): ${pr.map((r) => `$s = ${cx(r)}$`).join(', ')}`,
+  ];
+  if (zeros.length) steps.push(`**Zeros:** ${zeros.map((r) => `$s = ${cx(r)}$`).join(', ')}`);
+  steps.push(`**2. Stability:** ${stable ? 'every pole is left of the imaginary axis, so it is stable.' : marginal ? 'a pole sits on the imaginary axis and none is to the right of it.' : 'a pole is right of the imaginary axis, so it is unstable.'}`);
+  const rh = den.every((x) => Math.abs(x) > 1e-12) || den.length <= 3 ? routh(den) : null;
+  if (rh && den.length >= 3) steps.push(`**Routh check:** first column ${rh.rows.map((r) => `$${g(r[0])}$`).join(', ')} has ${rh.flips} sign change${rh.flips === 1 ? '' : 's'}.`);
+  // these two are only worked when the question asks for them, to keep the working short
+  if (/gain|final value|steady/i.test(q) && num && stable && Math.abs(den[den.length - 1]) > 1e-12) steps.push(`**DC gain:** $G(0) = ${g(num[num.length - 1] / den[den.length - 1])}$`);
+  if (/damping|natural frequency|zeta|\u03B6/i.test(q) && den.length === 3 && den[2] / den[0] > 0) {
+    const w = Math.sqrt(den[2] / den[0]), z = den[1] / den[0] / (2 * w);
+    steps.push(`**Damping:** $\\omega_n = ${g(w)}\\ \\text{rad/s}$, $\\zeta = ${g(z)}$ (${z > 1 ? 'over-damped' : z === 1 ? 'critically damped' : z > 0 ? 'under-damped' : 'not damped'}).`);
+  }
+  const result = done(`${verdict}. Poles: ${pr.map(cx).join(', ')}`, steps, `\\text{${verdict}},\\quad s = ${pr.map(cx).join(',\\ ')}`,
+    stable ? 'Every pole has a negative real part, so any disturbance dies away and the output settles.' : marginal ? 'A pole sits on the imaginary axis, so the output does not die away.' : 'At least one pole has a positive real part, so the response grows without limit.');
+  return { ...result, diagrams: [poleDiagram(pr, zeros)] };
 }
 function polyTex(p: Poly): string {
   const deg = p.length - 1;

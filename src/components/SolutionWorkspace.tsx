@@ -849,13 +849,16 @@ function PaperCard({
   // Written by the AI tutor: the answer card, with its own "Show full working"
   if (sol.circuit_type?.startsWith('AI Reasoning')) {
     return (
-      <AnswerCard
-        group={{ label: item.label, title: item.title, paragraphs: aiParagraphs(sol) }}
-        index={index}
-        isDark={isDark}
-        openAll={openAll}
-        onMore={onMore}
-      />
+      <>
+        <AnswerCard
+          group={{ label: item.label, title: item.title, paragraphs: aiParagraphs(sol) }}
+          index={index}
+          isDark={isDark}
+          openAll={openAll}
+          onMore={onMore}
+        />
+        <DiagramFigures diagrams={sol.diagrams} isDark={isDark} />
+      </>
     );
   }
 
@@ -1636,7 +1639,7 @@ export default function SolutionWorkspace({ query, pipelineResult, onBack }: Pro
             )}
 
             {/* Circuit diagrams drawn by the program */}
-            {!isAiReasoning && !isClarify && solution.diagrams && solution.diagrams.length > 0 && (
+            {!isClarify && solution.diagrams && solution.diagrams.length > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
