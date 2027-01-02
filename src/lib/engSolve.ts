@@ -488,7 +488,14 @@ function control(q: string): SolveResult | null {
     const w = Math.sqrt(den[2] / den[0]), z = den[1] / den[0] / (2 * w);
     steps.push(`**Damping:** $\\omega_n = ${g(w)}\\ \\text{rad/s}$, $\\zeta = ${g(z)}$ (${z > 1 ? 'over-damped' : z === 1 ? 'critically damped' : z > 0 ? 'under-damped' : 'not damped'}).`);
   }
-  const result = done(`${verdict}. Poles: ${pr.map(cx).join(', ')}`, steps, `\\text{${verdict}},\\quad s = ${pr.map(cx).join(',\\ ')}`,
+  // when damping is asked for, it belongs in the answer, not only in the working
+  let extraText = '', extraTex = '';
+  if (/damping|natural frequency|zeta|\u03B6/i.test(q) && den.length === 3 && den[2] / den[0] > 0) {
+    const w = Math.sqrt(den[2] / den[0]), z = den[1] / den[0] / (2 * w);
+    extraText = `zeta = ${g(z)}, wn = ${g(w)} rad/s. `;
+    extraTex = `\\zeta = ${g(z)},\\quad \\omega_n = ${g(w)}\\,\\text{rad/s},\\quad `;
+  }
+  const result = done(`${extraText}${verdict}. Poles: ${pr.map(cx).join(', ')}`, steps, `${extraTex}\\text{${verdict}},\\quad s = ${pr.map(cx).join(',\\ ')}`,
     stable ? 'Every pole has a negative real part, so any disturbance dies away and the output settles.' : marginal ? 'A pole sits on the imaginary axis, so the output does not die away.' : 'At least one pole has a positive real part, so the response grows without limit.');
   return { ...result, diagrams: [poleDiagram(pr, zeros)] };
 }
