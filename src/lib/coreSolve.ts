@@ -272,10 +272,36 @@ function everyday(q: string): SolveResult | null {
   return null;
 }
 
+/* Laplace transforms from the table, written the way a textbook writes them */
+function laplaceTable(q: string): SolveResult | null {
+  if (/inverse/i.test(q)) return null;
+  const m = /laplace(?: transform)?(?: of)?\s*:?\s*(?:f\s*\(\s*t\s*\)\s*=\s*)?([^=]+?)\s*[.?]?\s*$/i.exec(q);
+  if (!m) return null;
+  const t = m[1].replace(/[\s*]/g, '').replace(/\u2212/g, '-');
+  const f = /^(\d+)?(t(?:\^(\d))?)?(?:e\^\(?(-?\d*)t\)?)?(?:(sin|cos)\(?(\d*)t\)?)?$/.exec(t);
+  if (!f || (!f[2] && f[4] === undefined && !f[5]) || (f[2] && f[5])) return null;
+  const A = Number(f[1] ?? 1), power = f[2] ? Number(f[3] ?? 1) : 0, w = Number(f[6] || 1);
+  const a = f[4] === undefined ? 0 : f[4] === '' ? 1 : f[4] === '-' ? -1 : Number(f[4]);
+  const shift = (v: string) => (a === 0 ? v : `(${v} ${a < 0 ? '+' : '-'} ${Math.abs(a)})`);
+  const den = (v: string) => (f[5] ? `${shift(v)}^2 + ${w * w}` : `${shift(v)}${power ? `^${power + 1}` : ''}`);
+  let fact = 1;
+  for (let i = 2; i <= power; i++) fact *= i;
+  const top = f[5] === 'sin' ? String(A * w) : f[5] === 'cos' ? `${A === 1 ? '' : A}${shift('s')}` : String(A * fact);
+  const bare = (x: string) => x.replace(/^\((.*)\)$/, '$1');
+  const topText = bare(top), denText = den('s').replace(/^\(([^()]*)\)$/, '$1');
+  const pair = f[5] ? `\\mathcal{L}\\{\\${f[5]}\\,\\omega t\\} = \\dfrac{${f[5] === 'sin' ? '\\omega' : 's'}}{s^2+\\omega^2}` : `\\mathcal{L}\\{t^n\\} = \\dfrac{n!}{s^{n+1}}`;
+  const F = `\\dfrac{${topText}}{${denText}}`;
+  const plainTop = /[ +-]/.test(topText) ? `(${topText})` : topText;
+  const plainDen = /^s(\^\d+)?$/.test(denText) ? denText : `(${denText})`;
+  const steps = [`**1. Table pair:** $${pair}$${f[5] ? `, with $\\omega = ${w}$` : `, with $n = ${power}$`}.`];
+  if (a) steps.push(`**2. Shift:** multiplying by $e^{${a === 1 ? '' : a === -1 ? '-' : a}t}$ replaces $s$ with $${bare(shift('s'))}$.`);
+  return answer(`F(s) = ${plainTop}/${plainDen}`, steps, `F(s) = ${F}`, a ? 'The exponential only shifts s; the shape of the transform stays the same.' : 'This is a standard pair worth memorising.');
+}
+
 export function solveCore(query: string): SolveResult | null {
   const q = query.trim();
   if (q.length > 500) return null;
-  for (const run of [steadyState, gainRange, comms, electronics, machines, basics, everyday]) {
+  for (const run of [steadyState, gainRange, comms, electronics, machines, basics, everyday, laplaceTable]) {
     const r = run(q);
     if (r) return r;
   }
