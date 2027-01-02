@@ -60,3 +60,5 @@
 .pl-agree { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; color: var(--soft); font-size: 13px; cursor: pointer; }
 .pl-agree input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--gold); flex: none; }
 .pl-agree a { color: var(--gold); }
+
+.pl-refund { margin-left: 10px; padding: 0; border: 0; background: none; color: var(--gold); font: inherit; text-decoration: underline; cursor: pointer; }

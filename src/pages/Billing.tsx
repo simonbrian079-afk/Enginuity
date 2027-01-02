@@ -5,7 +5,7 @@ import '../styles/billing.css';
 import { TERMS_VERSION } from '../lib/terms';
 
 interface Plan { code: string; period_days: number | null; price_kes: number; limits: Record<string, number> }
-interface Payment { provider_ref: string; plan_code: string; amount_kes: number; status: string; created_at: string }
+interface Payment { provider_ref: string; plan_code: string; amount_kes: number; status: string; created_at: string; paid_at: string | null }
 
 const NAMES: Record<string, string> = {
   free: 'Free', student_exam_week: 'Exam week', student_month: 'Monthly',
@@ -42,17 +42,21 @@ export default function Billing() {
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
+  const [refunds, setRefunds] = useState<Record<string, string>>({});
+  const [asking, setAsking] = useState('');
   const [agreed, setAgreed] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase) { setLoading(false); return; }
     const [p, t, s] = await Promise.all([
       supabase.from('plans').select('code,period_days,price_kes,limits').order('price_kes'),
-      supabase.from('payment_transactions').select('provider_ref,plan_code,amount_kes,status,created_at').order('created_at', { ascending: false }).limit(20),
+      supabase.from('payment_transactions').select('provider_ref,plan_code,amount_kes,status,created_at,paid_at').order('created_at', { ascending: false }).limit(20),
       supabase.from('subscriptions').select('period_start,period_end').in('state', ['active', 'cancelled']).gt('period_end', new Date().toISOString()).order('period_end', { ascending: false }),
     ]);
     setPlans((p.data ?? []) as Plan[]);
     setPayments((t.data ?? []) as Payment[]);
+    const r = await supabase.from('refund_requests').select('provider_ref,status');
+    setRefunds(Object.fromEntries((r.data ?? []).map((x: any) => [x.provider_ref, x.status])));
     const subs = (s.data ?? []) as { period_start: string; period_end: string }[];
     setSpan(subs.length ? { from: subs[subs.length - 1].period_start, to: subs[0].period_end } : null);
     if (p.error) setNote('Plans could not be loaded. Please refresh.');
@@ -103,6 +107,20 @@ const { url } = await billing({ action: 'checkout', plan: code });
       setNote((e as Error).message);
       setBusy('');
     }
+  };
+
+  const askRefund = async (ref: string) => {
+    if (asking !== ref) { setAsking(ref); return; }
+    setAsking('');
+    const { data, error } = await supabase.rpc('request_refund', { p_ref: ref });
+    const why: Record<string, string> = {
+      too_late: 'Refunds must be requested within 3 days of paying.',
+      used_too_much: 'More than 20 AI units have been used since this payment, so it cannot be refunded here.',
+      already_requested: 'You have already asked for this refund.',
+    };
+    if (error) setNote('Your request could not be sent. Please try again.');
+    else if (data?.ok) { setNote('Refund requested. We will review it.'); void load(); }
+    else setNote(`${why[data?.reason] ?? 'This payment cannot be refunded here.'} If you were charged twice or something failed, email simonbrian079@gmail.com.`);
   };
 
   const paid = plans.filter((p) => Number(p.price_kes) > 0 && p.period_days);
@@ -175,7 +193,16 @@ const { url } = await billing({ action: 'checkout', plan: code });
               <span>{NAMES[t.plan_code] ?? t.plan_code}</span>
               <span>{date(t.created_at)}</span>
               <span>{money(t.amount_kes)}</span>
-              <span>{STATUS[t.status] ?? t.status}</span>
+              <span>
+                {refunds[t.provider_ref] === 'pending' ? 'Refund requested'
+                  : refunds[t.provider_ref] === 'rejected' ? 'Refund declined'
+                  : STATUS[t.status] ?? t.status}
+                {!refunds[t.provider_ref] && t.status === 'success' && t.paid_at && Date.now() - Date.parse(t.paid_at) < 3 * 86400000 && (
+                  <button type="button" className="pl-refund" onClick={() => void askRefund(t.provider_ref)}>
+                    {asking === t.provider_ref ? 'Confirm refund' : 'Request refund'}
+                  </button>
+                )}
+              </span>
             </div>
           ))}
         </section>
